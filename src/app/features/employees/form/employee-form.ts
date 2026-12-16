@@ -11,7 +11,9 @@ import {
   EmployeeHrPayload,
   EmployeeStatus,
   NewEmployee,
+  isTwoSided,
 } from '../employees.models';
+import { FileSide } from '../../../shared/files/files.models';
 
 /** Same rule as the API (StoreEmployeeRequest). */
 export const EMPLOYEE_NO_PATTERN = /^[A-Za-z0-9\-/]+$/;
@@ -87,16 +89,26 @@ export function documentGroup(fb: FormBuilder, docType: DocumentType): FormGroup
     provider: ['', Validators.maxLength(150)],
     issue_date: [''],
     expiry_date: [''],
-    // Scan of the document: uploaded right after the employee is created.
+    // Scan of the document (the front of a two-sided one): uploaded right after the employee is created.
     copy: new FormControl<File | null>(null, Validators.required),
+    // Back side, only for two-sided documents (passport).
+    back_copy: new FormControl<File | null>(null, isTwoSided(docType) ? Validators.required : []),
   });
 }
 
-/** The chosen copy per document type, in form order. */
-export function documentCopies(form: EmployeeForm): { doc_type: DocumentType; file: File }[] {
+/** The chosen copies (front, then back) per document type, in form order. */
+export function documentCopies(
+  form: EmployeeForm,
+): { doc_type: DocumentType; file: File; side?: FileSide }[] {
   return form.controls.documents.controls.flatMap((g) => {
-    const file = g.controls['copy'].value as File | null;
-    return file ? [{ doc_type: g.controls['doc_type'].value as DocumentType, file }] : [];
+    const docType = g.controls['doc_type'].value as DocumentType;
+    const front = g.controls['copy'].value as File | null;
+    const back = g.controls['back_copy'].value as File | null;
+    if (!isTwoSided(docType)) return front ? [{ doc_type: docType, file: front }] : [];
+    return [
+      ...(front ? [{ doc_type: docType, file: front, side: 'front' as const }] : []),
+      ...(back ? [{ doc_type: docType, file: back, side: 'back' as const }] : []),
+    ];
   });
 }
 

@@ -116,6 +116,14 @@
   font-weight: 600;
   font-size: 13px;
 }
+.repeat .sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+.repeat .sides app-attachment-picker {
+  max-width: none;
+}
 .repeat .previews {
   margin-top: 4px;
 }

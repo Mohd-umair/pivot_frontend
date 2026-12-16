@@ -50,6 +50,7 @@ import {
   EMPTY_OPTIONS,
   Employee,
   STATUS_LABELS,
+  isTwoSided,
 } from '../employees.models';
 import {
   SERVER_FIELD_PATHS,
@@ -201,6 +202,13 @@ export class EmployeeFormPage implements HasUnsavedChanges {
     });
   }
 
+  protected readonly isTwoSided = isTwoSided;
+
+  /** "Passport front" / "Passport back": the label used for upload errors and previews. */
+  private copyLabel(type: DocumentType, side?: 'front' | 'back'): string {
+    return side ? `${DOCUMENT_LABELS[type]} ${side}` : DOCUMENT_LABELS[type];
+  }
+
   protected docLabel(type: DocumentType): string {
     return DOCUMENT_LABELS[type] ?? type;
   }
@@ -296,23 +304,25 @@ export class EmployeeFormPage implements HasUnsavedChanges {
   private uploadCopies(employeeId: string): Observable<string[]> {
     const copies = documentCopies(this.form);
     if (copies.length === 0) return of([]);
-    const failedAll = copies.map((c) => DOCUMENT_LABELS[c.doc_type]);
+    const failedAll = copies.map((c) => this.copyLabel(c.doc_type, c.side));
     return this.gateway.documents(employeeId).pipe(
       switchMap((docs) =>
         from(copies).pipe(
           concatMap((c) => {
             const doc = docs.find((d) => d.doc_type === c.doc_type);
-            if (!doc) return of(DOCUMENT_LABELS[c.doc_type]);
+            const label = this.copyLabel(c.doc_type, c.side);
+            if (!doc) return of(label);
             return this.files
               .upload(c.file, {
                 category: 'identity_document',
                 employee: employeeId,
                 record: doc.id,
+                ...(c.side ? { side: c.side } : {}),
               })
               .pipe(
                 last(),
                 map(() => null),
-                catchError(() => of(DOCUMENT_LABELS[c.doc_type])),
+                catchError(() => of(label)),
               );
           }),
           toArray(),

@@ -189,22 +189,54 @@
                   }
                 </mat-form-field>
                 @let copy = group.controls['copy'];
-                <app-attachment-picker
-                  class="span-3"
-                  [file]="copy.value"
-                  [required]="true"
-                  [showError]="copy.touched && copy.invalid"
-                  [disabled]="saving()"
-                  [label]="docLabel(group.controls['doc_type'].value) + ' copy (PDF, JPG or PNG)'"
-                  (picked)="setCopy(copy, $event)"
-                  (cleared)="setCopy(copy, null)"
-                />
                 @let docName = docLabel(group.controls['doc_type'].value);
-                <app-file-preview-gallery
-                  class="span-3 previews"
-                  [title]="docName + ' copies'"
-                  [entries]="[{ label: docName + ' copy', file: copy.value }]"
-                />
+                @if (isTwoSided(group.controls['doc_type'].value)) {
+                  @let back = group.controls['back_copy'];
+                  <div class="span-3 sides">
+                    <app-attachment-picker
+                      [file]="copy.value"
+                      [required]="true"
+                      [showError]="copy.touched && copy.invalid"
+                      [disabled]="saving()"
+                      [label]="docName + ' front (PDF, JPG or PNG)'"
+                      (picked)="setCopy(copy, $event)"
+                      (cleared)="setCopy(copy, null)"
+                    />
+                    <app-attachment-picker
+                      [file]="back.value"
+                      [required]="true"
+                      [showError]="back.touched && back.invalid"
+                      [disabled]="saving()"
+                      [label]="docName + ' back (PDF, JPG or PNG)'"
+                      (picked)="setCopy(back, $event)"
+                      (cleared)="setCopy(back, null)"
+                    />
+                  </div>
+                  <app-file-preview-gallery
+                    class="span-3 previews"
+                    [title]="docName + ' copies'"
+                    [entries]="[
+                      { label: docName + ' front', file: copy.value },
+                      { label: docName + ' back', file: back.value },
+                    ]"
+                  />
+                } @else {
+                  <app-attachment-picker
+                    class="span-3"
+                    [file]="copy.value"
+                    [required]="true"
+                    [showError]="copy.touched && copy.invalid"
+                    [disabled]="saving()"
+                    [label]="docName + ' copy (PDF, JPG or PNG)'"
+                    (picked)="setCopy(copy, $event)"
+                    (cleared)="setCopy(copy, null)"
+                  />
+                  <app-file-preview-gallery
+                    class="span-3 previews"
+                    [title]="docName + ' copies'"
+                    [entries]="[{ label: docName + ' copy', file: copy.value }]"
+                  />
+                }
               </div>
               <button mat-button type="button" class="remove" (click)="removeAt(documents, i)">
                 <mat-icon>delete</mat-icon>
