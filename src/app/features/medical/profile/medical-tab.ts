@@ -1,0 +1,188 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ComponentType } from '@angular/cdk/portal';
+import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { forkJoin } from 'rxjs';
+
+import { FileCell } from '../../../shared/files/file-cell';
+import { apiErrorMessage } from '../../../shared/http/api-error';
+import { confirmAction } from '../../../shared/ui/confirm.dialog';
+import { displayDate } from '../../../shared/util/dates';
+import { Employee } from '../../employees/employees.models';
+import { MedicalGateway, MedicalKind } from '../medical.gateway';
+import {
+  DISEASE_CATEGORY_LABELS,
+  Disease,
+  HealthRegister,
+  MedicalSummary,
+  SCREENING_TYPES,
+  SCREENING_TYPE_LABELS,
+  Screening,
+} from '../medical.models';
+import { ScreeningResultPill } from '../ui/screening-result';
+import { DiseaseDialog, HealthRegisterDialog, ScreeningDialog } from './medical-dialogs';
+
+/**
+ * The Medical part of the profile. With medical.view: screenings, diseases
+ * and the health register (each read is logged by the API). With only
+ * medical.summary: the latest fitness result per screening type, nothing more.
+ * Buttons follow `abilities.medical_edit`; the API checks it again.
+ */
+@Component({
+  selector: 'app-medical-tab',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    MatButtonModule,
+    MatIconModule,
+    MatProgressBarModule,
+    MatTooltipModule,
+    FileCell,
+    ScreeningResultPill,
+  ],
+  templateUrl: './medical-tab.html',
+  styleUrls: ['../../admin/admin.scss', '../../hse/profile/hse-section.scss', './medical-tab.scss'],
+})
+export class MedicalTab {
+  private readonly gateway = inject(MedicalGateway);
+  private readonly dialog = inject(MatDialog);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly employee = input.required<Employee>();
+  /** After a change, so the profile refreshes its compliance badges. */
+  readonly changed = output();
+
+  protected readonly date = displayDate;
+  protected readonly typeLabels = SCREENING_TYPE_LABELS;
+  protected readonly types = SCREENING_TYPES;
+  protected readonly categories = DISEASE_CATEGORY_LABELS;
+
+  protected readonly full = computed(() => this.employee().abilities.medical_view);
+  protected readonly canEdit = computed(() => this.employee().abilities.medical_edit);
+
+  protected readonly screenings = signal<readonly Screening[]>([]);
+  protected readonly diseases = signal<readonly Disease[]>([]);
+  protected readonly register = signal<HealthRegister | null>(null);
+  private readonly summaryOnly = signal<MedicalSummary | null>(null);
+  protected readonly loading = signal(true);
+  protected readonly error = signal<string | null>(null);
+
+  /** Latest screening per type: from the full list, or the summary endpoint. */
+  protected readonly latest = computed<MedicalSummary>(() => {
+    if (!this.full()) return this.summaryOnly() ?? EMPTY_SUMMARY;
+    const out: Record<string, Screening | null> = {};
+    for (const t of SCREENING_TYPES) {
+      out[t] = this.screenings().find((s) => s.screening_type === t) ?? null; // newest first
+    }
+    return out as MedicalSummary;
+  });
+
+  constructor() {
+    // Reload only when the worker changes, not when the parent refreshes the same record.
+    const employeeId = computed(() => this.employee().id);
+    effect(() => this.load(employeeId()));
+  }
+
+  protected load(id: string = this.employee().id): void {
+    this.loading.set(true);
+    if (!this.full()) {
+      this.gateway.summary(id).subscribe({
+        next: (s) => this.done(() => this.summaryOnly.set(s)),
+        error: (err: unknown) => this.failed(err),
+      });
+      return;
+    }
+    forkJoin({
+      screenings: this.gateway.records(id, 'screenings'),
+      diseases: this.gateway.records(id, 'diseases'),
+      register: this.gateway.healthRegister(id),
+    }).subscribe({
+      next: (r) =>
+        this.done(() => {
+          this.screenings.set(r.screenings);
+          this.diseases.set(r.diseases);
+          this.register.set(r.register);
+        }),
+      error: (err: unknown) => this.failed(err),
+    });
+  }
+
+  protected addScreening(): void {
+    this.open(ScreeningDialog, { employeeId: this.employee().id });
+  }
+  protected editScreening(record: Screening): void {
+    this.open(ScreeningDialog, { employeeId: this.employee().id, record });
+  }
+  protected addDisease(): void {
+    this.open(DiseaseDialog, { employeeId: this.employee().id });
+  }
+  protected editDisease(record: Disease): void {
+    this.open(DiseaseDialog, { employeeId: this.employee().id, record });
+  }
+  protected editRegister(): void {
+    this.open(HealthRegisterDialog, { employeeId: this.employee().id, record: this.register() });
+  }
+
+  protected remove(kind: MedicalKind, id: string, what: string): void {
+    confirmAction(this.dialog, {
+      title: `Delete this ${kind === 'screenings' ? 'screening' : 'disease'}?`,
+      message: `${what} will be removed from this worker's medical record. It is kept in the audit log.`,
+      confirmLabel: 'Delete',
+      destructive: true,
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((ok) => {
+        if (!ok) return;
+        this.gateway.removeRecord(this.employee().id, kind, id).subscribe({
+          next: () => this.afterChange(),
+          error: (err: unknown) => this.error.set(apiErrorMessage(err)),
+        });
+      });
+  }
+
+  protected afterChange(): void {
+    this.error.set(null);
+    this.load();
+    this.changed.emit();
+  }
+
+  private open<D>(component: ComponentType<unknown>, data: D): void {
+    this.dialog
+      .open(component, { width: '560px', maxWidth: '95vw', data })
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((saved) => {
+        if (saved) this.afterChange();
+      });
+  }
+
+  private done(apply: () => void): void {
+    apply();
+    this.error.set(null);
+    this.loading.set(false);
+  }
+
+  private failed(err: unknown): void {
+    this.error.set(apiErrorMessage(err, 'Could not load the medical record.'));
+    this.loading.set(false);
+  }
+}
+
+const EMPTY_SUMMARY: MedicalSummary = {
+  pre_employment: null,
+  post_induction: null,
+  site_surveillance: null,
+};

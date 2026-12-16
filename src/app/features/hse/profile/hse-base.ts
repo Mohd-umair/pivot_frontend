@@ -1,0 +1,166 @@
+import { ComponentType } from '@angular/cdk/portal';
+import {
+  DestroyRef,
+  Directive,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { FormGroup } from '@angular/forms';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { catchError, of } from 'rxjs';
+
+import { applyServerErrors } from '../../../shared/forms/server-errors';
+import { apiErrorMessage, apiFieldErrors } from '../../../shared/http/api-error';
+import { confirmAction } from '../../../shared/ui/confirm.dialog';
+import { displayDate } from '../../../shared/util/dates';
+import { Employee } from '../../employees/employees.models';
+import { EmployeeRecordKinds, HseGateway, RecordKind } from '../hse.gateway';
+import { EMPTY_HSE_OPTIONS } from '../hse.models';
+
+export interface HseDialogData<K extends RecordKind> {
+  readonly employeeId: string;
+  readonly record?: EmployeeRecordKinds[K]['row'];
+}
+
+/**
+ * One HSE list on the profile (inductions, certificates, PPE, violations):
+ * loads the worker's records, deletes after a confirmation and opens the
+ * add/edit dialog. Buttons appear only with `abilities.hse_edit`, which the
+ * API decides per project; the API checks it again on every write.
+ */
+@Directive()
+export abstract class HseSection<K extends RecordKind> {
+  protected readonly gateway = inject(HseGateway);
+  private readonly dialog = inject(MatDialog);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly employee = input.required<Employee>();
+  /** Emitted after a save or delete, so the profile refreshes its compliance badges. */
+  readonly changed = output();
+
+  protected abstract readonly kind: K;
+  protected abstract readonly editor: ComponentType<unknown>;
+  /** "induction", "certificate"... for confirmations and labels. */
+  protected abstract readonly noun: string;
+
+  protected readonly rows = signal<readonly EmployeeRecordKinds[K]['row'][]>([]);
+  protected readonly loading = signal(true);
+  protected readonly error = signal<string | null>(null);
+  protected readonly canEdit = computed(() => this.employee().abilities.hse_edit);
+  protected readonly date = displayDate;
+  protected readonly options = toSignal(
+    this.gateway.options().pipe(catchError(() => of(EMPTY_HSE_OPTIONS))),
+    { initialValue: EMPTY_HSE_OPTIONS },
+  );
+
+  constructor() {
+    // Reload only when the worker changes, not when the parent refreshes the same record.
+    const employeeId = computed(() => this.employee().id);
+    effect(() => this.load(employeeId()));
+  }
+
+  protected load(id: string = this.employee().id): void {
+    this.loading.set(true);
+    this.gateway.records(id, this.kind).subscribe({
+      next: (rows) => {
+        this.rows.set(rows);
+        this.loading.set(false);
+      },
+      error: (err: unknown) => {
+        this.error.set(apiErrorMessage(err, `Could not load ${this.noun} records.`));
+        this.loading.set(false);
+      },
+    });
+  }
+
+  protected add(): void {
+    this.open({ employeeId: this.employee().id });
+  }
+
+  protected edit(record: EmployeeRecordKinds[K]['row']): void {
+    this.open({ employeeId: this.employee().id, record });
+  }
+
+  protected remove(record: EmployeeRecordKinds[K]['row'], what: string): void {
+    confirmAction(this.dialog, {
+      title: `Delete this ${this.noun}?`,
+      message: `${what} will be removed from this worker's HSE record. It is kept in the audit log.`,
+      confirmLabel: 'Delete',
+      destructive: true,
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((ok) => {
+        if (!ok) return;
+        this.gateway.removeRecord(this.employee().id, this.kind, record.id).subscribe({
+          next: () => this.afterChange(),
+          error: (err: unknown) => this.error.set(apiErrorMessage(err)),
+        });
+      });
+  }
+
+  private open(data: HseDialogData<K>): void {
+    this.dialog
+      .open(this.editor, { width: '560px', maxWidth: '95vw', data })
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((saved) => {
+        if (saved) this.afterChange();
+      });
+  }
+
+  private afterChange(): void {
+    this.error.set(null);
+    this.load();
+    this.changed.emit();
+  }
+}
+
+/** Add/edit dialog for one record kind: save, map 422s onto the form, close with the saved row. */
+@Directive()
+export abstract class HseRecordDialog<K extends RecordKind> {
+  protected readonly data = inject<HseDialogData<K>>(MAT_DIALOG_DATA);
+  private readonly ref = inject<MatDialogRef<unknown, EmployeeRecordKinds[K]['row']>>(MatDialogRef);
+  protected readonly gateway = inject(HseGateway);
+
+  protected abstract readonly kind: K;
+
+  protected readonly options = toSignal(
+    this.gateway.options().pipe(catchError(() => of(EMPTY_HSE_OPTIONS))),
+    { initialValue: EMPTY_HSE_OPTIONS },
+  );
+  protected readonly saving = signal(false);
+  protected readonly error = signal<string | null>(null);
+
+  protected save(
+    form: FormGroup,
+    payload: EmployeeRecordKinds[K]['payload'],
+    aliases: Readonly<Record<string, string>> = {},
+  ): void {
+    const record = this.data.record;
+    const request = record
+      ? this.gateway.updateRecord(this.data.employeeId, this.kind, record.id, payload)
+      : this.gateway.addRecord(this.data.employeeId, this.kind, payload);
+    this.saving.set(true);
+    this.error.set(null);
+    request.subscribe({
+      next: (saved) => this.ref.close(saved),
+      error: (err: unknown) => {
+        const fields = apiFieldErrors(err);
+        const unmatched = applyServerErrors(form, fields, aliases);
+        this.error.set(unmatched[0] ?? (Object.keys(fields).length ? null : apiErrorMessage(err)));
+        this.saving.set(false);
+      },
+    });
+  }
+}
+
+/** Trimmed text or null (the API stores empty optional text as NULL). */
+export function textOrNull(value: string | null | undefined): string | null {
+  const t = (value ?? '').trim();
+  return t === '' ? null : t;
+}

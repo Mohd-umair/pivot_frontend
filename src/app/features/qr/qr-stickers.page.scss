@@ -1,0 +1,34 @@
+.selection-bar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  min-height: 48px;
+  background: var(--mat-sys-surface-container);
+  color: var(--mat-sys-on-surface-variant);
+}
+.selection-bar--active {
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+}
+.selection-bar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.selection-bar__warn {
+  color: var(--status-overdue);
+  font-weight: 500;
+}
+.tag[data-tone='valid'] mat-icon {
+  color: var(--status-valid);
+}
+.tag[data-tone='due'] mat-icon {
+  color: var(--status-due);
+}
+.tag[data-tone='missing'] mat-icon {
+  color: var(--status-missing);
+}
+.data-table td.actions-col {
+  width: 48px;
+  text-align: right;
+}

@@ -1,0 +1,237 @@
+<app-page-header title="Dashboard" [subtitle]="subtitle()" />
+
+@if (loading() && !summary()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading dashboard" />
+}
+
+@if (failed()) {
+  <div class="panel flex items-center gap-3" role="alert">
+    <mat-icon fontSet="material-symbols-rounded" style="color: var(--status-overdue)"
+      >error</mat-icon
+    >
+    Could not load the dashboard. Please refresh the page.
+  </div>
+}
+
+@if (summary(); as s) {
+  <section aria-label="Key figures" class="kpi-grid">
+    <app-kpi-card
+      label="Active employees"
+      icon="groups"
+      [value]="s.active_employees"
+      [hint]="s.projects + (s.projects === 1 ? ' project' : ' projects')"
+    />
+    <app-kpi-card
+      label="Induction in date"
+      icon="verified_user"
+      tone="valid"
+      [value]="s.compliance.induction_valid_percent"
+      suffix="%"
+      hint="Valid or due soon"
+      unavailableHint="No active employees"
+    />
+    <app-kpi-card
+      label="Refresher due soon"
+      icon="schedule"
+      tone="due"
+      [value]="s.compliance.refresher_due_soon"
+    />
+    <app-kpi-card
+      label="Refresher overdue"
+      icon="error"
+      tone="overdue"
+      [value]="s.compliance.refresher_overdue"
+    />
+    <app-kpi-card
+      label="No induction recorded"
+      icon="help"
+      tone="missing"
+      [value]="s.compliance.induction_missing"
+    />
+    <app-kpi-card
+      label="Certificates expiring"
+      icon="workspace_premium"
+      tone="due"
+      [value]="s.compliance.certificates_expiring"
+      [hint]="s.compliance.certificates_expired + ' expired'"
+    />
+    <app-kpi-card
+      label="IDs expiring"
+      icon="badge"
+      tone="due"
+      [value]="s.compliance.ids_expiring"
+      [hint]="s.compliance.ids_expired + ' expired'"
+    />
+  </section>
+
+  <div class="chart-grid">
+    <!-- Induction status by project: part-to-whole per category -> 100% stacked bars, status colours -->
+    <section class="panel viz-root" aria-labelledby="by-project-title">
+      <header class="panel__header">
+        <div>
+          <h2 id="by-project-title" class="panel__title">Induction compliance by project</h2>
+          <p class="panel__subtitle">Share of active workers per status · largest projects first</p>
+        </div>
+        <mat-button-toggle-group
+          hideSingleSelectionIndicator
+          [value]="projectView()"
+          (change)="projectView.set($event.value)"
+          aria-label="Chart or table view"
+        >
+          <mat-button-toggle value="chart">Chart</mat-button-toggle>
+          <mat-button-toggle value="table">Table</mat-button-toggle>
+        </mat-button-toggle-group>
+      </header>
+
+      @if (projectRows().length === 0) {
+        <p class="empty">No active employees to show.</p>
+      } @else if (projectView() === 'chart') {
+        @if (inductionTotals(); as t) {
+          <ul class="legend legend--inline" role="list" aria-label="Legend">
+            @for (st of statusOrder; track st) {
+              <li>
+                <span class="legend__swatch" [attr.data-status]="st" aria-hidden="true"></span>
+                <mat-icon class="legend__icon" [attr.data-status]="st" aria-hidden="true">{{
+                  statusMeta[st].icon
+                }}</mat-icon>
+                <span class="legend__name">{{ statusMeta[st].label }}</span>
+                <span class="legend__value">{{ t[st] | number }}</span>
+              </li>
+            }
+          </ul>
+        }
+        <ul class="bars" role="list">
+          @for (r of projectRows(); track r.project_public_id) {
+            <li
+              class="bar-row"
+              tabindex="0"
+              [attr.aria-label]="
+                (r | projectLabel) + ': ' + r.employees + ' workers. ' + rowLabel(r)
+              "
+            >
+              <span class="bar-row__label">{{ r | projectLabel: 'short' }}</span>
+              <span class="stack">
+                @for (seg of r.segments; track seg.status) {
+                  <span
+                    class="stack__seg"
+                    [attr.data-status]="seg.status"
+                    [style.flex-grow]="seg.count"
+                  ></span>
+                }
+              </span>
+              <span class="bar-row__value">{{ r.employees | number }}</span>
+              <span class="tooltip" role="tooltip">
+                <strong>{{ r | projectLabel }}</strong>
+                <span class="tooltip__rows">
+                  @for (st of statusOrder; track st) {
+                    <span class="tooltip__row">
+                      <span
+                        class="legend__swatch"
+                        [attr.data-status]="st"
+                        aria-hidden="true"
+                      ></span>
+                      {{ statusMeta[st].label }}
+                      <span class="tooltip__num"
+                        >{{ r.induction[st] | number }} ·
+                        {{ r.induction[st] / r.employees | percent: '1.0-0' }}</span
+                      >
+                    </span>
+                  }
+                </span>
+              </span>
+            </li>
+          }
+        </ul>
+      } @else {
+        <div class="table-scroll">
+          <table class="data-table">
+            <caption class="sr-only">
+              Induction compliance by project
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Project</th>
+                <th scope="col" class="num">Workers</th>
+                @for (st of statusOrder; track st) {
+                  <th scope="col" class="num">{{ statusMeta[st].label }}</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of projectRows(); track r.project_public_id) {
+                <tr>
+                  <td>{{ r | projectLabel }}</td>
+                  <td class="num">{{ r.employees | number }}</td>
+                  @for (st of statusOrder; track st) {
+                    <td class="num">{{ r.induction[st] | number }}</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <div class="side-col">
+      <!-- Labour vs Staff: 2-part share of a whole -> donut with legend + direct values -->
+      <section class="panel viz-root" aria-labelledby="split-title">
+        <header class="panel__header">
+          <div>
+            <h2 id="split-title" class="panel__title">Labour vs Staff</h2>
+            <p class="panel__subtitle">Active employees by contract</p>
+          </div>
+        </header>
+
+        @if (split().total === 0) {
+          <p class="empty">No active employees yet.</p>
+        } @else {
+          <div class="donut-wrap">
+            <svg
+              class="donut"
+              viewBox="0 0 120 120"
+              role="img"
+              [attr.aria-label]="'Labour ' + split().labour + ', Staff ' + split().staff"
+            >
+              <g transform="rotate(-90 60 60)">
+                @for (a of split().arcs; track a.key) {
+                  <circle
+                    cx="60"
+                    cy="60"
+                    [attr.r]="donutRadius"
+                    class="donut__arc"
+                    [class.donut__arc--s1]="a.key === 'labour'"
+                    [class.donut__arc--s2]="a.key === 'staff'"
+                    [attr.stroke-dasharray]="a.dashArray"
+                    [attr.stroke-dashoffset]="a.dashOffset"
+                  />
+                }
+              </g>
+              <text x="60" y="58" class="donut__total">{{ split().total | number }}</text>
+              <text x="60" y="74" class="donut__caption">employees</text>
+            </svg>
+            <ul class="legend" role="list">
+              <li>
+                <span class="legend__swatch legend__swatch--s1" aria-hidden="true"></span>
+                <span class="legend__name">Labour</span>
+                <span class="legend__value"
+                  >{{ split().labour | number }} ·
+                  {{ split().labourShare | percent: '1.0-0' }}</span
+                >
+              </li>
+              <li>
+                <span class="legend__swatch legend__swatch--s2" aria-hidden="true"></span>
+                <span class="legend__name">Staff</span>
+                <span class="legend__value"
+                  >{{ split().staff | number }} · {{ split().staffShare | percent: '1.0-0' }}</span
+                >
+              </li>
+            </ul>
+          </div>
+        }
+      </section>
+
+      <app-needs-action [alerts]="alerts()" />
+    </div>
+  </div>
+}

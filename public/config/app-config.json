@@ -1,0 +1,15 @@
+{
+  "apiBaseUrl": "/api/v1",
+  "scanBaseUrl": "http://localhost:4200/s",
+  "envName": "development",
+  "logLevel": "debug",
+  "sentryDsn": null,
+  "featureFlags": {
+    "employees": false,
+    "inductions": false,
+    "qrScan": false,
+    "medical": false,
+    "imports": false
+  },
+  "sessionIdleTimeoutMinutes": 480
+}

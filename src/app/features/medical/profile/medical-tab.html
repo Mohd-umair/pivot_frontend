@@ -1,0 +1,240 @@
+<div class="medical-head">
+  <p class="logged">
+    <mat-icon aria-hidden="true">shield_lock</mat-icon>
+    @if (full()) {
+      Confidential. Opening this tab is recorded in the access log.
+    } @else {
+      Fitness results only. Clinical notes and diseases are visible to medical staff.
+    }
+  </p>
+  @if (!canEdit()) {
+    <span class="read-only"><mat-icon aria-hidden="true">visibility</mat-icon>Read only</span>
+  }
+</div>
+
+@if (error(); as message) {
+  <div class="error-banner" role="alert">
+    <mat-icon aria-hidden="true">error</mat-icon>{{ message }}
+  </div>
+}
+@if (loading()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading medical record" />
+}
+
+<ul class="fitness" aria-label="Latest fitness result per screening">
+  @for (t of types; track t) {
+    <li class="fitness__card">
+      <span class="fitness__type">{{ typeLabels[t] }}</span>
+      @if (latest()[t]; as s) {
+        <app-screening-result [result]="s.result" />
+        <span class="fitness__date">{{ date(s.screened_on) }}</span>
+      } @else {
+        <span class="fitness__none"><mat-icon aria-hidden="true">help</mat-icon>Not screened</span>
+      }
+    </li>
+  }
+</ul>
+
+@if (full()) {
+  <section class="block" aria-labelledby="screenings-title">
+    <div class="section-header">
+      <div>
+        <h3 class="section-title" id="screenings-title">Screenings</h3>
+        <p class="section-subtitle">Pre-employment, post-induction and site surveillance.</p>
+      </div>
+      @if (canEdit()) {
+        <button mat-flat-button type="button" (click)="addScreening()">
+          <mat-icon>add</mat-icon>
+          Record screening
+        </button>
+      }
+    </div>
+    @if (!loading() && screenings().length === 0) {
+      <p class="empty">No screenings recorded.</p>
+    } @else if (screenings().length > 0) {
+      <div class="table-wrap">
+        <table class="data-table">
+          <caption class="sr-only">
+            Screenings
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Screening</th>
+              <th scope="col">Result</th>
+              <th scope="col">Observations</th>
+              <th scope="col">By</th>
+              <th scope="col">Project</th>
+              <th scope="col" class="actions"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (s of screenings(); track s.id) {
+              <tr>
+                <td>{{ date(s.screened_on) }}</td>
+                <td>{{ typeLabels[s.screening_type] }}</td>
+                <td><app-screening-result [result]="s.result" /></td>
+                <td class="notes">{{ s.observations ?? '—' }}</td>
+                <td>{{ s.screened_by ?? '—' }}</td>
+                <td>
+                  @if (s.project; as p) {
+                    <span [matTooltip]="p.name">{{ p.code }}</span>
+                  } @else {
+                    —
+                  }
+                </td>
+                <td class="actions">
+                  @if (canEdit()) {
+                    <button
+                      mat-icon-button
+                      type="button"
+                      (click)="editScreening(s)"
+                      [attr.aria-label]="'Edit ' + typeLabels[s.screening_type] + ' screening'"
+                      matTooltip="Edit"
+                    >
+                      <mat-icon>edit</mat-icon>
+                    </button>
+                    <button
+                      mat-icon-button
+                      type="button"
+                      (click)="
+                        remove(
+                          'screenings',
+                          s.id,
+                          'The ' +
+                            typeLabels[s.screening_type] +
+                            ' screening of ' +
+                            date(s.screened_on)
+                        )
+                      "
+                      [attr.aria-label]="'Delete ' + typeLabels[s.screening_type] + ' screening'"
+                      matTooltip="Delete"
+                    >
+                      <mat-icon>delete</mat-icon>
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  <section class="block" aria-labelledby="diseases-title">
+    <div class="section-header">
+      <div>
+        <h3 class="section-title" id="diseases-title">Diseases</h3>
+        <p class="section-subtitle">Chronic and occupational conditions.</p>
+      </div>
+      @if (canEdit()) {
+        <button mat-stroked-button type="button" (click)="addDisease()">
+          <mat-icon>add</mat-icon>
+          Add disease
+        </button>
+      }
+    </div>
+    @if (!loading() && diseases().length === 0) {
+      <p class="empty">No diseases recorded.</p>
+    } @else if (diseases().length > 0) {
+      <div class="table-wrap">
+        <table class="data-table">
+          <caption class="sr-only">
+            Diseases
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Disease</th>
+              <th scope="col">Category</th>
+              <th scope="col">Diagnosed</th>
+              <th scope="col">Status</th>
+              <th scope="col">Notes</th>
+              <th scope="col" class="actions"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (d of diseases(); track d.id) {
+              <tr [class.history-row]="!d.is_active">
+                <td>{{ d.disease_type.name }}</td>
+                <td>{{ categories[d.disease_type.category] }}</td>
+                <td>{{ date(d.diagnosed_on) || '—' }}</td>
+                <td>
+                  @if (d.is_active) {
+                    <span class="tag tag--active"
+                      ><mat-icon aria-hidden="true">monitor_heart</mat-icon>Active</span
+                    >
+                  } @else {
+                    <span class="tag"><mat-icon aria-hidden="true">history</mat-icon>Resolved</span>
+                  }
+                </td>
+                <td class="notes">{{ d.notes ?? '—' }}</td>
+                <td class="actions">
+                  @if (canEdit()) {
+                    <button
+                      mat-icon-button
+                      type="button"
+                      (click)="editDisease(d)"
+                      [attr.aria-label]="'Edit ' + d.disease_type.name"
+                      matTooltip="Edit"
+                    >
+                      <mat-icon>edit</mat-icon>
+                    </button>
+                    <button
+                      mat-icon-button
+                      type="button"
+                      (click)="remove('diseases', d.id, d.disease_type.name)"
+                      [attr.aria-label]="'Delete ' + d.disease_type.name"
+                      matTooltip="Delete"
+                    >
+                      <mat-icon>delete</mat-icon>
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  <section class="block" aria-labelledby="register-title">
+    <div class="section-header">
+      <div>
+        <h3 class="section-title" id="register-title">Health register</h3>
+        <p class="section-subtitle">One per employee. The paper copy stays with the male nurse.</p>
+      </div>
+      @if (canEdit()) {
+        <button mat-stroked-button type="button" (click)="editRegister()">
+          <mat-icon>{{ register() ? 'edit' : 'add' }}</mat-icon>
+          {{ register() ? 'Edit' : 'Open register' }}
+        </button>
+      }
+    </div>
+    @if (register(); as r) {
+      <dl class="details">
+        <dt>Opened on</dt>
+        <dd>{{ date(r.opened_on) }}</dd>
+        <dt>Kept by</dt>
+        <dd>{{ r.kept_by ?? '—' }}</dd>
+        <dt>Scanned copy</dt>
+        <dd>
+          <app-file-cell
+            [file]="r.file"
+            [target]="{ category: 'health_register', employee: employee().id }"
+            [canView]="full()"
+            [canEdit]="canEdit()"
+            what="health register copy"
+            (changed)="afterChange()"
+          />
+          @if (r.file; as f) {
+            <span class="muted">{{ f.name }}</span>
+          }
+        </dd>
+      </dl>
+    } @else if (!loading()) {
+      <p class="empty">No health register opened.</p>
+    }
+  </section>
+}

@@ -1,0 +1,73 @@
+import { provideHttpClient, withInterceptors, withNoXsrfProtection } from '@angular/common/http';
+import {
+  ApplicationConfig,
+  isDevMode,
+  provideBrowserGlobalErrorListeners,
+  provideZonelessChangeDetection,
+} from '@angular/core';
+import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
+import { MAT_ICON_DEFAULT_OPTIONS } from '@angular/material/icon';
+import { MAT_SELECT_CONFIG } from '@angular/material/select';
+import { provideRouter, withComponentInputBinding, withInMemoryScrolling } from '@angular/router';
+import { provideServiceWorker } from '@angular/service-worker';
+
+import { routes } from './app.routes';
+import { AuthGateway, HttpAuthGateway } from './core/auth/auth.gateway';
+import { APP_CONFIG, AppConfig } from './core/config/app-config';
+import { apiCredentialsInterceptor } from './core/http/api-credentials.interceptor';
+import { authErrorInterceptor } from './core/http/auth-error.interceptor';
+import { HttpProjectGateway, ProjectGateway } from './core/project/project.gateway';
+import { DashboardGateway, HttpDashboardGateway } from './features/dashboard/dashboard.gateway';
+import { EmployeesGateway, HttpEmployeesGateway } from './features/employees/employees.gateway';
+import { HseGateway, HttpHseGateway } from './features/hse/hse.gateway';
+import { HttpImportsGateway, ImportsGateway } from './features/imports/imports.gateway';
+import { HttpQrGateway, QrGateway } from './features/qr/qr.gateway';
+import { HttpMedicalGateway, MedicalGateway } from './features/medical/medical.gateway';
+import { FilesGateway, HttpFilesGateway } from './shared/files/files.gateway';
+import { HttpReportsGateway, ReportsGateway } from './features/reports/reports.gateway';
+
+/**
+ * Composition root of the SPA. Abstract gateways are bound to their HTTP
+ * implementations here (Dependency Inversion), mirroring the backend's
+ * DomainServiceProvider.
+ */
+export function appConfig(config: AppConfig): ApplicationConfig {
+  return {
+    providers: [
+      { provide: APP_CONFIG, useValue: config },
+      provideBrowserGlobalErrorListeners(),
+      provideZonelessChangeDetection(),
+      // PWA: caches the app shell only (ngsw-config.json); API responses are never cached.
+      provideServiceWorker('ngsw-worker.js', {
+        enabled: !isDevMode(),
+        registrationStrategy: 'registerWhenStable:30000',
+      }),
+      provideRouter(
+        routes,
+        withComponentInputBinding(),
+        withInMemoryScrolling({ scrollPositionRestoration: 'top' }),
+      ),
+      // Built-in XSRF handling skips absolute URLs; apiCredentialsInterceptor does it for our API only.
+      provideHttpClient(
+        withNoXsrfProtection(),
+        withInterceptors([apiCredentialsInterceptor, authErrorInterceptor]),
+      ),
+
+      { provide: AuthGateway, useClass: HttpAuthGateway },
+      { provide: ProjectGateway, useClass: HttpProjectGateway },
+      { provide: DashboardGateway, useClass: HttpDashboardGateway },
+      { provide: EmployeesGateway, useClass: HttpEmployeesGateway },
+      { provide: ImportsGateway, useClass: HttpImportsGateway },
+      { provide: HseGateway, useClass: HttpHseGateway },
+      { provide: QrGateway, useClass: HttpQrGateway },
+      { provide: MedicalGateway, useClass: HttpMedicalGateway },
+      { provide: FilesGateway, useClass: HttpFilesGateway },
+      { provide: ReportsGateway, useClass: HttpReportsGateway },
+
+      { provide: MAT_ICON_DEFAULT_OPTIONS, useValue: { fontSet: 'material-symbols-rounded' } },
+      { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: { appearance: 'outline' } },
+      // null = the panel fits its longest option (capped in styles.scss), so long names stay on one line.
+      { provide: MAT_SELECT_CONFIG, useValue: { panelWidth: null } },
+    ],
+  };
+}

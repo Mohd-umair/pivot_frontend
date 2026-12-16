@@ -1,0 +1,219 @@
+<app-page-header
+  title="Employees"
+  [subtitle]="
+    total() === null ? 'Labour and staff on your projects' : (total()! | number) + ' employees'
+  "
+>
+  @if (auth.canCompanyWide('import.run')) {
+    <a mat-stroked-button routerLink="/import">
+      <mat-icon>upload_file</mat-icon>
+      Import
+    </a>
+  }
+  @if (auth.can('reports.export')) {
+    <button
+      mat-stroked-button
+      type="button"
+      [disabled]="reports.isBusy('employees')"
+      matTooltip="All rows matching the current filters and sort, as Excel"
+      (click)="exportList()"
+    >
+      <mat-icon>{{ reports.isBusy('employees') ? 'hourglass_top' : 'download' }}</mat-icon>
+      {{ reports.isBusy('employees') ? 'Preparing…' : 'Export' }}
+    </button>
+  }
+  @if (canCreate()) {
+    <a mat-flat-button routerLink="/employees/new">
+      <mat-icon>person_add</mat-icon>
+      Add employee
+    </a>
+  }
+</app-page-header>
+
+@if (error(); as message) {
+  <div class="error-banner" role="alert">
+    <mat-icon aria-hidden="true">error</mat-icon>
+    {{ message }}
+  </div>
+}
+
+<section class="panel panel--flush" aria-label="Employees">
+  <div class="toolbar" role="search">
+    <mat-form-field class="toolbar__search" subscriptSizing="dynamic">
+      <mat-icon matPrefix>search</mat-icon>
+      <mat-label>Name, employee no or tag code</mat-label>
+      <input
+        matInput
+        type="search"
+        maxlength="100"
+        autocomplete="off"
+        [ngModel]="searchText()"
+        (ngModelChange)="searchText.set($event)"
+      />
+    </mat-form-field>
+
+    <mat-form-field class="toolbar__select" subscriptSizing="dynamic">
+      <mat-label>Project</mat-label>
+      <mat-select multiple [value]="filters().project" (valueChange)="setFilter('project', $event)">
+        @for (p of options().projects; track p.id) {
+          <mat-option [value]="p.id">{{ p | projectLabel }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field class="toolbar__select" subscriptSizing="dynamic">
+      <mat-label>Position</mat-label>
+      <mat-select
+        multiple
+        [value]="filters().position"
+        (valueChange)="setFilter('position', $event)"
+      >
+        @for (p of options().positions; track p.id) {
+          <mat-option [value]="p.id">{{ p.title }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field class="toolbar__select toolbar__select--sm" subscriptSizing="dynamic">
+      <mat-label>Contract</mat-label>
+      <mat-select
+        multiple
+        [value]="filters().contract_type"
+        (valueChange)="setFilter('contract_type', $event)"
+      >
+        @for (c of contractValues; track c) {
+          <mat-option [value]="c">{{ contractLabels[c] }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field class="toolbar__select toolbar__select--sm" subscriptSizing="dynamic">
+      <mat-label>Status</mat-label>
+      <mat-select multiple [value]="filters().status" (valueChange)="setFilter('status', $event)">
+        @for (s of statusValues; track s) {
+          <mat-option [value]="s">{{ statusLabels[s] }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field class="toolbar__select toolbar__select--sm" subscriptSizing="dynamic">
+      <mat-label>Induction</mat-label>
+      <mat-select [value]="filters().compliance" (valueChange)="setFilter('compliance', $event)">
+        <mat-option [value]="null">Any</mat-option>
+        @for (c of complianceValues; track c) {
+          <mat-option [value]="c">{{ complianceLabels[c] }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <span class="flex-1"></span>
+
+    <button mat-button type="button" [matMenuTriggerFor]="viewsMenu">
+      <mat-icon>bookmarks</mat-icon>
+      Views
+    </button>
+    <mat-menu #viewsMenu="matMenu" xPosition="before">
+      @for (v of savedViews(); track v.name) {
+        <button mat-menu-item type="button" (click)="applyView(v)">
+          <mat-icon>bookmark</mat-icon>
+          <span class="view-item">
+            {{ v.name }}
+            <span
+              class="view-delete"
+              role="button"
+              tabindex="0"
+              [attr.aria-label]="'Delete view ' + v.name"
+              (click)="deleteView(v, $event)"
+              (keydown.enter)="deleteView(v, $event)"
+              ><mat-icon>close</mat-icon></span
+            >
+          </span>
+        </button>
+      } @empty {
+        <p class="menu-note">No saved views yet.</p>
+      }
+      <mat-divider />
+      <button mat-menu-item type="button" (click)="saveView()">
+        <mat-icon>bookmark_add</mat-icon>
+        <span>Save current view…</span>
+      </button>
+    </mat-menu>
+
+    <button mat-button type="button" [matMenuTriggerFor]="columnsMenu">
+      <mat-icon>view_column</mat-icon>
+      Columns
+    </button>
+    <mat-menu #columnsMenu="matMenu" xPosition="before">
+      @for (c of choosable; track c.id) {
+        <button
+          mat-menu-item
+          type="button"
+          role="menuitemcheckbox"
+          [attr.aria-checked]="!hidden().has(c.id)"
+          (click)="$event.stopPropagation(); toggleColumn(c.id, hidden().has(c.id))"
+        >
+          <mat-icon>{{ hidden().has(c.id) ? 'check_box_outline_blank' : 'check_box' }}</mat-icon>
+          <span>{{ c.label }}</span>
+        </button>
+      }
+    </mat-menu>
+  </div>
+
+  @if (chips().length > 0) {
+    <div class="chip-row">
+      <mat-chip-set aria-label="Active filters">
+        @for (chip of chips(); track chip.key + chip.value) {
+          <mat-chip (removed)="removeChip(chip)">
+            {{ chip.label }}
+            <button matChipRemove [attr.aria-label]="'Remove ' + chip.label">
+              <mat-icon>cancel</mat-icon>
+            </button>
+          </mat-chip>
+        }
+      </mat-chip-set>
+      <button mat-button type="button" (click)="clearFilters()">Clear all</button>
+    </div>
+  }
+
+  @if (selected().length > 0) {
+    <div class="bulk-bar" role="region" aria-label="Bulk actions">
+      <strong>{{ selected().length }} selected</strong>
+      @if (canTransfer()) {
+        <button mat-stroked-button type="button" (click)="transferSelected()">
+          <mat-icon>move_down</mat-icon>
+          Transfer…
+        </button>
+      }
+      <span class="flex-1"></span>
+      <button mat-button type="button" (click)="clearSelection()">Clear selection</button>
+    </div>
+  }
+
+  <div class="progress-slot">
+    @if (loading()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Loading employees" />
+    }
+  </div>
+
+  @if (total() === 0) {
+    <p class="empty">
+      {{
+        filterCount() || filters().search
+          ? 'No employees match these filters.'
+          : 'No employees yet.'
+      }}
+    </p>
+  }
+
+  <ag-grid-angular
+    class="grid-host"
+    [theme]="theme"
+    [columnDefs]="columns"
+    [gridOptions]="gridOptions"
+    [rowSelection]="rowSelection"
+    (gridReady)="onGridReady($event)"
+    (selectionChanged)="onSelectionChanged()"
+    (cellClicked)="onCellClicked($event)"
+    (cellKeyDown)="onCellKeyDown($event)"
+  />
+</section>

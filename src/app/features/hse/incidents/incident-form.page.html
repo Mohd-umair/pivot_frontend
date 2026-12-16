@@ -1,0 +1,216 @@
+<a class="back-link" routerLink="/incidents">
+  <mat-icon aria-hidden="true">arrow_back</mat-icon>
+  Incidents
+</a>
+
+<header class="form-header">
+  <div>
+    <h1 class="form-title">
+      @if (isNew()) {
+        Report incident
+      } @else if (incident(); as i) {
+        Incident <span class="mono-title">{{ i.report_no }}</span>
+      } @else {
+        Incident
+      }
+    </h1>
+    @if (incident(); as i) {
+      <p class="form-subtitle">
+        {{ dateTime(i.occurred_at) }} · {{ i.project ? label(i.project) : '' }}
+        @if (!editable()) {
+          · <mat-icon aria-hidden="true" class="inline-icon">visibility</mat-icon> Read only
+        }
+      </p>
+    }
+  </div>
+  @if (incident()?.abilities?.delete) {
+    <button mat-stroked-button type="button" (click)="remove()">
+      <mat-icon>delete</mat-icon>
+      Delete
+    </button>
+  }
+</header>
+
+@if (loading()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading incident" />
+}
+
+@if (error(); as message) {
+  <div class="error-banner" role="alert">
+    <mat-icon aria-hidden="true">error</mat-icon>
+    {{ message }}
+  </div>
+}
+
+@if (isNew() && projects().length === 0) {
+  <p class="info-banner">
+    <mat-icon aria-hidden="true">info</mat-icon>
+    You cannot record HSE data on any project.
+  </p>
+} @else {
+  <form [formGroup]="form" (ngSubmit)="submit()" class="form-grid">
+    <section class="panel">
+      <h2 class="panel__title mb-4">What happened</h2>
+      <div class="fields">
+        <mat-form-field class="span-2">
+          <mat-label>Project</mat-label>
+          @if (isNew()) {
+            <mat-select formControlName="project">
+              @for (p of projects(); track p.id) {
+                <mat-option [value]="p.id">{{ label(p) }}</mat-option>
+              }
+            </mat-select>
+          } @else {
+            <input
+              matInput
+              [value]="incident()?.project ? label(incident()!.project) : ''"
+              disabled
+            />
+          }
+          @if (form.controls.project.hasError('server')) {
+            <mat-error>{{ form.controls.project.getError('server') }}</mat-error>
+          } @else if (form.controls.project.invalid) {
+            <mat-error>Choose the project.</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>Incident type</mat-label>
+          <mat-select formControlName="incident_type">
+            @for (t of options().incident_types; track t.id) {
+              <mat-option [value]="t.id">{{ t.name }}</mat-option>
+            }
+            @if (incident()?.incident_type?.deleted) {
+              <mat-option [value]="incident()!.incident_type.id"
+                >{{ incident()!.incident_type.name }} (retired)</mat-option
+              >
+            }
+          </mat-select>
+          @if (form.controls.incident_type.hasError('server')) {
+            <mat-error>{{ form.controls.incident_type.getError('server') }}</mat-error>
+          } @else if (form.controls.incident_type.invalid) {
+            <mat-error>Choose the incident type.</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>Date and time (Dubai)</mat-label>
+          <input matInput type="datetime-local" formControlName="occurred_at" />
+          @if (form.controls.occurred_at.hasError('server')) {
+            <mat-error>{{ form.controls.occurred_at.getError('server') }}</mat-error>
+          } @else if (form.controls.occurred_at.invalid) {
+            <mat-error>Enter when it happened.</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>Report no</mat-label>
+          <input matInput formControlName="report_no" maxlength="50" />
+          @if (isNew()) {
+            <mat-hint>Leave empty to number it automatically</mat-hint>
+          }
+          @if (form.controls.report_no.hasError('server')) {
+            <mat-error>{{ form.controls.report_no.getError('server') }}</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field class="span-2">
+          <mat-label>Description</mat-label>
+          <textarea matInput rows="4" formControlName="description" maxlength="5000"></textarea>
+        </mat-form-field>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel__header">
+        <div>
+          <h2 class="panel__title">Workers involved</h2>
+          <p class="panel__subtitle">
+            {{ form.controls.employees.length }}
+            {{ form.controls.employees.length === 1 ? 'worker' : 'workers' }}
+          </p>
+        </div>
+      </div>
+
+      @if (editable() && form.controls.employees.length < maxWorkers) {
+        <mat-form-field class="picker" subscriptSizing="dynamic">
+          <mat-icon matPrefix aria-hidden="true">person_add</mat-icon>
+          <mat-label>Add a worker (name or employee no)</mat-label>
+          <input
+            matInput
+            [value]="pickerText()"
+            (input)="pickerText.set($any($event.target).value)"
+            [matAutocomplete]="auto"
+            [disabled]="!form.controls.project.value"
+          />
+          <mat-autocomplete #auto="matAutocomplete" (optionSelected)="pick($event)">
+            @for (e of matches(); track e.id) {
+              <mat-option [value]="e">
+                <span class="mono">{{ e.employee_no }}</span> {{ e.full_name }}
+              </mat-option>
+            }
+          </mat-autocomplete>
+          @if (!form.controls.project.value) {
+            <mat-hint>Choose the project first</mat-hint>
+          }
+        </mat-form-field>
+      }
+      @if (form.controls.employees.hasError('server')) {
+        <p class="dialog-error" role="alert">{{ form.controls.employees.getError('server') }}</p>
+      }
+
+      @if (form.controls.employees.length === 0) {
+        <p class="empty">No workers added yet.</p>
+      } @else {
+        <div formArrayName="employees" class="workers">
+          @for (w of form.controls.employees.controls; track w; let i = $index) {
+            <div class="worker" [formGroupName]="i">
+              <div class="worker__who">
+                <span class="mono">{{ w.controls.employee_no.value }}</span>
+                <span class="worker__name">{{ w.controls.full_name.value }}</span>
+                @if (w.controls.employee.hasError('server')) {
+                  <span class="dialog-error">{{ w.controls.employee.getError('server') }}</span>
+                }
+              </div>
+              <mat-form-field subscriptSizing="dynamic">
+                <mat-label>Injury</mat-label>
+                <mat-select formControlName="injury_type">
+                  <mat-option value="">None</mat-option>
+                  @for (t of options().injury_types; track t.id) {
+                    <mat-option [value]="t.id">{{ t.name }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+              <mat-form-field subscriptSizing="dynamic" class="worker__days">
+                <mat-label>Lost days</mat-label>
+                <input
+                  matInput
+                  type="number"
+                  inputmode="numeric"
+                  min="0"
+                  max="3650"
+                  formControlName="lost_days"
+                />
+              </mat-form-field>
+              @if (editable()) {
+                <button
+                  mat-icon-button
+                  type="button"
+                  (click)="removeWorker(i)"
+                  [attr.aria-label]="'Remove ' + w.controls.full_name.value"
+                >
+                  <mat-icon>close</mat-icon>
+                </button>
+              }
+            </div>
+          }
+        </div>
+      }
+    </section>
+
+    @if (editable()) {
+      <div class="form-actions">
+        <a mat-button routerLink="/incidents">Cancel</a>
+        <button mat-flat-button type="submit" [disabled]="saving() || loading()">
+          {{ saving() ? 'Saving…' : isNew() ? 'Save incident' : 'Save changes' }}
+        </button>
+      </div>
+    }
+  </form>
+}

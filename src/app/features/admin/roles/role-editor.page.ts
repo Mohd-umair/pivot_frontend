@@ -1,0 +1,299 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatDialog } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { Router, RouterLink } from '@angular/router';
+import { filter, forkJoin, of } from 'rxjs';
+
+import { Permission } from '../../../core/auth/auth.models';
+import { AuthService } from '../../../core/auth/auth.service';
+import { apiErrorMessage, apiFieldErrors } from '../../../shared/http/api-error';
+import { confirmAction } from '../../../shared/ui/confirm.dialog';
+import { PageHeader } from '../../../shared/ui/page-header';
+import { RolesGateway } from '../admin.gateways';
+import { CatalogPermission, PermissionModule, Role } from '../admin.models';
+import { Badge } from '../ui/admin-badges';
+import { CloneRoleData, CloneRoleDialog } from './clone-role.dialog';
+import { filterCatalog, previewRole } from './role-preview';
+import { RolePreviewData, RolePreviewDialog } from './role-preview.dialog';
+
+/** Identity colours offered for roles (any #rrggbb is accepted). */
+const ROLE_COLOURS = [
+  '#002C50',
+  '#257DE0',
+  '#1E8E3E',
+  '#F29900',
+  '#D93025',
+  '#8E44AD',
+  '#00897B',
+  '#80868B',
+];
+
+/**
+ * Create / edit a role. The permission matrix comes from the server catalog
+ * (config/permissions.php), so new modules appear here without code changes.
+ *
+ * Mirrors the server's anti-escalation rule: a permission you do not hold
+ * company-wide cannot be ADDED (it can be kept or removed).
+ */
+@Component({
+  selector: 'app-role-editor-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    MatButtonModule,
+    MatCheckboxModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+    MatProgressBarModule,
+    MatSlideToggleModule,
+    MatTooltipModule,
+    PageHeader,
+    Badge,
+  ],
+  templateUrl: './role-editor.page.html',
+  styleUrls: ['../admin.scss', './role-editor.page.scss'],
+})
+export class RoleEditorPage {
+  /** Route param; undefined on /admin/roles/new. */
+  readonly id = input<string>();
+
+  private readonly gateway = inject(RolesGateway);
+  private readonly auth = inject(AuthService);
+  private readonly dialog = inject(MatDialog);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+
+  protected readonly colours = ROLE_COLOURS;
+  protected readonly catalog = signal<readonly PermissionModule[]>([]);
+  protected readonly role = signal<Role | null>(null);
+  protected readonly selected = signal<ReadonlySet<Permission>>(new Set());
+  private readonly original = signal<ReadonlySet<Permission>>(new Set());
+  protected readonly loading = signal(true);
+  protected readonly saving = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly search = signal('');
+  protected readonly visibleCatalog = computed(() => filterCatalog(this.catalog(), this.search()));
+
+  protected readonly form = inject(NonNullableFormBuilder).group({
+    name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(100)]],
+    description: ['', Validators.maxLength(500)],
+    colour: ['#257DE0', Validators.pattern(/^#[0-9A-Fa-f]{6}$/)],
+    is_active: [true],
+  });
+
+  protected readonly isNew = computed(() => !this.id());
+  protected readonly canManageUsers = computed(() => this.auth.can('users.manage'));
+  protected readonly readOnly = computed(() => this.role()?.is_system ?? false);
+  private readonly held = computed(() => new Set(this.auth.user()?.permissions.company_wide ?? []));
+  protected readonly totalPermissions = computed(() =>
+    this.catalog().reduce((n, m) => n + m.permissions.length, 0),
+  );
+  protected readonly permissionsChanged = computed(() => {
+    const a = this.selected();
+    const b = this.original();
+    return a.size !== b.size || [...a].some((p) => !b.has(p));
+  });
+
+  constructor() {
+    effect((onCleanup) => {
+      const id = this.id();
+      this.loading.set(true);
+      this.error.set(null);
+      const sub = forkJoin({
+        catalog: this.gateway.catalog(),
+        role: id ? this.gateway.get(id) : of(null),
+      }).subscribe({
+        next: ({ catalog, role }) => {
+          this.catalog.set(catalog);
+          this.applyRole(role);
+          this.loading.set(false);
+        },
+        error: (err: unknown) => {
+          this.error.set(apiErrorMessage(err, 'Could not load the role.'));
+          this.loading.set(false);
+        },
+      });
+      onCleanup(() => sub.unsubscribe());
+    });
+  }
+
+  /* ---------- permission matrix ---------- */
+
+  protected isChecked(key: Permission): boolean {
+    return this.selected().has(key);
+  }
+
+  /** Removing is always allowed; adding needs the permission company-wide. */
+  protected canToggle(key: Permission): boolean {
+    if (this.readOnly()) return false;
+    return this.selected().has(key) || this.held().has(key);
+  }
+
+  protected lockReason(p: CatalogPermission): string {
+    if (this.readOnly()) return '';
+    return this.canToggle(p.key)
+      ? ''
+      : 'You can only grant permissions you hold on all projects yourself.';
+  }
+
+  protected toggle(key: Permission, on: boolean): void {
+    if (!this.canToggle(key)) return;
+    const next = new Set(this.selected());
+    if (on) next.add(key);
+    else next.delete(key);
+    this.selected.set(next);
+  }
+
+  protected moduleState(m: PermissionModule): 'all' | 'some' | 'none' {
+    const n = m.permissions.filter((p) => this.selected().has(p.key)).length;
+    return n === 0 ? 'none' : n === m.permissions.length ? 'all' : 'some';
+  }
+
+  protected moduleCount(m: PermissionModule): number {
+    return m.permissions.filter((p) => this.selected().has(p.key)).length;
+  }
+
+  protected toggleModule(m: PermissionModule, on: boolean): void {
+    const next = new Set(this.selected());
+    for (const p of m.permissions) {
+      if (on && this.canToggle(p.key)) next.add(p.key);
+      if (!on && !this.readOnly()) next.delete(p.key);
+    }
+    this.selected.set(next);
+  }
+
+  protected moduleToggleDisabled(m: PermissionModule): boolean {
+    return this.readOnly() || m.permissions.every((p) => !this.canToggle(p.key));
+  }
+
+  /* ---------- actions ---------- */
+
+  protected preview(): void {
+    this.dialog.open<RolePreviewDialog, RolePreviewData>(RolePreviewDialog, {
+      width: '720px',
+      maxWidth: '95vw',
+      data: {
+        roleName: this.form.controls.name.value.trim(),
+        preview: previewRole(this.selected(), this.catalog()),
+      },
+    });
+  }
+
+  protected save(): void {
+    if (this.readOnly() || this.saving()) return;
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    const v = this.form.getRawValue();
+    const payload = {
+      name: v.name.trim(),
+      description: v.description.trim() || null,
+      colour: v.colour.toUpperCase(),
+      is_active: v.is_active,
+      permissions: [...this.selected()],
+    };
+    const id = this.id();
+    this.saving.set(true);
+    this.error.set(null);
+    (id ? this.gateway.update(id, payload) : this.gateway.create(payload))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (role) => {
+          this.saving.set(false);
+          this.toast(id ? 'Role saved' : `Role ${role.name} created`);
+          if (id) this.applyRole({ ...role, assignments_count: this.role()?.assignments_count });
+          else void this.router.navigate(['/admin/roles', role.id], { replaceUrl: true });
+        },
+        error: (err: unknown) => {
+          this.saving.set(false);
+          const fields = apiFieldErrors(err);
+          if (fields['name']) this.form.controls.name.setErrors({ server: fields['name'] });
+          this.error.set(apiErrorMessage(err, 'Could not save the role.'));
+        },
+      });
+  }
+
+  protected reset(): void {
+    this.applyRole(this.role());
+  }
+
+  protected clone(): void {
+    const role = this.role();
+    if (!role) return;
+    this.dialog
+      .open<CloneRoleDialog, CloneRoleData, Role>(CloneRoleDialog, {
+        width: '440px',
+        data: { source: role },
+      })
+      .afterClosed()
+      .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
+      .subscribe((created) => {
+        this.toast(`Created ${created.name}`);
+        void this.router.navigate(['/admin/roles', created.id]);
+      });
+  }
+
+  protected remove(): void {
+    const role = this.role();
+    if (!role) return;
+    confirmAction(this.dialog, {
+      title: `Delete ${role.name}?`,
+      message:
+        'This cannot be undone. Roles that are still assigned cannot be deleted; deactivate them instead.',
+      confirmLabel: 'Delete role',
+      destructive: true,
+    })
+      .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() =>
+        this.gateway.remove(role.id).subscribe({
+          next: () => {
+            this.toast('Role deleted');
+            void this.router.navigate(['/admin/roles']);
+          },
+          error: (err: unknown) => this.error.set(apiErrorMessage(err)),
+        }),
+      );
+  }
+
+  private applyRole(role: Role | null): void {
+    this.role.set(role);
+    const permissions = new Set<Permission>(role?.permissions ?? []);
+    this.selected.set(permissions);
+    this.original.set(permissions);
+    this.form.reset({
+      name: role?.name ?? '',
+      description: role?.description ?? '',
+      colour: role?.colour ?? '#257DE0',
+      is_active: role?.is_active ?? true,
+    });
+    if (role?.is_system) this.form.disable();
+    else this.form.enable();
+  }
+
+  private toast(message: string): void {
+    this.snackBar.open(message, 'Dismiss', { duration: 5000 });
+  }
+}

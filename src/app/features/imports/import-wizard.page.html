@@ -1,0 +1,473 @@
+<app-page-header
+  title="Import HR list"
+  subtitle="Upload the HR Excel file, check the preview, then run the import. Nothing is saved until you start it."
+/>
+
+<ol class="steps" aria-label="Import steps">
+  @for (label of ['Upload file', 'Map & preview', 'Confirm & run']; track label; let i = $index) {
+    <li
+      [class.done]="i < stepIndex()"
+      [class.current]="i === stepIndex()"
+      [attr.aria-current]="i === stepIndex() ? 'step' : null"
+    >
+      <span class="dot" aria-hidden="true">
+        @if (i < stepIndex()) {
+          <mat-icon>check</mat-icon>
+        } @else {
+          {{ i + 1 }}
+        }
+      </span>
+      {{ label }}
+    </li>
+  }
+</ol>
+
+@if (error(); as message) {
+  <div class="error-banner" role="alert">
+    <mat-icon aria-hidden="true">error</mat-icon>
+    {{ message }}
+  </div>
+}
+
+@switch (step()) {
+  <!-- 1. Upload ---------------------------------------------------------- -->
+  @case ('upload') {
+    <section class="panel">
+      <label
+        class="drop"
+        [class.drop--active]="dragging()"
+        (dragover)="$event.preventDefault(); dragging.set(true)"
+        (dragleave)="dragging.set(false)"
+        (drop)="onDrop($event)"
+      >
+        <mat-icon aria-hidden="true">upload_file</mat-icon>
+        <strong>Drop the HR .xlsx file here, or click to choose it</strong>
+        <span class="muted">
+          Sheet “Proposed Database of Induction”, headings on row 4. Up to {{ maxMb }} MB.
+        </span>
+        <input
+          #file
+          type="file"
+          accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          class="sr-only"
+          [disabled]="busy()"
+          (change)="onPick(file)"
+        />
+      </label>
+      @if (busy()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Uploading" class="mt-4" />
+      }
+    </section>
+
+    @if (recent().length > 0) {
+      <section class="panel">
+        <h2 class="panel__title">Recent imports</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <caption class="sr-only">
+              Recent imports
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">File</th>
+                <th scope="col">Status</th>
+                <th scope="col" class="num">Rows</th>
+                <th scope="col" class="num">Failed</th>
+                <th scope="col">By</th>
+                <th scope="col">Uploaded</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (b of recent(); track b.id) {
+                <tr class="clickable" (click)="resume(b)">
+                  <td>
+                    <button
+                      type="button"
+                      class="link"
+                      (click)="$event.stopPropagation(); resume(b)"
+                    >
+                      {{ b.file_name ?? 'Upload' }}
+                    </button>
+                  </td>
+                  <td>
+                    <span class="state" [attr.data-state]="b.status">{{ b.status }}</span>
+                  </td>
+                  <td class="num">{{ b.total_rows | number }}</td>
+                  <td class="num">{{ b.failed_rows | number }}</td>
+                  <td>{{ b.created_by ?? '—' }}</td>
+                  <td class="muted">{{ when(b.created_at) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+  }
+
+  <!-- 2. Map & preview --------------------------------------------------- -->
+  @case ('review') {
+    @if (analysing()) {
+      <section class="panel" aria-live="polite">
+        <h2 class="panel__title">Reading {{ batch()?.file_name }}…</h2>
+        <p class="muted">Checking every row against the rules. Large files take a minute.</p>
+        <mat-progress-bar mode="indeterminate" aria-label="Analysing" />
+      </section>
+    } @else if (summary(); as s) {
+      @if (s.error) {
+        <div class="error-banner" role="alert">
+          <mat-icon aria-hidden="true">error</mat-icon>
+          {{ s.error }}
+        </div>
+      }
+
+      <section class="panel">
+        <div class="panel__header">
+          <div>
+            <h2 class="panel__title">{{ batch()?.file_name }}</h2>
+            <p class="panel__subtitle">Sheet: {{ s.sheet ?? '—' }}</p>
+          </div>
+          <button mat-button type="button" (click)="restart()">Choose another file</button>
+        </div>
+        <div class="tiles">
+          <div class="tile">
+            <span>Rows</span><strong>{{ s.total_rows ?? 0 | number }}</strong>
+          </div>
+          <div class="tile tile--ok">
+            <span>Valid</span><strong>{{ s.valid_rows ?? 0 | number }}</strong>
+          </div>
+          <div class="tile tile--bad">
+            <span>With problems</span><strong>{{ s.invalid_rows ?? 0 | number }}</strong>
+          </div>
+          <div class="tile">
+            <span>New employees</span><strong>{{ s.new_employees ?? 0 | number }}</strong>
+          </div>
+          <div class="tile">
+            <span>Updates</span><strong>{{ s.existing_employees ?? 0 | number }}</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel__header">
+          <div>
+            <h2 class="panel__title">Column mapping</h2>
+            <p class="panel__subtitle">
+              Matched from the headings on row 4. Change any that are wrong, then re-check.
+            </p>
+          </div>
+          <button
+            mat-stroked-button
+            type="button"
+            (click)="reanalyse()"
+            [disabled]="!dirtyMapping() || busy()"
+          >
+            <mat-icon>refresh</mat-icon>
+            Re-check with this mapping
+          </button>
+        </div>
+        @if ((s.missing_required ?? []).length > 0) {
+          <div class="error-banner" role="alert">
+            <mat-icon aria-hidden="true">error</mat-icon>
+            Map the required columns: {{ s.missing_required!.join(', ') }}.
+          </div>
+        }
+        <div class="mapping">
+          @for (f of s.fields ?? []; track f.key) {
+            <mat-form-field subscriptSizing="dynamic">
+              <mat-label>{{ f.label }}{{ f.required ? ' *' : '' }}</mat-label>
+              <mat-select
+                [value]="mapping()[f.key] ?? null"
+                (valueChange)="setMapping(f.key, $event)"
+              >
+                <mat-option [value]="null">Not in this file</mat-option>
+                @for (h of s.headers ?? []; track h.index) {
+                  <mat-option [value]="h.index">{{ h.label }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          }
+        </div>
+      </section>
+
+      @if (newProjects().length > 0 || newPositions().length > 0) {
+        <section class="panel">
+          <h2 class="panel__title">New lookups</h2>
+          <p class="panel__subtitle">
+            These are not in the system yet. You decide on the next step whether to create them.
+          </p>
+          <div class="two-col mt-4">
+            @if (newProjects().length > 0) {
+              <table class="data-table">
+                <caption class="caption">
+                  Projects ({{
+                    newProjects().length
+                  }})
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Code</th>
+                    <th scope="col">Name</th>
+                    <th scope="col" class="num">Rows</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (p of newProjects(); track p.code) {
+                    <tr>
+                      <td class="mono">{{ p.code }}</td>
+                      <td>{{ p.name }}</td>
+                      <td class="num">{{ p.rows | number }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            }
+            @if (newPositions().length > 0) {
+              <table class="data-table">
+                <caption class="caption">
+                  Positions ({{
+                    newPositions().length
+                  }})
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Title</th>
+                    <th scope="col" class="num">Rows</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (p of newPositions().slice(0, 50); track p.title) {
+                    <tr>
+                      <td>{{ p.title }}</td>
+                      <td class="num">{{ p.rows | number }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            }
+          </div>
+        </section>
+      }
+
+      @if ((s.errors_sample ?? []).length > 0 || (s.duplicates ?? []).length > 0) {
+        <section class="panel">
+          <h2 class="panel__title">Problems</h2>
+          <p class="panel__subtitle">
+            Rows with problems are skipped and listed in the error report you can download after the
+            run.
+          </p>
+          @if ((s.duplicates ?? []).length > 0) {
+            <p class="mt-4">
+              <strong>Duplicate employee numbers:</strong>
+              @for (d of s.duplicates!.slice(0, 20); track d.employee_no; let last = $last) {
+                <span class="mono">{{ d.employee_no }}</span> (rows {{ d.rows.join(', ') }}){{
+                  last ? '' : '; '
+                }}
+              }
+              @if (s.duplicates!.length > 20) {
+                and {{ s.duplicates!.length - 20 }} more.
+              }
+            </p>
+          }
+          @if ((s.errors_sample ?? []).length > 0) {
+            <div class="table-wrap mt-4">
+              <table class="data-table">
+                <caption class="sr-only">
+                  Sample of row problems
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col" class="num">Row</th>
+                    <th scope="col">Column</th>
+                    <th scope="col">Problem</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (e of s.errors_sample; track $index) {
+                    <tr>
+                      <td class="num">{{ e.row }}</td>
+                      <td>{{ e.column ?? '—' }}</td>
+                      <td>{{ e.message }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            @if ((s.invalid_rows ?? 0) > (s.errors_sample?.length ?? 0)) {
+              <p class="muted">Showing the first {{ s.errors_sample!.length }} problems.</p>
+            }
+          }
+        </section>
+      }
+
+      @if ((s.preview ?? []).length > 0) {
+        <section class="panel panel--flush">
+          <h2 class="panel__title px-6 pt-5">Preview</h2>
+          <div class="table-wrap mt-2">
+            <table class="data-table">
+              <caption class="sr-only">
+                First rows as they will be imported
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col" class="num">Row</th>
+                  <th scope="col">Emp. no</th>
+                  <th scope="col">Name</th>
+                  <th scope="col">Contract</th>
+                  <th scope="col">Position</th>
+                  <th scope="col">Project</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (r of s.preview; track r.row) {
+                  <tr>
+                    <td class="num">{{ r.row }}</td>
+                    <td class="mono">{{ r.employee_no }}</td>
+                    <td>{{ r.full_name }}</td>
+                    <td>{{ r.contract_type }}</td>
+                    <td>{{ r.position ?? '—' }}</td>
+                    <td>{{ r.project }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+
+      <div class="actions">
+        <button mat-button type="button" (click)="restart()">Cancel</button>
+        <button mat-flat-button type="button" [disabled]="!canContinue()" (click)="toConfirm()">
+          Continue
+        </button>
+      </div>
+    }
+  }
+
+  <!-- 3a. Confirm -------------------------------------------------------- -->
+  @case ('confirm') {
+    @if (summary(); as s) {
+      <section class="panel">
+        <h2 class="panel__title">Ready to import</h2>
+        <ul class="plan">
+          <li>
+            <mat-icon aria-hidden="true">person_add</mat-icon
+            >{{ s.new_employees ?? 0 | number }} new employees, each with a project assignment and a
+            helmet tag
+          </li>
+          <li>
+            <mat-icon aria-hidden="true">sync</mat-icon
+            >{{ s.existing_employees ?? 0 | number }} existing employees updated (a changed project
+            is recorded as a transfer)
+          </li>
+          <li>
+            <mat-icon aria-hidden="true">block</mat-icon>{{ s.invalid_rows ?? 0 | number }} rows
+            skipped and listed in the error report
+          </li>
+        </ul>
+        @if (newProjects().length > 0) {
+          <mat-checkbox [checked]="createProjects()" (change)="createProjects.set($event.checked)">
+            Create {{ newProjects().length }} new project{{
+              newProjects().length === 1 ? '' : 's'
+            }}
+            ({{ newProjectCodes() }})
+          </mat-checkbox>
+          @if (!createProjects()) {
+            <p class="warn">Rows for these projects will fail and go to the error report.</p>
+          }
+        }
+        @if (newPositions().length > 0) {
+          <mat-checkbox
+            [checked]="createPositions()"
+            (change)="createPositions.set($event.checked)"
+          >
+            Create {{ newPositions().length }} new position{{
+              newPositions().length === 1 ? '' : 's'
+            }}
+          </mat-checkbox>
+          @if (!createPositions()) {
+            <p class="warn">Employees with these positions are imported without a position.</p>
+          }
+        }
+      </section>
+      <div class="actions">
+        <button mat-button type="button" (click)="backToReview()" [disabled]="busy()">Back</button>
+        <button mat-flat-button type="button" (click)="start()" [disabled]="busy()">
+          <mat-icon>play_arrow</mat-icon>
+          Start import
+        </button>
+      </div>
+    }
+  }
+
+  <!-- 3b. Run ------------------------------------------------------------ -->
+  @case ('run') {
+    @if (batch(); as b) {
+      <section class="panel" aria-live="polite">
+        @switch (b.status) {
+          @case ('processing') {
+            <h2 class="panel__title">Importing {{ b.file_name }}…</h2>
+            <p class="muted">
+              {{ b.ok_rows + b.failed_rows | number }} of {{ b.total_rows | number }} rows ({{
+                b.progress ?? 0
+              }}%). You can leave this page; the import keeps running.
+            </p>
+            <mat-progress-bar
+              mode="determinate"
+              [value]="b.progress ?? 0"
+              aria-label="Import progress"
+            />
+          }
+          @case ('completed') {
+            <h2 class="panel__title result-ok">
+              <mat-icon aria-hidden="true">check_circle</mat-icon>
+              Import finished
+            </h2>
+            <div class="tiles mt-4">
+              <div class="tile tile--ok">
+                <span>Created</span><strong>{{ b.summary?.result?.created ?? 0 | number }}</strong>
+              </div>
+              <div class="tile">
+                <span>Updated</span><strong>{{ b.summary?.result?.updated ?? 0 | number }}</strong>
+              </div>
+              <div class="tile">
+                <span>Unchanged</span
+                ><strong>{{ b.summary?.result?.unchanged ?? 0 | number }}</strong>
+              </div>
+              <div class="tile">
+                <span>Transferred</span
+                ><strong>{{ b.summary?.result?.transferred ?? 0 | number }}</strong>
+              </div>
+              <div class="tile tile--bad">
+                <span>Failed</span><strong>{{ b.failed_rows | number }}</strong>
+              </div>
+            </div>
+          }
+          @default {
+            <h2 class="panel__title result-bad">
+              <mat-icon aria-hidden="true">error</mat-icon>
+              The import stopped
+            </h2>
+            <p>{{ b.summary?.error ?? 'Something went wrong while importing.' }}</p>
+            <p class="muted">
+              Rows saved before it stopped are kept. Fix the problem and run the file again:
+              re-importing is safe.
+            </p>
+          }
+        }
+      </section>
+      @if (b.status !== 'processing') {
+        <div class="actions">
+          @if (b.failed_rows > 0) {
+            <button mat-stroked-button type="button" (click)="downloadErrors()">
+              <mat-icon>download</mat-icon>
+              Download error report ({{ b.failed_rows | number }})
+            </button>
+          }
+          <button mat-button type="button" (click)="restart()">Import another file</button>
+          <a mat-flat-button routerLink="/employees">View employees</a>
+        </div>
+      }
+    }
+  }
+}

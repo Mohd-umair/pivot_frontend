@@ -1,0 +1,139 @@
+import { Routes } from '@angular/router';
+
+import { authGuard, companyWideGuard, guestGuard, permissionGuard } from './core/auth/auth.guards';
+
+export const routes: Routes = [
+  {
+    path: 'login',
+    title: 'Sign in · Induction Records',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./features/auth/login.page').then((m) => m.LoginPage),
+  },
+  // Helmet scan (public): a finder sees name/photo/project, qr.scan holders the emergency card.
+  {
+    path: 's/:code',
+    title: 'Helmet tag · Pivot',
+    loadComponent: () => import('./features/qr/scan-card.page').then((m) => m.ScanCardPage),
+  },
+  // Full-screen camera scanner, outside the shell so it can use the whole screen.
+  {
+    path: 'scan',
+    title: 'Scan helmet · Induction Records',
+    // authGuard first: a signed-out user goes to login (and comes back), not to 'no access'.
+    canActivate: [authGuard, permissionGuard('qr.scan')],
+    loadComponent: () => import('./features/qr/scanner.page').then((m) => m.ScannerPage),
+  },
+  {
+    path: '',
+    canActivate: [authGuard],
+    loadComponent: () => import('./layout/shell').then((m) => m.Shell),
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+      {
+        path: 'dashboard',
+        title: 'Dashboard · Induction Records',
+        canMatch: [permissionGuard('employees.view')],
+        loadComponent: () =>
+          import('./features/dashboard/dashboard.page').then((m) => m.DashboardPage),
+      },
+      {
+        path: 'change-password',
+        title: 'Change password · Induction Records',
+        loadComponent: () =>
+          import('./features/auth/change-password.page').then((m) => m.ChangePasswordPage),
+      },
+      {
+        path: 'employees',
+        canMatch: [permissionGuard('employees.view')],
+        loadChildren: () =>
+          import('./features/employees/employees.routes').then((m) => m.EMPLOYEE_ROUTES),
+      },
+      {
+        path: 'import',
+        title: 'Import HR list · Induction Records',
+        canMatch: [companyWideGuard('import.run')],
+        loadComponent: () =>
+          import('./features/imports/import-wizard.page').then((m) => m.ImportWizardPage),
+      },
+      {
+        path: 'inductions',
+        title: 'Induction register · Induction Records',
+        canMatch: [permissionGuard('employees.view')],
+        loadComponent: () =>
+          import('./features/hse/inductions/induction-register.page').then(
+            (m) => m.InductionRegisterPage,
+          ),
+      },
+      {
+        path: 'certificates',
+        title: 'Certificates · Induction Records',
+        canMatch: [permissionGuard('employees.view')],
+        loadComponent: () =>
+          import('./features/hse/certificates/certificates.page').then((m) => m.CertificatesPage),
+      },
+      {
+        path: 'incidents',
+        canMatch: [permissionGuard('employees.view')],
+        children: [
+          {
+            path: '',
+            title: 'Incidents · Induction Records',
+            loadComponent: () =>
+              import('./features/hse/incidents/incidents.page').then((m) => m.IncidentsPage),
+          },
+          {
+            path: 'new',
+            title: 'Report incident · Induction Records',
+            canMatch: [permissionGuard('hse.edit')],
+            loadComponent: () =>
+              import('./features/hse/incidents/incident-form.page').then((m) => m.IncidentFormPage),
+          },
+          {
+            path: ':id',
+            title: 'Incident · Induction Records',
+            loadComponent: () =>
+              import('./features/hse/incidents/incident-form.page').then((m) => m.IncidentFormPage),
+          },
+        ],
+      },
+      {
+        path: 'qr',
+        title: 'QR & stickers · Induction Records',
+        canMatch: [permissionGuard('qr.manage')],
+        loadComponent: () => import('./features/qr/qr-stickers.page').then((m) => m.QrStickersPage),
+      },
+      {
+        path: 'medical',
+        title: 'Medical worklist · Induction Records',
+        canMatch: [permissionGuard('medical.view')],
+        loadComponent: () =>
+          import('./features/medical/worklist.page').then((m) => m.MedicalWorklistPage),
+      },
+      {
+        path: 'reports',
+        title: 'Reports · Induction Records',
+        canMatch: [permissionGuard('reports.export')],
+        loadComponent: () => import('./features/reports/reports.page').then((m) => m.ReportsPage),
+      },
+      {
+        path: 'admin',
+        canMatch: [
+          permissionGuard('users.manage', 'roles.manage', 'settings.manage', 'audit.view'),
+        ],
+        loadChildren: () => import('./features/admin/admin.routes').then((m) => m.ADMIN_ROUTES),
+      },
+      {
+        path: 'forbidden',
+        title: 'No access · Induction Records',
+        loadComponent: () =>
+          import('./features/placeholder/status.pages').then((m) => m.ForbiddenPage),
+      },
+      {
+        path: '**',
+        title: 'Not found · Induction Records',
+        loadComponent: () =>
+          import('./features/placeholder/status.pages').then((m) => m.NotFoundPage),
+      },
+    ],
+  },
+];

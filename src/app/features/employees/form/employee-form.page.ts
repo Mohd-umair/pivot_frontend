@@ -1,0 +1,343 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import {
+  AbstractControl,
+  FormArray,
+  FormBuilder,
+  FormGroup,
+  ReactiveFormsModule,
+} from '@angular/forms';
+import { STEPPER_GLOBAL_OPTIONS } from '@angular/cdk/stepper';
+import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSelectModule } from '@angular/material/select';
+import { SelectSearch } from '../../../shared/ui/select-search.directive';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatStepper, MatStepperModule } from '@angular/material/stepper';
+import { Router, RouterLink } from '@angular/router';
+import { Observable, catchError, concatMap, from, last, map, of, switchMap, toArray } from 'rxjs';
+
+import { ProjectContextService } from '../../../core/project/project-context.service';
+import { AttachmentPicker } from '../../../shared/files/attachment-picker';
+import { FilesGateway } from '../../../shared/files/files.gateway';
+import { applyServerErrors } from '../../../shared/forms/server-errors';
+import { HasUnsavedChanges } from '../../../shared/forms/unsaved-changes.guard';
+import { apiErrorMessage, apiFieldErrors } from '../../../shared/http/api-error';
+import { PageHeader } from '../../../shared/ui/page-header';
+import { businessToday } from '../../../shared/util/dates';
+import { EmployeesGateway } from '../employees.gateway';
+import { ProjectLabelPipe } from '../../../shared/util/project-label';
+import {
+  CONTRACT_LABELS,
+  DOCUMENT_LABELS,
+  DocumentType,
+  EMPTY_OPTIONS,
+  Employee,
+  STATUS_LABELS,
+} from '../employees.models';
+import {
+  SERVER_FIELD_PATHS,
+  buildEmployeeForm,
+  contactGroup,
+  documentCopies,
+  documentGroup,
+  hrPayload,
+  newEmployeePayload,
+  patchFromEmployee,
+  enterEditMode,
+} from './employee-form';
+
+const MAX_CONTACTS = 5;
+
+/**
+ * Add (Personal → IDs → Emergency → Assignment) or edit (Personal → Job)
+ * an employee. In edit mode documents and contacts are managed on the
+ * profile tabs, each with its own endpoint and audit trail.
+ */
+@Component({
+  selector: 'app-employee-form-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    ProjectLabelPipe,
+    ReactiveFormsModule,
+    RouterLink,
+    MatButtonModule,
+    MatCheckboxModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+    MatProgressBarModule,
+    MatSelectModule,
+    SelectSearch,
+    MatStepperModule,
+    PageHeader,
+    AttachmentPicker,
+  ],
+  providers: [{ provide: STEPPER_GLOBAL_OPTIONS, useValue: { showError: true } }],
+  templateUrl: './employee-form.page.html',
+  styleUrls: ['../../admin/admin.scss', './employee-form.page.scss'],
+  host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
+})
+export class EmployeeFormPage implements HasUnsavedChanges {
+  private readonly gateway = inject(EmployeesGateway);
+  private readonly files = inject(FilesGateway);
+  private readonly router = inject(Router);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly fb = inject(FormBuilder);
+  private readonly projectContext = inject(ProjectContextService);
+
+  /** Route param: present when editing. */
+  readonly id = input<string>();
+  protected readonly mode = computed(() => (this.id() ? 'edit' : 'create'));
+
+  private readonly stepper = viewChild(MatStepper);
+
+  // Inputs are not set yet at construction: build for create, switch in the effect below.
+  protected readonly form = buildEmployeeForm(this.fb);
+  protected readonly documents = this.form.controls.documents;
+  protected readonly contacts = this.form.controls.contacts;
+
+  protected readonly options = toSignal(
+    this.gateway.options().pipe(catchError(() => of(EMPTY_OPTIONS))),
+    { initialValue: EMPTY_OPTIONS },
+  );
+  protected readonly editableProjects = computed(() =>
+    this.options().projects.filter((p) => p.can_edit),
+  );
+
+  protected readonly contractLabels = CONTRACT_LABELS;
+  protected readonly statusLabels = STATUS_LABELS;
+  protected readonly documentLabels = DOCUMENT_LABELS;
+  protected readonly maxContacts = MAX_CONTACTS;
+  protected readonly today = businessToday();
+
+  protected readonly employee = signal<Employee | null>(null);
+  protected readonly loading = signal(false);
+  protected readonly saving = signal(false);
+  /** Set while the document copies are uploaded after the employee was created. */
+  private readonly uploading = signal(false);
+  protected readonly savingLabel = computed(() => {
+    if (this.uploading()) return 'Uploading copies…';
+    if (this.saving()) return 'Saving…';
+    return this.mode() === 'edit' ? 'Save changes' : 'Add employee';
+  });
+  protected readonly error = signal<string | null>(null);
+  /** Bumped when the arrays change, so signal-based computeds re-run. */
+  private readonly arrays = signal(0);
+  private saved = false;
+
+  protected readonly availableDocTypes = computed<DocumentType[]>(() => {
+    this.arrays();
+    const taken = new Set(
+      (this.documents.getRawValue() as { doc_type: DocumentType }[]).map((d) => d.doc_type),
+    );
+    return (Object.keys(DOCUMENT_LABELS) as DocumentType[]).filter((t) => !taken.has(t));
+  });
+
+  constructor() {
+    // The form is built for the mode at creation; the route reuses the component per id.
+    effect(() => {
+      const id = this.id();
+      if (!id) return;
+      untracked(() => {
+        enterEditMode(this.form);
+        this.loadEmployee(id);
+      });
+    });
+
+    // Default project: the one picked in the top bar, if the user may add employees there.
+    effect(() => {
+      const projects = this.editableProjects();
+      untracked(() => {
+        const control = this.form.controls.assignment.controls.project;
+        if (this.mode() === 'edit' || control.value) return;
+        const preferred = this.projectContext.selectedId();
+        const pick =
+          projects.find((p) => p.id === preferred) ?? (projects.length === 1 ? projects[0] : null);
+        if (pick) control.setValue(pick.id);
+      });
+    });
+  }
+
+  hasUnsavedChanges(): boolean {
+    return !this.saved && this.form.dirty;
+  }
+
+  protected onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges()) event.preventDefault();
+  }
+
+  private loadEmployee(id: string): void {
+    this.loading.set(true);
+    this.gateway.get(id).subscribe({
+      next: (e) => {
+        this.employee.set(e);
+        patchFromEmployee(this.form, e);
+        if (!e.abilities.update) this.error.set('You can view this employee but not edit it.');
+        this.loading.set(false);
+      },
+      error: (err: unknown) => {
+        this.error.set(apiErrorMessage(err, 'Could not load this employee.'));
+        this.loading.set(false);
+      },
+    });
+  }
+
+  protected docLabel(type: DocumentType): string {
+    return DOCUMENT_LABELS[type] ?? type;
+  }
+
+  // ---------------------------------------------------------------- arrays
+  protected docGroups(): FormGroup[] {
+    return this.documents.controls;
+  }
+
+  protected addDocument(type: DocumentType): void {
+    this.documents.push(documentGroup(this.fb, type));
+    this.documents.markAsDirty();
+    this.arrays.update((v) => v + 1);
+  }
+
+  protected removeAt(array: FormArray, index: number): void {
+    const wasPrimary = array === this.contacts && array.at(index).value.is_primary === true;
+    array.removeAt(index);
+    array.markAsDirty();
+    if (wasPrimary && array.length > 0) array.at(0).patchValue({ is_primary: true });
+    this.arrays.update((v) => v + 1);
+  }
+
+  protected setCopy(control: AbstractControl, file: File | null): void {
+    control.setValue(file);
+    control.markAsTouched();
+    control.markAsDirty();
+  }
+
+  protected addContact(): void {
+    this.contacts.push(contactGroup(this.fb, this.contacts.length === 0));
+    this.contacts.markAsDirty();
+  }
+
+  /** Exactly one primary contact. */
+  protected setPrimary(index: number): void {
+    this.contacts.controls.forEach((c, i) => c.patchValue({ is_primary: i === index }));
+    this.contacts.markAsDirty();
+  }
+
+  // ---------------------------------------------------------------- submit
+  protected submit(): void {
+    this.form.markAllAsTouched();
+    if (this.form.invalid) {
+      this.goToFirstInvalidStep();
+      return;
+    }
+    this.saving.set(true);
+    this.error.set(null);
+    const id = this.id();
+    const request = id
+      ? this.gateway.updateHr(id, hrPayload(this.form, 'edit'))
+      : this.gateway.create(newEmployeePayload(this.form));
+    request.subscribe({
+      next: (e) => {
+        this.saved = true;
+        if (id) {
+          this.finish(e, 'Changes saved');
+          return;
+        }
+        this.uploading.set(true);
+        this.uploadCopies(e.id).subscribe((failed) =>
+          failed.length === 0
+            ? this.finish(e, `${e.full_name} added`)
+            : this.finish(
+                e,
+                `${e.full_name} added, but the ${failed.join(', ')} copy could not be uploaded. ` +
+                  'Add it on the Documents tab.',
+                true,
+              ),
+        );
+      },
+      error: (err: unknown) => {
+        const fields = apiFieldErrors(err);
+        const unmatched = applyServerErrors(this.form, fields, SERVER_FIELD_PATHS);
+        this.error.set(
+          unmatched[0] ??
+            (Object.keys(fields).length
+              ? 'Some fields need attention.'
+              : apiErrorMessage(err, 'The employee could not be saved.')),
+        );
+        this.saving.set(false);
+        this.goToFirstInvalidStep();
+      },
+    });
+  }
+
+  /**
+   * Uploads the chosen copies onto the documents the API just created (one
+   * request each, through the checked and logged files endpoint). Resolves with
+   * the labels of the copies that failed; never errors.
+   */
+  private uploadCopies(employeeId: string): Observable<string[]> {
+    const copies = documentCopies(this.form);
+    if (copies.length === 0) return of([]);
+    const failedAll = copies.map((c) => DOCUMENT_LABELS[c.doc_type]);
+    return this.gateway.documents(employeeId).pipe(
+      switchMap((docs) =>
+        from(copies).pipe(
+          concatMap((c) => {
+            const doc = docs.find((d) => d.doc_type === c.doc_type);
+            if (!doc) return of(DOCUMENT_LABELS[c.doc_type]);
+            return this.files
+              .upload(c.file, {
+                category: 'identity_document',
+                employee: employeeId,
+                record: doc.id,
+              })
+              .pipe(
+                last(),
+                map(() => null),
+                catchError(() => of(DOCUMENT_LABELS[c.doc_type])),
+              );
+          }),
+          toArray(),
+          map((results) => results.filter((r): r is string => r !== null)),
+        ),
+      ),
+      catchError(() => of(failedAll)),
+    );
+  }
+
+  private finish(e: Employee, message: string, long = false): void {
+    this.uploading.set(false);
+    this.snackBar.open(message, long ? 'OK' : undefined, { duration: long ? 10000 : 3000 });
+    void this.router.navigate(['/employees', e.id]);
+  }
+
+  private goToFirstInvalidStep(): void {
+    const stepper = this.stepper();
+    if (!stepper) return;
+    const groups =
+      this.mode() === 'edit'
+        ? [this.form.controls.personal, this.form.controls.assignment]
+        : [
+            this.form.controls.personal,
+            this.documents,
+            this.contacts,
+            this.form.controls.assignment,
+          ];
+    const index = groups.findIndex((g) => g.invalid);
+    if (index >= 0) stepper.selectedIndex = index;
+  }
+}

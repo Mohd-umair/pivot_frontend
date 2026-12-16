@@ -1,0 +1,378 @@
+@if (mode() === 'edit') {
+  <a class="back-link" [routerLink]="['/employees', id()]">
+    <mat-icon aria-hidden="true">arrow_back</mat-icon>
+    Back to profile
+  </a>
+} @else {
+  <a class="back-link" routerLink="/employees">
+    <mat-icon aria-hidden="true">arrow_back</mat-icon>
+    Employees
+  </a>
+}
+
+<app-page-header
+  [title]="mode() === 'edit' ? 'Edit ' + (employee()?.full_name ?? 'employee') : 'Add employee'"
+  [subtitle]="
+    mode() === 'edit'
+      ? 'HR details. Documents and emergency contacts are edited on the profile tabs.'
+      : 'A helmet tag and the project assignment are created automatically.'
+  "
+/>
+
+@if (loading()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading employee" />
+}
+
+@if (error(); as message) {
+  <div class="error-banner" role="alert">
+    <mat-icon aria-hidden="true">error</mat-icon>
+    {{ message }}
+  </div>
+}
+
+@if (mode() === 'create' && options().projects.length > 0 && editableProjects().length === 0) {
+  <div class="info-banner">
+    <mat-icon aria-hidden="true">info</mat-icon>
+    You cannot add employees: no project gives you HR edit rights.
+  </div>
+}
+
+<form [formGroup]="form" (ngSubmit)="submit()" class="panel wizard" novalidate>
+  <mat-stepper
+    [linear]="mode() === 'create'"
+    orientation="horizontal"
+    labelPosition="bottom"
+    animationDuration="200ms"
+    #stepper
+  >
+    <!-- 1. Personal ------------------------------------------------------- -->
+    <mat-step
+      [stepControl]="form.controls.personal"
+      label="Personal details"
+      formGroupName="personal"
+    >
+      <div class="fields">
+        <mat-form-field>
+          <mat-label>Employee number</mat-label>
+          <input
+            matInput
+            formControlName="employee_no"
+            maxlength="30"
+            autocomplete="off"
+            required
+          />
+          @if (mode() === 'edit') {
+            <mat-hint>Cannot be changed</mat-hint>
+          }
+          @let no = form.controls.personal.controls.employee_no;
+          @if (no.hasError('server')) {
+            <mat-error>{{ no.getError('server') }}</mat-error>
+          } @else if (no.hasError('pattern')) {
+            <mat-error>Use letters, digits, "-" or "/" only.</mat-error>
+          } @else if (no.invalid) {
+            <mat-error>Enter the employee number (up to 30 characters).</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field class="span-2">
+          <mat-label>Full name</mat-label>
+          <input matInput formControlName="full_name" maxlength="255" autocomplete="off" required />
+          @let name = form.controls.personal.controls.full_name;
+          @if (name.invalid) {
+            <mat-error>{{
+              name.getError('server') ?? 'Enter the full name (at least 2 characters).'
+            }}</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field>
+          <mat-label>Contract type</mat-label>
+          <mat-select formControlName="contract_type" required>
+            @for (c of options().contract_types; track c) {
+              <mat-option [value]="c">{{ contractLabels[c] }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        @if (mode() === 'edit') {
+          <mat-form-field>
+            <mat-label>Status</mat-label>
+            <mat-select formControlName="status">
+              @for (s of options().statuses; track s) {
+                <mat-option [value]="s">{{ statusLabels[s] }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
+
+        <mat-form-field>
+          <mat-label>Date of birth</mat-label>
+          <input matInput type="date" formControlName="date_of_birth" [max]="today" />
+          @let dob = form.controls.personal.controls.date_of_birth;
+          @if (dob.hasError('server')) {
+            <mat-error>{{ dob.getError('server') }}</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field>
+          <mat-label>Nationality</mat-label>
+          <mat-select formControlName="nationality">
+            <mat-option value="">Not recorded</mat-option>
+            @for (n of options().nationalities; track n.code) {
+              <mat-option [value]="n.code">{{ n.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field>
+          <mat-label>Blood group</mat-label>
+          <mat-select formControlName="blood_group">
+            <mat-option value="">Not recorded</mat-option>
+            @for (b of options().blood_groups; track b) {
+              <mat-option [value]="b">{{ b }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <div class="step-actions">
+        <button mat-flat-button matStepperNext type="button">Next</button>
+      </div>
+    </mat-step>
+
+    @if (mode() === 'create') {
+      <!-- 2. Identity documents ------------------------------------------- -->
+      <mat-step [stepControl]="documents" label="Identity documents" [optional]="true">
+        <p class="step-note">
+          Optional. Add each document with a scan of it. Numbers and copies are stored encrypted /
+          privately and shown only to users allowed to see IDs.
+        </p>
+        @for (group of docGroups(); track group; let i = $index) {
+          <fieldset class="repeat" [formGroup]="group">
+            <legend>{{ docLabel(group.controls['doc_type'].value) }}</legend>
+            <div class="fields">
+              <mat-form-field>
+                <mat-label>Number</mat-label>
+                <input
+                  matInput
+                  formControlName="doc_number"
+                  maxlength="40"
+                  autocomplete="off"
+                  required
+                />
+                @let num = group.controls['doc_number'];
+                @if (num.hasError('server')) {
+                  <mat-error>{{ num.getError('server') }}</mat-error>
+                } @else if (num.hasError('pattern')) {
+                  <mat-error>Letters, digits, spaces, "-", "/" or "." only.</mat-error>
+                } @else if (num.invalid) {
+                  <mat-error>Enter 3 to 40 characters.</mat-error>
+                }
+              </mat-form-field>
+              <mat-form-field>
+                <mat-label>Issuer / provider</mat-label>
+                <input matInput formControlName="provider" maxlength="150" />
+              </mat-form-field>
+              <mat-form-field>
+                <mat-label>Issue date</mat-label>
+                <input matInput type="date" formControlName="issue_date" [max]="today" />
+                @if (group.controls['issue_date'].hasError('server')) {
+                  <mat-error>{{ group.controls['issue_date'].getError('server') }}</mat-error>
+                }
+              </mat-form-field>
+              <mat-form-field>
+                <mat-label>Expiry date</mat-label>
+                <input matInput type="date" formControlName="expiry_date" />
+                @if (group.controls['expiry_date'].hasError('server')) {
+                  <mat-error>{{ group.controls['expiry_date'].getError('server') }}</mat-error>
+                }
+              </mat-form-field>
+              @let copy = group.controls['copy'];
+              <app-attachment-picker
+                class="span-3"
+                [file]="copy.value"
+                [required]="true"
+                [showError]="copy.touched && copy.invalid"
+                [disabled]="saving()"
+                [label]="docLabel(group.controls['doc_type'].value) + ' copy (PDF, JPG or PNG)'"
+                (picked)="setCopy(copy, $event)"
+                (cleared)="setCopy(copy, null)"
+              />
+            </div>
+            <button mat-button type="button" class="remove" (click)="removeAt(documents, i)">
+              <mat-icon>delete</mat-icon>
+              Remove
+            </button>
+          </fieldset>
+        }
+        <div class="add-row">
+          @for (t of availableDocTypes(); track t) {
+            <button mat-stroked-button type="button" (click)="addDocument(t)">
+              <mat-icon>add</mat-icon>
+              {{ documentLabels[t] }}
+            </button>
+          }
+        </div>
+        <div class="step-actions">
+          <button mat-button matStepperPrevious type="button">Back</button>
+          <button mat-flat-button matStepperNext type="button">Next</button>
+        </div>
+      </mat-step>
+
+      <!-- 3. Emergency contacts ------------------------------------------- -->
+      <mat-step [stepControl]="contacts" label="Emergency contacts" [optional]="true">
+        <p class="step-note">The primary contact is shown on the helmet QR emergency card.</p>
+        @for (group of contacts.controls; track group; let i = $index) {
+          <fieldset class="repeat" [formGroup]="group">
+            <legend>Contact {{ i + 1 }}</legend>
+            <div class="fields">
+              <mat-form-field>
+                <mat-label>Name</mat-label>
+                <input matInput formControlName="contact_name" maxlength="150" required />
+                @if (group.controls['contact_name'].invalid) {
+                  <mat-error>{{
+                    group.controls['contact_name'].getError('server') ?? 'Enter the contact’s name.'
+                  }}</mat-error>
+                }
+              </mat-form-field>
+              <mat-form-field>
+                <mat-label>Relationship</mat-label>
+                <input matInput formControlName="relationship" maxlength="50" />
+              </mat-form-field>
+              <mat-form-field>
+                <mat-label>Phone</mat-label>
+                <input matInput type="tel" formControlName="phone" maxlength="20" required />
+                @if (group.controls['phone'].invalid) {
+                  <mat-error>{{
+                    group.controls['phone'].getError('server') ?? 'Enter a valid phone number.'
+                  }}</mat-error>
+                }
+              </mat-form-field>
+              <mat-form-field>
+                <mat-label>Other phone</mat-label>
+                <input matInput type="tel" formControlName="alt_phone" maxlength="20" />
+                @if (group.controls['alt_phone'].invalid) {
+                  <mat-error>{{
+                    group.controls['alt_phone'].getError('server') ?? 'Enter a valid phone number.'
+                  }}</mat-error>
+                }
+              </mat-form-field>
+            </div>
+            <mat-checkbox
+              [checked]="group.controls['is_primary'].value"
+              (change)="setPrimary(i)"
+              [disabled]="group.controls['is_primary'].value"
+              >Primary contact</mat-checkbox
+            >
+            <button mat-button type="button" class="remove" (click)="removeAt(contacts, i)">
+              <mat-icon>delete</mat-icon>
+              Remove
+            </button>
+          </fieldset>
+        }
+        @if (contacts.length < maxContacts) {
+          <div class="add-row">
+            <button mat-stroked-button type="button" (click)="addContact()">
+              <mat-icon>add</mat-icon>
+              Add contact
+            </button>
+          </div>
+        }
+        <div class="step-actions">
+          <button mat-button matStepperPrevious type="button">Back</button>
+          <button mat-flat-button matStepperNext type="button">Next</button>
+        </div>
+      </mat-step>
+    }
+
+    <!-- 4. Assignment / job ------------------------------------------------ -->
+    <mat-step
+      [stepControl]="form.controls.assignment"
+      [label]="mode() === 'create' ? 'Assignment' : 'Job details'"
+      formGroupName="assignment"
+    >
+      <div class="fields">
+        @if (mode() === 'create') {
+          <mat-form-field class="span-2">
+            <mat-label>Project</mat-label>
+            <mat-select formControlName="project" required>
+              @for (p of editableProjects(); track p.id) {
+                <mat-option [value]="p.id">{{ p | projectLabel }}</mat-option>
+              }
+            </mat-select>
+            @let project = form.controls.assignment.controls.project;
+            @if (project.invalid) {
+              <mat-error>{{ project.getError('server') ?? 'Choose the project.' }}</mat-error>
+            }
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>Assignment start</mat-label>
+            <input matInput type="date" formControlName="start_date" />
+            <mat-hint>Blank = joining date, else today</mat-hint>
+          </mat-form-field>
+        } @else {
+          <p class="step-note span-3">
+            Project:
+            {{ employee()?.project ? (employee()!.project! | projectLabel) : '—' }}. Use
+            <strong>Transfer</strong> on the profile to move the employee.
+          </p>
+        }
+
+        <mat-form-field>
+          <mat-label>Joining date</mat-label>
+          <input matInput type="date" formControlName="joining_date" />
+          @let joined = form.controls.assignment.controls.joining_date;
+          @if (joined.hasError('server')) {
+            <mat-error>{{ joined.getError('server') }}</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field>
+          <mat-label>Position</mat-label>
+          <mat-select formControlName="position">
+            <mat-option value="">Not set</mat-option>
+            @for (p of options().positions; track p.id) {
+              <mat-option [value]="p.id">{{ p.title }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field>
+          <mat-label>Department</mat-label>
+          <mat-select formControlName="department">
+            <mat-option value="">Not set</mat-option>
+            @for (d of options().departments; track d.id) {
+              <mat-option [value]="d.id">{{ d.name }}</mat-option>
+            }
+          </mat-select>
+          @if (options().departments.length === 0) {
+            <mat-hint>No departments set up yet</mat-hint>
+          }
+        </mat-form-field>
+
+        <mat-form-field class="span-3">
+          <mat-label>Previous engagement</mat-label>
+          <textarea
+            matInput
+            formControlName="previous_engagement_note"
+            rows="2"
+            maxlength="2000"
+          ></textarea>
+        </mat-form-field>
+        <mat-form-field class="span-3">
+          <mat-label>Other information</mat-label>
+          <textarea matInput formControlName="other_info" rows="2" maxlength="2000"></textarea>
+        </mat-form-field>
+      </div>
+      <div class="step-actions">
+        <button mat-button matStepperPrevious type="button">Back</button>
+        <button
+          mat-flat-button
+          type="submit"
+          [disabled]="saving() || (mode() === 'edit' && !employee()?.abilities?.update)"
+        >
+          {{ savingLabel() }}
+        </button>
+      </div>
+    </mat-step>
+  </mat-stepper>
+</form>

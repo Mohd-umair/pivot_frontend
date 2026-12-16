@@ -1,0 +1,83 @@
+.toolbar {
+  padding-bottom: 12px;
+}
+.toolbar__select--sm {
+  flex: 0 1 140px;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px 12px;
+}
+
+.bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+}
+
+.progress-slot {
+  min-height: 4px;
+}
+
+.grid-host {
+  display: block;
+  height: max(420px, calc(100dvh - 320px));
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+.grid-host ::ng-deep .mono {
+  font-family: var(--app-mono);
+  font-size: 12px;
+}
+.grid-host ::ng-deep .cell-badge {
+  display: flex;
+  align-items: center;
+}
+.grid-host ::ng-deep .cell-actions {
+  padding-inline: 4px;
+}
+.grid-host ::ng-deep .name-cell {
+  font-weight: 600;
+}
+.grid-host ::ng-deep .ag-row {
+  cursor: pointer;
+}
+
+.menu-check {
+  padding: 0 12px;
+}
+.menu-note {
+  margin: 0;
+  padding: 8px 16px;
+  font-size: 13px;
+  color: var(--mat-sys-on-surface-variant);
+}
+.view-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 160px;
+}
+.view-delete {
+  display: inline-flex;
+  border-radius: 50%;
+  opacity: 0.6;
+}
+.view-delete:hover,
+.view-delete:focus-visible {
+  opacity: 1;
+}
+.view-delete mat-icon {
+  margin: 0 !important;
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}

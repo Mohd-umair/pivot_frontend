@@ -1,0 +1,139 @@
+<app-page-header title="Induction register" [subtitle]="subtitle()">
+  @if (canRecord()) {
+    <button
+      mat-flat-button
+      type="button"
+      (click)="recordSession()"
+      [disabled]="selected().size === 0"
+      [matTooltip]="selected().size === 0 ? 'Tick the workers who attended first' : ''"
+    >
+      <mat-icon>how_to_reg</mat-icon>
+      Record attendance
+      @if (selected().size > 0) {
+        ({{ selected().size }})
+      }
+    </button>
+  }
+</app-page-header>
+
+<div class="register-filters">
+  <app-status-filter
+    label="Induction status"
+    [options]="filters()"
+    [value]="status()"
+    (valueChange)="setStatus($event)"
+  />
+  <mat-form-field class="register-search" subscriptSizing="dynamic">
+    <mat-icon matPrefix aria-hidden="true">search</mat-icon>
+    <mat-label>Search name or employee no</mat-label>
+    <input
+      matInput
+      [value]="searchText()"
+      (input)="searchText.set($any($event.target).value)"
+      maxlength="100"
+    />
+  </mat-form-field>
+</div>
+
+@if (selected().size > 0) {
+  <div class="selection-bar" role="status">
+    <mat-icon aria-hidden="true">check_box</mat-icon>
+    {{ selected().size | number }} {{ selected().size === 1 ? 'worker' : 'workers' }} selected
+    <button mat-button type="button" (click)="clearSelection()">Clear</button>
+  </div>
+}
+
+@if (error(); as message) {
+  <div class="error-banner" role="alert">
+    <mat-icon aria-hidden="true">error</mat-icon>
+    {{ message }}
+  </div>
+}
+
+<section class="panel panel--flush">
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Loading register" />
+  } @else {
+    <div class="progress-spacer"></div>
+  }
+  @if (!loading() && rows().length === 0) {
+    <p class="empty">No workers match these filters.</p>
+  } @else {
+    <div class="table-wrap">
+      <table class="data-table">
+        <caption class="sr-only">
+          Induction register
+        </caption>
+        <thead>
+          <tr>
+            @if (canRecord()) {
+              <th scope="col" class="check">
+                <mat-checkbox
+                  [checked]="allOnPageSelected()"
+                  [indeterminate]="someOnPageSelected()"
+                  [disabled]="pageSelectable().length === 0"
+                  (change)="togglePage()"
+                  aria-label="Select all workers on this page"
+                />
+              </th>
+            }
+            <th scope="col">Employee no</th>
+            <th scope="col">Name</th>
+            <th scope="col">Position</th>
+            <th scope="col">Project</th>
+            <th scope="col">Last induction</th>
+            <th scope="col">Next refresher</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of rows(); track r.employee.id) {
+            <tr [class.selected]="selected().has(r.employee.id)">
+              @if (canRecord()) {
+                <td class="check">
+                  @if (selectable(r)) {
+                    <mat-checkbox
+                      [checked]="selected().has(r.employee.id)"
+                      (change)="toggle(r)"
+                      [attr.aria-label]="'Select ' + r.employee.full_name"
+                    />
+                  }
+                </td>
+              }
+              <td class="mono">{{ r.employee.employee_no }}</td>
+              <td>
+                <a
+                  class="row-link"
+                  [routerLink]="['/employees', r.employee.id]"
+                  [queryParams]="{ tab: 'hse' }"
+                  >{{ r.employee.full_name }}</a
+                >
+              </td>
+              <td>{{ r.employee.position ?? '—' }}</td>
+              <td>
+                @if (r.project; as p) {
+                  <span [matTooltip]="p.name">{{ p.code }}</span>
+                } @else {
+                  —
+                }
+              </td>
+              <td>{{ date(r.last_induction_on) || '—' }}</td>
+              <td>{{ date(r.next_refresher_due) || '—' }}</td>
+              <td><app-status-pill [status]="r.status" /></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+  @if (meta(); as m) {
+    <mat-paginator
+      [length]="m.total"
+      [pageIndex]="page()"
+      [pageSize]="perPage()"
+      [pageSizeOptions]="[25, 50, 100]"
+      (page)="onPage($event)"
+      aria-label="Register pages"
+    />
+  }
+</section>

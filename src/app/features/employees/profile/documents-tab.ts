@@ -1,0 +1,291 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatTooltipModule } from '@angular/material/tooltip';
+
+import { apiErrorMessage } from '../../../shared/http/api-error';
+import { confirmAction } from '../../../shared/ui/confirm.dialog';
+import { displayDate } from '../../../shared/util/dates';
+import { EmployeesGateway } from '../employees.gateway';
+import { DOCUMENT_LABELS, DocumentType, Employee, IdentityDocument } from '../employees.models';
+import { FileCell } from '../../../shared/files/file-cell';
+import { ComplianceBadge } from '../ui/employee-badges';
+import { PhotoPanel } from './photo-panel';
+import { DocumentDialog, DocumentDialogData } from './document.dialog';
+
+const REVEAL_SECONDS = 30;
+
+/**
+ * Photo and identity documents with their scanned copies (drag-and-drop upload,
+ * preview; opening a copy needs sensitive.view and is logged). Numbers are always masked; "Show" fetches the full
+ * number from a logged endpoint (needs sensitive.view) and hides it again
+ * after 30 seconds.
+ */
+@Component({
+  selector: 'app-documents-tab',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    MatButtonModule,
+    MatIconModule,
+    MatProgressBarModule,
+    MatTooltipModule,
+    ComplianceBadge,
+    FileCell,
+    PhotoPanel,
+  ],
+  template: `
+    <app-photo-panel [employee]="employee()" (changed)="changed.emit()" />
+
+    <div class="panel__header">
+      <div>
+        <h2 class="panel__title">Identity documents</h2>
+        <p class="panel__subtitle">
+          Numbers are masked.
+          @if (employee().abilities.view_sensitive) {
+            Showing a full number is recorded in the access log.
+          }
+        </p>
+      </div>
+      @if (employee().abilities.update && availableTypes().length > 0) {
+        <button mat-stroked-button type="button" (click)="add()">
+          <mat-icon>add</mat-icon>
+          Add document
+        </button>
+      }
+    </div>
+
+    @if (error(); as message) {
+      <div class="error-banner" role="alert">
+        <mat-icon aria-hidden="true">error</mat-icon>
+        {{ message }}
+      </div>
+    }
+    @if (loading()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Loading documents" />
+    } @else if (documents().length === 0) {
+      <p class="empty">No identity documents recorded.</p>
+    } @else {
+      <div class="table-wrap">
+        <table class="data-table">
+          <caption class="sr-only">
+            Identity documents
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Document</th>
+              <th scope="col">Number</th>
+              <th scope="col">Issuer</th>
+              <th scope="col">Issued</th>
+              <th scope="col">Expires</th>
+              <th scope="col">Status</th>
+              <th scope="col">Copy</th>
+              <th scope="col" class="actions"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (d of documents(); track d.id) {
+              <tr>
+                <td>{{ labels[d.doc_type] }}</td>
+                <td class="mono">
+                  {{ revealed()[d.id] ?? d.number_masked }}
+                  @if (employee().abilities.view_sensitive) {
+                    @if (revealed()[d.id]) {
+                      <button
+                        mat-icon-button
+                        type="button"
+                        (click)="hide(d)"
+                        aria-label="Hide number"
+                        matTooltip="Hide"
+                      >
+                        <mat-icon>visibility_off</mat-icon>
+                      </button>
+                    } @else {
+                      <button
+                        mat-icon-button
+                        type="button"
+                        (click)="reveal(d)"
+                        [disabled]="revealing() === d.id"
+                        [attr.aria-label]="'Show full ' + labels[d.doc_type] + ' number'"
+                        matTooltip="Show full number (logged)"
+                      >
+                        <mat-icon>visibility</mat-icon>
+                      </button>
+                    }
+                  }
+                </td>
+                <td>{{ d.provider ?? '—' }}</td>
+                <td>{{ date(d.issue_date) || '—' }}</td>
+                <td>{{ date(d.expiry_date) || '—' }}</td>
+                <td><app-compliance [status]="d.expiry_status ?? 'missing'" /></td>
+                <td>
+                  <app-file-cell
+                    [file]="d.file"
+                    [target]="{
+                      category: 'identity_document',
+                      employee: employee().id,
+                      record: d.id,
+                    }"
+                    [canView]="employee().abilities.view_sensitive"
+                    [canEdit]="employee().abilities.update"
+                    [what]="labels[d.doc_type].toLowerCase() + ' copy'"
+                    (changed)="afterChange()"
+                  />
+                </td>
+                <td class="actions">
+                  @if (employee().abilities.update) {
+                    <button
+                      mat-icon-button
+                      type="button"
+                      (click)="edit(d)"
+                      [attr.aria-label]="'Edit ' + labels[d.doc_type]"
+                    >
+                      <mat-icon>edit</mat-icon>
+                    </button>
+                    <button
+                      mat-icon-button
+                      type="button"
+                      (click)="remove(d)"
+                      [attr.aria-label]="'Delete ' + labels[d.doc_type]"
+                    >
+                      <mat-icon>delete</mat-icon>
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  `,
+  styleUrl: '../../admin/admin.scss',
+})
+export class DocumentsTab {
+  private readonly gateway = inject(EmployeesGateway);
+  private readonly dialog = inject(MatDialog);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly employee = input.required<Employee>();
+  readonly changed = output();
+
+  protected readonly labels = DOCUMENT_LABELS;
+  protected readonly date = displayDate;
+  protected readonly documents = signal<readonly IdentityDocument[]>([]);
+  protected readonly loading = signal(true);
+  protected readonly error = signal<string | null>(null);
+  protected readonly revealed = signal<Readonly<Record<string, string>>>({});
+  protected readonly revealing = signal<string | null>(null);
+  private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
+
+  protected readonly availableTypes = computed<DocumentType[]>(() => {
+    const taken = new Set(this.documents().map((d) => d.doc_type));
+    return (Object.keys(DOCUMENT_LABELS) as DocumentType[]).filter((t) => !taken.has(t));
+  });
+
+  constructor() {
+    // Reload only when the employee changes, not when the parent refreshes the same record.
+    const employeeId = computed(() => this.employee().id);
+    effect(() => this.load(employeeId()));
+    this.destroyRef.onDestroy(() => this.timers.forEach((t) => clearTimeout(t)));
+  }
+
+  private load(id: string): void {
+    this.loading.set(true);
+    this.gateway.documents(id).subscribe({
+      next: (docs) => {
+        this.documents.set(docs);
+        this.loading.set(false);
+      },
+      error: (err: unknown) => {
+        this.error.set(apiErrorMessage(err, 'Could not load documents.'));
+        this.loading.set(false);
+      },
+    });
+  }
+
+  protected reveal(doc: IdentityDocument): void {
+    this.revealing.set(doc.id);
+    this.gateway.revealDocument(this.employee().id, doc.id).subscribe({
+      next: (number) => {
+        this.revealing.set(null);
+        this.revealed.update((r) => ({ ...r, [doc.id]: number }));
+        this.timers.set(
+          doc.id,
+          setTimeout(() => this.hide(doc), REVEAL_SECONDS * 1000),
+        );
+      },
+      error: (err: unknown) => {
+        this.revealing.set(null);
+        this.error.set(apiErrorMessage(err, 'Could not show the number.'));
+      },
+    });
+  }
+
+  protected hide(doc: IdentityDocument): void {
+    clearTimeout(this.timers.get(doc.id));
+    this.timers.delete(doc.id);
+    this.revealed.update((r) =>
+      Object.fromEntries(Object.entries(r).filter(([id]) => id !== doc.id)),
+    );
+  }
+
+  protected add(): void {
+    this.openDialog({ employeeId: this.employee().id, availableTypes: this.availableTypes() });
+  }
+
+  protected edit(doc: IdentityDocument): void {
+    this.openDialog({ employeeId: this.employee().id, availableTypes: [], document: doc });
+  }
+
+  protected remove(doc: IdentityDocument): void {
+    confirmAction(this.dialog, {
+      title: `Delete ${this.labels[doc.doc_type]}?`,
+      message: `The ${this.labels[doc.doc_type].toLowerCase()} ${doc.number_masked} will be removed from this employee.`,
+      confirmLabel: 'Delete',
+      destructive: true,
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((ok) => {
+        if (!ok) return;
+        this.gateway.removeDocument(this.employee().id, doc.id).subscribe({
+          next: () => this.afterChange(),
+          error: (err: unknown) => this.error.set(apiErrorMessage(err)),
+        });
+      });
+  }
+
+  private openDialog(data: DocumentDialogData): void {
+    this.dialog
+      .open<DocumentDialog, DocumentDialogData, IdentityDocument>(DocumentDialog, {
+        width: '520px',
+        data,
+      })
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((saved) => {
+        if (saved) {
+          this.hide(saved);
+          this.afterChange();
+        }
+      });
+  }
+
+  protected afterChange(): void {
+    this.error.set(null);
+    this.load(this.employee().id);
+    this.changed.emit();
+  }
+}

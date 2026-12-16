@@ -1,0 +1,122 @@
+import { Permission } from '../../core/auth/auth.models';
+
+/* ---------- Roles ---------- */
+
+export interface Role {
+  readonly id: string; // ULID
+  readonly name: string;
+  readonly description: string | null;
+  readonly colour: string;
+  readonly is_system: boolean;
+  readonly is_active: boolean;
+  readonly permissions?: readonly Permission[];
+  readonly assignments_count?: number;
+}
+
+export interface RolePayload {
+  readonly name: string;
+  readonly description: string | null;
+  readonly colour: string;
+  readonly is_active: boolean;
+  readonly permissions: readonly Permission[];
+}
+
+export interface CatalogPermission {
+  readonly key: Permission;
+  readonly label: string;
+  readonly description: string;
+}
+
+export interface PermissionModule {
+  readonly module: string;
+  readonly label: string;
+  /** Admin permissions only count when the role is granted on ALL projects. */
+  readonly company_wide_only: boolean;
+  readonly permissions: readonly CatalogPermission[];
+}
+
+/* ---------- Users ---------- */
+
+export interface ProjectRef {
+  readonly id: string;
+  readonly code: string;
+  readonly name: string;
+}
+
+export interface RoleAssignment {
+  readonly id: string;
+  readonly role: Pick<Role, 'id' | 'name' | 'colour' | 'is_system' | 'is_active'>;
+  /** null = all projects (company-wide) */
+  readonly project: ProjectRef | null;
+  readonly valid_from: string | null; // yyyy-mm-dd
+  readonly valid_to: string | null;
+  readonly is_current: boolean;
+  readonly granted_at: string | null;
+}
+
+export interface AdminUser {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string;
+  readonly is_active: boolean;
+  readonly is_locked: boolean;
+  readonly must_change_password: boolean;
+  readonly last_login_at: string | null;
+  readonly created_at: string | null;
+  /** The signed-in admin: the API refuses changes to one's own access. */
+  readonly is_self: boolean;
+  readonly assignments: readonly RoleAssignment[];
+}
+
+export type UserStatusFilter = 'active' | 'inactive' | 'locked';
+
+export interface UserQuery {
+  readonly search?: string;
+  readonly status?: UserStatusFilter | null;
+  readonly role?: string | null;
+  readonly project?: string | null;
+  readonly page?: number;
+  readonly per_page?: number;
+}
+
+export interface Page<T> {
+  readonly data: readonly T[];
+  readonly meta: {
+    readonly current_page: number;
+    readonly per_page: number;
+    readonly total: number;
+  };
+}
+
+export interface RoleOption extends Pick<
+  Role,
+  'id' | 'name' | 'colour' | 'is_system' | 'is_active'
+> {
+  readonly permissions_count: number;
+}
+
+export interface AccessOptions {
+  readonly roles: readonly RoleOption[];
+  readonly projects: readonly ProjectRef[];
+}
+
+export interface NewUser {
+  readonly name: string;
+  readonly email: string;
+}
+
+export interface CreatedUser {
+  readonly user: AdminUser;
+  readonly temporaryPassword: string;
+}
+
+export interface AssignmentDates {
+  readonly valid_from: string | null;
+  readonly valid_to: string | null;
+}
+
+export interface NewAssignment extends AssignmentDates {
+  readonly role: string;
+  /** null = all projects */
+  readonly project: string | null;
+}

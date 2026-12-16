@@ -1,0 +1,7 @@
+/* Tailwind for layout and spacing only (4px grid); Material provides components and colours.
+   Preflight is skipped so it does not fight Angular Material's own resets. */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+@custom-variant dark (&:where(.dark, .dark *));

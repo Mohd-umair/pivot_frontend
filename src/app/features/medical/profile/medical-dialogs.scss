@@ -1,0 +1,50 @@
+.who {
+  display: block;
+  font: 400 14px/20px var(--app-font);
+  color: var(--mat-sys-on-surface-variant);
+}
+.result {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.result__label {
+  font-size: 12px;
+  color: var(--mat-sys-on-surface-variant);
+}
+.result__error {
+  font-size: 12px;
+  color: var(--mat-sys-error);
+}
+mat-radio-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+mat-radio-button mat-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+  margin-right: 4px;
+  vertical-align: -4px;
+}
+[data-tone='fit'] mat-icon {
+  color: var(--status-valid);
+}
+[data-tone='fit_with_restrictions'] mat-icon {
+  color: var(--status-due);
+}
+[data-tone='unfit'] mat-icon {
+  color: var(--status-overdue);
+}
+.hint-icon {
+  width: 14px;
+  height: 14px;
+  font-size: 14px;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+mat-checkbox {
+  align-self: center;
+}

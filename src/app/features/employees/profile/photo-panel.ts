@@ -1,0 +1,155 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatIconModule } from '@angular/material/icon';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSnackBar } from '@angular/material/snack-bar';
+
+import { apiErrorMessage } from '../../../shared/http/api-error';
+import { FileDrop } from '../../../shared/files/file-drop';
+import { FilesGateway } from '../../../shared/files/files.gateway';
+import { Employee } from '../employees.models';
+
+/**
+ * Employee photo, shown on the profile and the helmet scan card. HR drops a
+ * JPG / PNG here; the API re-encodes it as a small JPEG without metadata.
+ */
+@Component({
+  selector: 'app-photo-panel',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [MatIconModule, MatProgressBarModule, FileDrop],
+  template: `
+    <div class="photo-panel">
+      <div class="photo">
+        @if (employee().photo; as src) {
+          <img [src]="src" [alt]="'Photo of ' + employee().full_name" />
+        } @else {
+          <mat-icon aria-hidden="true">person</mat-icon>
+          <span class="sr-only">No photo</span>
+        }
+      </div>
+      <div class="side">
+        <h2 class="panel__title">Photo</h2>
+        <p class="panel__subtitle">Shown on the profile and on the helmet scan card.</p>
+        @if (employee().abilities.update) {
+          @if (uploading()) {
+            <mat-progress-bar
+              [mode]="percent() < 100 ? 'determinate' : 'indeterminate'"
+              [value]="percent()"
+              aria-label="Photo upload progress"
+            />
+          } @else {
+            <app-file-drop
+              category="photo"
+              [label]="
+                employee().photo
+                  ? 'Drop a new photo or click to replace'
+                  : 'Drop a photo or click to choose'
+              "
+              (picked)="upload($event)"
+            />
+          }
+          @if (error(); as message) {
+            <p class="error" role="alert">{{ message }}</p>
+          }
+        }
+      </div>
+    </div>
+  `,
+  styleUrl: '../../admin/admin.scss',
+  styles: `
+    .photo-panel {
+      display: flex;
+      gap: 20px;
+      align-items: flex-start;
+      margin-bottom: 24px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--mat-sys-outline-variant);
+    }
+    .photo {
+      flex: none;
+      display: grid;
+      place-items: center;
+      width: 112px;
+      height: 140px;
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--mat-sys-surface-container-high);
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .photo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .photo mat-icon {
+      width: 48px;
+      height: 48px;
+      font-size: 48px;
+    }
+    .side {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .side .panel__subtitle {
+      margin: 0;
+    }
+    .error {
+      margin: 0;
+      font-size: 13px;
+      color: var(--mat-sys-error);
+    }
+    @media (max-width: 599px) {
+      .photo-panel {
+        flex-direction: column;
+      }
+    }
+  `,
+})
+export class PhotoPanel {
+  private readonly gateway = inject(FilesGateway);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly employee = input.required<Employee>();
+  /** The profile reloads the employee to show the new photo. */
+  readonly changed = output();
+
+  protected readonly uploading = signal(false);
+  protected readonly percent = signal(0);
+  protected readonly error = signal<string | null>(null);
+
+  protected upload(file: File): void {
+    this.uploading.set(true);
+    this.percent.set(0);
+    this.error.set(null);
+    this.gateway
+      .upload(file, { category: 'photo', employee: this.employee().id })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (state) => {
+          if (state.kind === 'progress') {
+            this.percent.set(state.percent);
+            return;
+          }
+          this.uploading.set(false);
+          this.snackBar.open('Photo saved.', undefined, { duration: 3000 });
+          this.changed.emit();
+        },
+        error: (err: unknown) => {
+          this.uploading.set(false);
+          this.error.set(apiErrorMessage(err, 'The photo could not be uploaded.'));
+        },
+      });
+  }
+}

@@ -1,0 +1,91 @@
+:host {
+  display: block;
+}
+.medical-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.logged,
+.read-only {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--mat-sys-on-surface-variant);
+}
+.logged mat-icon,
+.read-only mat-icon {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+}
+.fitness {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+}
+.fitness__card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px 16px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 8px;
+}
+.fitness__type {
+  font: 500 13px/18px var(--app-font);
+}
+.fitness__date {
+  font-size: 12px;
+  color: var(--mat-sys-on-surface-variant);
+}
+.fitness__none {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--status-missing);
+}
+.fitness__none mat-icon {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+}
+.block + .block {
+  margin-top: 28px;
+}
+.notes {
+  max-width: 320px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.tag--active mat-icon {
+  color: var(--status-due);
+}
+.details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  align-items: center;
+  gap: 8px 24px;
+  margin: 0;
+  font-size: 13px;
+}
+.details dt {
+  color: var(--mat-sys-on-surface-variant);
+}
+.details dd {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  margin: 0;
+}

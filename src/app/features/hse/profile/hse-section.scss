@@ -1,0 +1,53 @@
+/* Extras for the HSE lists on the profile (on top of admin.scss). */
+.section-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+.section-title {
+  margin: 0;
+  font: 600 15px/24px var(--app-font);
+}
+.section-subtitle {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--mat-sys-on-surface-variant);
+}
+.data-table td.actions button {
+  vertical-align: middle;
+}
+.history-row td {
+  color: var(--mat-sys-on-surface-variant);
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font: 500 12px/20px var(--app-font);
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface-variant);
+  white-space: nowrap;
+}
+.tag mat-icon {
+  width: 14px;
+  height: 14px;
+  font-size: 14px;
+}
+.tag[data-level='written'] {
+  background: color-mix(in srgb, var(--status-due) 16%, transparent);
+  color: var(--mat-sys-on-surface);
+}
+.tag[data-level='final'] {
+  background: color-mix(in srgb, var(--status-overdue) 14%, transparent);
+  color: var(--status-overdue);
+}
+.clamp {
+  max-width: 360px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

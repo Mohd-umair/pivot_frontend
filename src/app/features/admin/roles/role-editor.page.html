@@ -1,0 +1,213 @@
+<a class="back-link" routerLink="/admin/roles">
+  <mat-icon fontSet="material-symbols-rounded" aria-hidden="true">arrow_back</mat-icon>
+  All roles
+</a>
+
+<app-page-header
+  [title]="isNew() ? 'New role' : (role()?.name ?? 'Role')"
+  [subtitle]="
+    isNew()
+      ? 'Name the role and tick what it may do. Grant it to users afterwards.'
+      : (role()?.assignments_count ?? 0) + ' assignments use this role'
+  "
+>
+  @if (role(); as r) {
+    @if (r.is_system) {
+      <app-badge label="System role" icon="shield_lock" tone="due" />
+    }
+    @if (canManageUsers() && (r.assignments_count ?? 0) > 0) {
+      <a mat-button routerLink="/admin/users" [queryParams]="{ role: r.id }">
+        <mat-icon fontSet="material-symbols-rounded">group</mat-icon>
+        See users
+      </a>
+    }
+    <button mat-stroked-button type="button" (click)="clone()">
+      <mat-icon fontSet="material-symbols-rounded">content_copy</mat-icon>
+      Clone
+    </button>
+  }
+</app-page-header>
+
+@if (loading()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading role" />
+}
+
+@if (error(); as message) {
+  <div class="error-banner" role="alert">
+    <mat-icon fontSet="material-symbols-rounded" aria-hidden="true">error</mat-icon>
+    {{ message }}
+  </div>
+}
+
+@if (readOnly()) {
+  <div class="info-banner" role="note">
+    <mat-icon fontSet="material-symbols-rounded" aria-hidden="true">shield_lock</mat-icon>
+    <span
+      >This is the system role. It always holds every permission, including ones added later, and
+      cannot be edited, deactivated or deleted, so the company can never lock itself out. Clone it
+      to make a similar role.</span
+    >
+  </div>
+}
+
+@if (!loading() && (isNew() || role())) {
+  <form class="editor" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <!-- Details -->
+    <section class="panel" aria-labelledby="details-title">
+      <header class="panel__header">
+        <h2 id="details-title" class="panel__title">Details</h2>
+      </header>
+      <mat-form-field class="w-full">
+        <mat-label>Role name</mat-label>
+        <input matInput formControlName="name" maxlength="100" autocomplete="off" required />
+        @if (form.controls.name.hasError('server')) {
+          <mat-error>{{ form.controls.name.getError('server') }}</mat-error>
+        } @else if (form.controls.name.invalid) {
+          <mat-error>2 to 100 characters.</mat-error>
+        }
+      </mat-form-field>
+      <mat-form-field class="w-full">
+        <mat-label>Description</mat-label>
+        <textarea
+          matInput
+          formControlName="description"
+          maxlength="500"
+          rows="3"
+          placeholder="Who should get this role?"
+        ></textarea>
+        <mat-hint align="end">{{ form.controls.description.value.length }}/500</mat-hint>
+      </mat-form-field>
+
+      <fieldset class="colours" [disabled]="readOnly()">
+        <legend>Colour</legend>
+        <div class="colours__row">
+          @for (c of colours; track c) {
+            <button
+              type="button"
+              class="swatch"
+              [style.background]="c"
+              [class.swatch--on]="form.controls.colour.value.toUpperCase() === c"
+              [attr.aria-pressed]="form.controls.colour.value.toUpperCase() === c"
+              [attr.aria-label]="'Colour ' + c"
+              (click)="form.controls.colour.setValue(c); form.markAsDirty()"
+            ></button>
+          }
+          <label class="custom">
+            <input type="color" formControlName="colour" aria-label="Custom colour" />
+            <span class="mono">{{ form.controls.colour.value.toUpperCase() }}</span>
+          </label>
+        </div>
+        <p class="hint">Only used to tell roles apart in lists.</p>
+      </fieldset>
+
+      <mat-slide-toggle formControlName="is_active" class="mt-4">Active</mat-slide-toggle>
+      <p class="hint">
+        An inactive role grants nothing, but its assignments are kept for when you reactivate it.
+      </p>
+    </section>
+
+    <!-- Permissions -->
+    <section class="panel" aria-labelledby="perm-title">
+      <header class="panel__header">
+        <div>
+          <h2 id="perm-title" class="panel__title">Permissions</h2>
+          <p class="panel__subtitle">{{ selected().size }} of {{ totalPermissions() }} selected</p>
+        </div>
+        <button mat-stroked-button type="button" (click)="preview()">
+          <mat-icon fontSet="material-symbols-rounded">visibility</mat-icon>
+          View as role
+        </button>
+      </header>
+
+      <mat-form-field class="w-full perm-search" subscriptSizing="dynamic">
+        <mat-icon matPrefix fontSet="material-symbols-rounded" aria-hidden="true">search</mat-icon>
+        <mat-label>Search permissions</mat-label>
+        <input
+          matInput
+          type="search"
+          autocomplete="off"
+          [value]="search()"
+          (input)="search.set($any($event.target).value)"
+          (keydown.escape)="search.set('')"
+        />
+        @if (search()) {
+          <button
+            matSuffix
+            mat-icon-button
+            type="button"
+            aria-label="Clear search"
+            (click)="search.set('')"
+          >
+            <mat-icon fontSet="material-symbols-rounded">close</mat-icon>
+          </button>
+        }
+      </mat-form-field>
+
+      <div class="modules">
+        @for (m of visibleCatalog(); track m.module) {
+          <fieldset class="module">
+            <legend class="module__head">
+              <mat-checkbox
+                [checked]="moduleState(m) === 'all'"
+                [indeterminate]="moduleState(m) === 'some'"
+                [disabled]="moduleToggleDisabled(m)"
+                (change)="toggleModule(m, $event.checked)"
+                [aria-label]="'All ' + m.label + ' permissions'"
+              >
+                <span class="module__label">{{ m.label }}</span>
+              </mat-checkbox>
+              <span class="module__count">{{ moduleCount(m) }}/{{ m.permissions.length }}</span>
+            </legend>
+            @if (m.company_wide_only) {
+              <p class="module__note">
+                <mat-icon fontSet="material-symbols-rounded" aria-hidden="true">public</mat-icon>
+                Only takes effect when the role is granted on all projects.
+              </p>
+            }
+            <ul class="perm-list" role="list">
+              @for (p of m.permissions; track p.key) {
+                <li [matTooltip]="lockReason(p)" matTooltipPosition="above">
+                  <mat-checkbox
+                    [checked]="isChecked(p.key)"
+                    [disabled]="!canToggle(p.key)"
+                    (change)="toggle(p.key, $event.checked)"
+                  >
+                    <span class="perm">
+                      <span class="perm__label">{{ p.label }}</span>
+                      <span class="perm__desc">{{ p.description }}</span>
+                      <span class="perm__key mono">{{ p.key }}</span>
+                    </span>
+                  </mat-checkbox>
+                </li>
+              }
+            </ul>
+          </fieldset>
+        } @empty {
+          <p class="hint" role="status">No permissions match “{{ search() }}”.</p>
+        }
+      </div>
+    </section>
+
+    @if (!readOnly()) {
+      <div class="savebar">
+        @if (role(); as r) {
+          <button mat-button type="button" class="danger" (click)="remove()">
+            <mat-icon fontSet="material-symbols-rounded">delete</mat-icon>
+            Delete role
+          </button>
+        }
+        <span class="flex-1"></span>
+        @if (!isNew() && (form.dirty || permissionsChanged())) {
+          <button mat-button type="button" (click)="reset()">Discard changes</button>
+        }
+        <button
+          mat-flat-button
+          type="submit"
+          [disabled]="saving() || (!isNew() && !form.dirty && !permissionsChanged())"
+        >
+          {{ isNew() ? 'Create role' : 'Save changes' }}
+        </button>
+      </div>
+    }
+  </form>
+}

@@ -1,0 +1,205 @@
+<header class="bar">
+  <img
+    class="bar__logo"
+    src="brand/pivot-logo.png"
+    alt="Pivot Engineering"
+    width="96"
+    height="32"
+  />
+  <span class="bar__title">Helmet tag</span>
+  @if (auth.isAuthenticated()) {
+    @if (auth.canAny(['qr.scan'])) {
+      <a mat-stroked-button class="bar__action" routerLink="/scan">
+        <mat-icon aria-hidden="true">qr_code_scanner</mat-icon>
+        Scan
+      </a>
+    }
+  } @else if (!invalid()) {
+    <a mat-stroked-button class="bar__action" routerLink="/login" [queryParams]="loginLink()">
+      <mat-icon aria-hidden="true">login</mat-icon>
+      Sign in
+    </a>
+  }
+</header>
+
+<main class="page">
+  @switch (state().kind) {
+    @case ('loading') {
+      <div class="center" role="status">
+        <mat-spinner diameter="40" />
+        <p>Reading the tag…</p>
+      </div>
+    }
+    @case ('error') {
+      <section class="notice" role="alert">
+        <mat-icon class="notice__icon" aria-hidden="true">wifi_off</mat-icon>
+        <h1>Could not load</h1>
+        @if (state(); as s) {
+          @if (s.kind === 'error') {
+            <p>{{ s.message }}</p>
+          }
+        }
+        <button mat-flat-button type="button" (click)="retry()">
+          <mat-icon aria-hidden="true">refresh</mat-icon>
+          Try again
+        </button>
+      </section>
+    }
+    @case ('result') {
+      @if (invalid()) {
+        <section class="notice notice--invalid" role="alert">
+          <mat-icon class="notice__icon" aria-hidden="true">block</mat-icon>
+          <h1>Invalid or revoked tag</h1>
+          <p>
+            This helmet sticker is not valid any more. It may belong to a lost helmet or have been
+            replaced.
+          </p>
+          <p>Report it to the site HSE officer. In an emergency, call the site emergency number.</p>
+        </section>
+      }
+
+      @if (limited(); as l) {
+        <section class="person">
+          @if (l.employee.photo; as photo) {
+            <img class="person__photo" [src]="photo" alt="" />
+          } @else {
+            <span class="person__photo person__photo--initials" aria-hidden="true">{{
+              initials(l.employee.full_name)
+            }}</span>
+          }
+          <h1 class="person__name">{{ l.employee.full_name }}</h1>
+          @if (l.employee.project; as p) {
+            <p class="person__meta">{{ p.code }} · {{ p.name }}</p>
+          }
+        </section>
+        <p class="message" role="note">
+          <mat-icon aria-hidden="true">info</mat-icon>
+          <span>{{ l.message }}</span>
+        </p>
+        @if (!auth.isAuthenticated()) {
+          <a mat-flat-button class="big-button" routerLink="/login" [queryParams]="loginLink()">
+            <mat-icon aria-hidden="true">login</mat-icon>
+            Sign in to see the emergency card
+          </a>
+        }
+      }
+
+      @if (card(); as e) {
+        <section class="person">
+          @if (e.photo; as photo) {
+            <img class="person__photo" [src]="photo" alt="" />
+          } @else {
+            <span class="person__photo person__photo--initials" aria-hidden="true">{{
+              initials(e.full_name)
+            }}</span>
+          }
+          <h1 class="person__name">{{ e.full_name }}</h1>
+          <p class="person__meta">
+            <span class="mono">{{ e.employee_no }}</span>
+            @if (e.position) {
+              · {{ e.position }}
+            }
+          </p>
+          @if (e.project; as p) {
+            <p class="person__meta">{{ p.code }} · {{ p.name }}</p>
+          }
+          @if (e.status !== 'active') {
+            <span class="status-chip">
+              <mat-icon aria-hidden="true">person_off</mat-icon>
+              {{ e.status === 'left' ? 'Left the company' : 'On leave' }}
+            </span>
+          }
+        </section>
+
+        <section class="vitals" aria-label="Medical essentials">
+          <div class="vital vital--blood">
+            <span class="vital__label">Blood group</span>
+            <span class="vital__value">{{ e.blood_group ?? 'Unknown' }}</span>
+          </div>
+          @if (e.medical_alert !== null) {
+            <div class="vital" [class.vital--alert]="e.medical_alert">
+              <span class="vital__label">Medical</span>
+              <span class="vital__text">
+                <mat-icon aria-hidden="true">{{
+                  e.medical_alert ? 'emergency' : 'check_circle'
+                }}</mat-icon>
+                {{ e.medical_alert ? 'Medical alert: ask the site nurse' : 'No medical alert' }}
+              </span>
+            </div>
+          }
+        </section>
+
+        <section class="block" aria-labelledby="contact-title">
+          <h2 id="contact-title">Emergency contact</h2>
+          @if (e.primary_contact; as c) {
+            <p class="contact">
+              <strong>{{ c.contact_name }}</strong>
+              @if (c.relationship) {
+                <span class="muted"> · {{ c.relationship }}</span>
+              }
+            </p>
+            <a mat-flat-button class="big-button call" [href]="tel(c.phone)">
+              <mat-icon aria-hidden="true">call</mat-icon>
+              Call {{ c.phone }}
+            </a>
+            @if (c.alt_phone; as alt) {
+              <a mat-stroked-button class="big-button" [href]="tel(alt)">
+                <mat-icon aria-hidden="true">call</mat-icon>
+                Call {{ alt }}
+              </a>
+            }
+          } @else {
+            <p class="muted">No emergency contact recorded. Call the site HSE officer.</p>
+          }
+        </section>
+
+        <section class="block" aria-labelledby="induction-title">
+          <h2 id="induction-title">Induction</h2>
+          <div class="row">
+            <app-status-pill [status]="compliance(e.induction.status)" />
+            <span class="muted">
+              @if (e.induction.last_on) {
+                Last {{ date(e.induction.last_on) }}
+              } @else {
+                No induction recorded
+              }
+              @if (e.induction.next_due) {
+                · refresher {{ date(e.induction.next_due) }}
+              }
+            </span>
+          </div>
+        </section>
+
+        <section class="block" aria-labelledby="certs-title">
+          <h2 id="certs-title">Valid certificates</h2>
+          @if (e.certificates.length === 0) {
+            <p class="muted">None on record.</p>
+          } @else {
+            <ul class="certs">
+              @for (c of e.certificates; track c.type) {
+                <li>
+                  <mat-icon aria-hidden="true">workspace_premium</mat-icon>
+                  <span class="certs__name">{{ c.type }}</span>
+                  <span class="muted">{{
+                    c.expires_on ? 'until ' + date(c.expires_on) : 'no expiry'
+                  }}</span>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+
+        @if (auth.can('employees.view')) {
+          <a mat-button class="profile-link" [routerLink]="['/employees', e.id]">
+            Open full profile
+            <mat-icon iconPositionEnd aria-hidden="true">chevron_right</mat-icon>
+          </a>
+        }
+      }
+
+      @if (!invalid() && scannedAt(); as at) {
+        <p class="foot">Scanned {{ dateTime(at) }}. Every scan is logged.</p>
+      }
+    }
+  }
+</main>

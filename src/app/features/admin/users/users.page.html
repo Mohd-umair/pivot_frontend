@@ -1,0 +1,141 @@
+<app-page-header title="Users" subtitle="Who can sign in, and what they can do on which projects">
+  <button mat-flat-button type="button" (click)="addUser()">
+    <mat-icon fontSet="material-symbols-rounded">person_add</mat-icon>
+    Add user
+  </button>
+</app-page-header>
+
+@if (error(); as message) {
+  <div class="error-banner" role="alert">
+    <mat-icon fontSet="material-symbols-rounded" aria-hidden="true">error</mat-icon>
+    {{ message }}
+  </div>
+}
+
+<section class="panel panel--flush" aria-label="Users">
+  <div class="toolbar" role="search">
+    <mat-form-field class="toolbar__search" subscriptSizing="dynamic">
+      <mat-icon matPrefix fontSet="material-symbols-rounded">search</mat-icon>
+      <mat-label>Search name or email</mat-label>
+      <input
+        matInput
+        type="search"
+        maxlength="100"
+        autocomplete="off"
+        [ngModel]="search()"
+        (ngModelChange)="search.set($event)"
+      />
+    </mat-form-field>
+
+    <mat-form-field class="toolbar__select" subscriptSizing="dynamic">
+      <mat-label>Status</mat-label>
+      <mat-select [value]="status()" (valueChange)="status.set($event)">
+        <mat-option [value]="null">Any status</mat-option>
+        <mat-option value="active">Active</mat-option>
+        <mat-option value="inactive">Inactive</mat-option>
+        <mat-option value="locked">Locked</mat-option>
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field class="toolbar__select" subscriptSizing="dynamic">
+      <mat-label>Role</mat-label>
+      <mat-select [value]="role()" (valueChange)="role.set($event)">
+        <mat-option [value]="null">Any role</mat-option>
+        @for (r of options().roles; track r.id) {
+          <mat-option [value]="r.id">{{ r.name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field class="toolbar__select" subscriptSizing="dynamic">
+      <mat-label>Project</mat-label>
+      <mat-select [value]="project()" (valueChange)="project.set($event)">
+        <mat-option [value]="null">Any project</mat-option>
+        @for (p of options().projects; track p.id) {
+          <mat-option [value]="p.id">{{ p | projectLabel }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    @if (hasFilters()) {
+      <button mat-button type="button" (click)="clearFilters()">Clear filters</button>
+    }
+  </div>
+
+  <div class="mt-4" style="min-height: 4px">
+    @if (loading()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Loading users" />
+    }
+  </div>
+
+  @if (result(); as page) {
+    @if (page.data.length === 0) {
+      <p class="empty">
+        {{ hasFilters() ? 'No users match these filters.' : 'No users yet.' }}
+      </p>
+    } @else {
+      <div class="table-wrap">
+        <table class="data-table">
+          <caption class="sr-only">
+            Users
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Roles · scope</th>
+              <th scope="col">Status</th>
+              <th scope="col">Last sign-in</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (u of page.data; track u.id) {
+              <tr class="clickable" (click)="open(u)">
+                <td>
+                  <!-- The link is the keyboard/screen-reader path; the row click is a shortcut. -->
+                  <a
+                    class="row-link"
+                    [routerLink]="['/admin/users', u.id]"
+                    (click)="$event.stopPropagation()"
+                    >{{ u.name }}</a
+                  >
+                  @if (u.is_self) {
+                    <span class="muted"> (you)</span>
+                  }
+                  <div class="muted">{{ u.email }}</div>
+                </td>
+                <td>
+                  @if (u.assignments.length === 0) {
+                    <span class="muted">No roles</span>
+                  } @else {
+                    <div class="chips">
+                      @for (a of u.assignments.slice(0, maxChips); track a.id) {
+                        <app-role-chip [assignment]="a" />
+                      }
+                      @if (u.assignments.length > maxChips) {
+                        <span class="muted text-xs self-center"
+                          >+{{ u.assignments.length - maxChips }} more</span
+                        >
+                      }
+                    </div>
+                  }
+                </td>
+                <td><app-user-status [user]="u" /></td>
+                <td class="muted">
+                  {{ u.last_login_at ? (u.last_login_at | date: 'dd-MMM-yyyy HH:mm') : 'Never' }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <mat-paginator
+        [length]="page.meta.total"
+        [pageIndex]="pageIndex()"
+        [pageSize]="pageSize()"
+        [pageSizeOptions]="[10, 25, 50, 100]"
+        (page)="onPage($event)"
+        aria-label="Users pages"
+      />
+    }
+  }
+</section>

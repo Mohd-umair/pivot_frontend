@@ -1,0 +1,212 @@
+import { ChangeDetectionStrategy, Component, inject, output } from '@angular/core';
+import { MatBadgeModule } from '@angular/material/badge';
+import { MatButtonModule } from '@angular/material/button';
+import { MatDividerModule } from '@angular/material/divider';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatMenuModule } from '@angular/material/menu';
+import { MatSelectModule } from '@angular/material/select';
+import { SelectSearch } from '../shared/ui/select-search.directive';
+import { MatToolbarModule } from '@angular/material/toolbar';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { Router } from '@angular/router';
+
+import { AuthService } from '../core/auth/auth.service';
+import { ProjectContextService } from '../core/project/project-context.service';
+import { ThemeService } from '../core/theme/theme.service';
+import { ProjectLabelPipe } from '../shared/util/project-label';
+
+@Component({
+  selector: 'app-topbar',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    ProjectLabelPipe,
+    MatToolbarModule,
+    MatButtonModule,
+    MatIconModule,
+    MatMenuModule,
+    MatSelectModule,
+    SelectSearch,
+    MatFormFieldModule,
+    MatInputModule,
+    MatBadgeModule,
+    MatTooltipModule,
+    MatDividerModule,
+  ],
+  template: `
+    <mat-toolbar class="topbar">
+      <button
+        mat-icon-button
+        type="button"
+        (click)="toggleMenu.emit()"
+        aria-label="Toggle navigation"
+      >
+        <mat-icon fontSet="material-symbols-rounded">menu</mat-icon>
+      </button>
+
+      <img
+        src="brand/pivot-logo.png"
+        alt="Pivot Engineering & General Contracting"
+        class="h-7 ml-2 mr-6 hidden sm:block"
+      />
+
+      @if (auth.can('employees.view')) {
+        <form class="search hidden md:flex" role="search" (submit)="search($event, query)">
+          <mat-icon fontSet="material-symbols-rounded" aria-hidden="true">search</mat-icon>
+          <input
+            #query
+            id="global-search"
+            type="search"
+            placeholder="Employee no, name or tag code"
+            aria-label="Search employees"
+            autocomplete="off"
+            maxlength="100"
+          />
+        </form>
+      }
+
+      <span class="flex-1"></span>
+
+      <mat-form-field class="project-switcher" subscriptSizing="dynamic" appearance="outline">
+        <mat-select
+          aria-label="Project"
+          [value]="projects.selectedId()"
+          (valueChange)="projects.select($event)"
+          placeholder="All my projects"
+        >
+          <mat-option [value]="null">All my projects</mat-option>
+          @for (p of projects.projects(); track p.id) {
+            <mat-option [value]="p.id">{{ p | projectLabel }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <button mat-icon-button type="button" aria-label="Alerts" matTooltip="Alerts (Phase 3)">
+        <mat-icon fontSet="material-symbols-rounded">notifications</mat-icon>
+      </button>
+
+      <button
+        mat-icon-button
+        type="button"
+        (click)="theme.toggle()"
+        [attr.aria-label]="theme.isDark() ? 'Light mode' : 'Dark mode'"
+      >
+        <mat-icon fontSet="material-symbols-rounded">{{
+          theme.isDark() ? 'light_mode' : 'dark_mode'
+        }}</mat-icon>
+      </button>
+
+      <button
+        mat-button
+        type="button"
+        [matMenuTriggerFor]="userMenu"
+        class="!ml-1"
+        aria-label="User menu"
+      >
+        <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+        <span class="hidden lg:inline ml-2">{{ auth.user()?.name }}</span>
+      </button>
+      <mat-menu #userMenu="matMenu" xPosition="before">
+        <div class="px-4 py-2 text-sm">
+          <div class="font-semibold">{{ auth.user()?.name }}</div>
+          <div class="opacity-70">{{ auth.user()?.email }}</div>
+        </div>
+        <mat-divider />
+        <button mat-menu-item type="button" (click)="changePassword()">
+          <mat-icon fontSet="material-symbols-rounded">key</mat-icon>
+          <span>Change password</span>
+        </button>
+        <button mat-menu-item type="button" (click)="logout()">
+          <mat-icon fontSet="material-symbols-rounded">logout</mat-icon>
+          <span>Sign out</span>
+        </button>
+      </mat-menu>
+    </mat-toolbar>
+  `,
+  styles: `
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      height: 64px;
+      gap: 4px;
+      background: var(--mat-sys-surface);
+      border-bottom: 1px solid var(--mat-sys-outline-variant);
+    }
+    .search {
+      align-items: center;
+      gap: 8px;
+      width: min(420px, 40vw);
+      height: 40px;
+      padding: 0 12px;
+      border-radius: 8px;
+      background: var(--mat-sys-surface-container-high);
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .search input {
+      flex: 1;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      font: inherit;
+      font-size: 14px;
+      color: var(--mat-sys-on-surface);
+    }
+    .project-switcher {
+      width: 240px;
+      --mat-form-field-container-height: 40px;
+      --mat-form-field-container-vertical-padding: 8px;
+      font-size: 14px;
+    }
+    .avatar {
+      display: inline-grid;
+      place-items: center;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--mat-sys-primary);
+      color: var(--mat-sys-on-primary);
+      font-size: 13px;
+      font-weight: 600;
+    }
+  `,
+})
+export class Topbar {
+  protected readonly auth = inject(AuthService);
+  protected readonly projects = inject(ProjectContextService);
+  protected readonly theme = inject(ThemeService);
+  private readonly router = inject(Router);
+
+  readonly toggleMenu = output();
+
+  protected initials(): string {
+    const name = this.auth.user()?.name ?? '';
+    return name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? '')
+      .join('');
+  }
+
+  /** Opens the employee list filtered by the text (Enter in the top bar). */
+  protected search(event: Event, input: HTMLInputElement): void {
+    event.preventDefault();
+    const text = input.value.trim().slice(0, 100);
+    if (!text) return;
+    input.value = '';
+    void this.router.navigate(['/employees'], { queryParams: { search: text } });
+  }
+
+  protected changePassword(): void {
+    void this.router.navigate(['/change-password']);
+  }
+
+  protected logout(): void {
+    this.auth.logout().subscribe(() => {
+      this.projects.reset();
+      void this.router.navigate(['/login']);
+    });
+  }
+}

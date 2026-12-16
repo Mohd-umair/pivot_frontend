@@ -1,0 +1,260 @@
+/* Chart roles (validated default categorical slots 1-2; dark steps chosen for the dark surface). */
+.viz-root {
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --grid: #e7e7e7;
+  --ink-2: var(--mat-sys-on-surface-variant);
+}
+:host-context(.dark) .viz-root {
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --grid: #303030;
+}
+
+.kpi-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  margin-bottom: 24px;
+}
+
+.chart-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr);
+  align-items: start;
+}
+.side-col {
+  display: grid;
+  gap: 16px;
+}
+.side-col .panel + .panel {
+  margin-top: 0;
+}
+@media (max-width: 1199.98px) {
+  .chart-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* --- horizontal bars --- */
+.bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.bar-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(96px, 200px) 1fr 48px;
+  align-items: center;
+  gap: 12px;
+  min-height: 28px; /* hit target larger than the mark */
+  padding: 0 4px;
+  border-radius: 4px;
+  outline: none;
+}
+.bar-row:hover,
+.bar-row:focus-visible {
+  background: var(--mat-sys-surface-container);
+}
+.bar-row:focus-visible {
+  box-shadow: 0 0 0 2px var(--mat-sys-primary);
+}
+.bar-row__label {
+  font: 500 12px/16px var(--app-font);
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bar-row__track {
+  display: block;
+  height: 16px;
+  border-left: 1px solid var(--grid);
+}
+.bar-row__bar {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  background: var(--series-1);
+  border-radius: 0 4px 4px 0; /* rounded data end, square at the baseline */
+}
+.tooltip {
+  position: absolute;
+  left: 216px;
+  bottom: calc(100% + 4px);
+  z-index: 2;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--mat-sys-inverse-surface);
+  color: var(--mat-sys-inverse-on-surface);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 100ms;
+}
+.bar-row:hover .tooltip,
+.bar-row:focus-visible .tooltip {
+  opacity: 1;
+}
+
+.legend {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.legend li {
+  display: grid;
+  grid-template-columns: 12px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.legend__swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+.legend__swatch--s1 {
+  background: var(--series-1);
+}
+.legend__swatch--s2 {
+  background: var(--series-2);
+}
+.legend__value {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- status colours (reserved for status; always paired with icon + label) --- */
+[data-status='valid'] {
+  --st: var(--status-valid);
+}
+[data-status='due_soon'] {
+  --st: var(--status-due);
+}
+[data-status='overdue'] {
+  --st: var(--status-overdue);
+}
+[data-status='missing'] {
+  --st: var(--status-missing);
+}
+.legend__swatch[data-status] {
+  background: var(--st);
+}
+.legend__icon {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  color: var(--st);
+}
+
+/* --- 100% stacked bars: 2px surface gap between fills, rounded outer ends --- */
+.bars {
+  max-height: 520px;
+  overflow-y: auto;
+}
+.stack {
+  display: flex;
+  gap: 2px;
+  height: 16px;
+}
+.stack__seg {
+  display: block;
+  flex-basis: 0;
+  min-width: 3px;
+  background: var(--st);
+}
+.stack__seg:first-child {
+  border-radius: 4px 0 0 4px;
+}
+.stack__seg:last-child {
+  border-radius: 0 4px 4px 0;
+}
+.stack__seg:only-child {
+  border-radius: 4px;
+}
+.bar-row__value {
+  font: 500 12px/16px var(--app-font);
+  color: var(--ink-2);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.tooltip__rows {
+  display: grid;
+  gap: 2px;
+  margin-top: 4px;
+}
+.tooltip__row {
+  display: grid;
+  grid-template-columns: 10px auto auto;
+  align-items: center;
+  gap: 6px;
+}
+.tooltip__row .legend__swatch {
+  width: 10px;
+  height: 10px;
+}
+.tooltip__num {
+  margin-left: 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.legend--inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0 0 12px;
+}
+.legend--inline li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.table-scroll {
+  max-height: 520px;
+  overflow: auto;
+}
+
+/* --- donut --- */
+.donut-wrap {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  align-items: center;
+  gap: 24px;
+}
+.donut {
+  width: 140px;
+  height: 140px;
+}
+.donut__arc {
+  fill: none;
+  stroke-width: 16;
+}
+.donut__arc--s1 {
+  stroke: var(--series-1);
+}
+.donut__arc--s2 {
+  stroke: var(--series-2);
+}
+.donut__total {
+  text-anchor: middle;
+  font: 600 18px/1 var(--app-font);
+  fill: var(--mat-sys-on-surface);
+}
+.donut__caption {
+  text-anchor: middle;
+  font: 400 9px/1 var(--app-font);
+  fill: var(--ink-2);
+}
+.donut-wrap .legend {
+  margin: 0;
+}

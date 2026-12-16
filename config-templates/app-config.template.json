@@ -1,0 +1,9 @@
+{
+  "apiBaseUrl": "${API_BASE_URL}",
+  "scanBaseUrl": "${SCAN_BASE_URL}",
+  "envName": "${ENV_NAME}",
+  "logLevel": "${LOG_LEVEL}",
+  "sentryDsn": ${SENTRY_DSN_JSON},
+  "featureFlags": ${FEATURE_FLAGS_JSON},
+  "sessionIdleTimeoutMinutes": ${SESSION_IDLE_TIMEOUT_MINUTES}
+}

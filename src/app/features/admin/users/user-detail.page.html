@@ -1,0 +1,259 @@
+<a class="back-link" routerLink="/admin/users">
+  <mat-icon fontSet="material-symbols-rounded" aria-hidden="true">arrow_back</mat-icon>
+  All users
+</a>
+
+@if (loading() && !user()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading user" />
+}
+
+@if (loadError(); as message) {
+  <div class="error-banner" role="alert">
+    <mat-icon fontSet="material-symbols-rounded" aria-hidden="true">error</mat-icon>
+    {{ message }}
+  </div>
+}
+
+@if (user(); as u) {
+  <app-page-header [title]="u.name" [subtitle]="u.email">
+    <app-user-status [user]="u" />
+  </app-page-header>
+
+  @if (isSelf()) {
+    <div class="info-banner" role="note">
+      <mat-icon fontSet="material-symbols-rounded" aria-hidden="true">info</mat-icon>
+      <span
+        >This is your own account. Another administrator must change your status, password or roles,
+        so nobody can lock themselves out or raise their own access.</span
+      >
+    </div>
+  }
+
+  <div class="detail-grid">
+    <!-- Roles & projects -->
+    <section class="panel panel--flush" aria-labelledby="roles-title">
+      <header class="panel__header px-6 pt-5 !mb-3">
+        <div>
+          <h2 id="roles-title" class="panel__title">Roles &amp; projects</h2>
+          <p class="panel__subtitle">
+            A role applies on one project or on all projects, optionally between two dates.
+          </p>
+        </div>
+        <button
+          mat-stroked-button
+          type="button"
+          (click)="grantRole()"
+          [disabled]="isSelf() || !u.is_active || busy()"
+          [matTooltip]="
+            isSelf() ? 'You cannot change your own roles' : !u.is_active ? 'Reactivate first' : ''
+          "
+        >
+          <mat-icon fontSet="material-symbols-rounded">add</mat-icon>
+          Grant role
+        </button>
+      </header>
+
+      @if (assignments().length === 0) {
+        <p class="empty">No roles yet, so this user can sign in but sees nothing.</p>
+      } @else {
+        <div class="table-wrap">
+          <table class="data-table">
+            <caption class="sr-only">
+              Role assignments
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Role</th>
+                <th scope="col">Scope</th>
+                <th scope="col">In force</th>
+                <th scope="col">Status</th>
+                <th scope="col" class="actions"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (a of assignments(); track a.id) {
+                <tr>
+                  <td>
+                    <span class="role-name">
+                      <span
+                        class="role-dot"
+                        [style.background]="a.role.colour"
+                        aria-hidden="true"
+                      ></span>
+                      {{ a.role.name }}
+                    </span>
+                  </td>
+                  <td>
+                    @if (a.project; as p) {
+                      <span class="mono">{{ p.code }}</span>
+                      <span class="muted">· {{ p.name }}</span>
+                    } @else {
+                      All projects
+                    }
+                  </td>
+                  <td class="muted">
+                    @if (!a.valid_from && !a.valid_to) {
+                      Always
+                    } @else {
+                      {{
+                        a.valid_from ? (a.valid_from | date: 'dd-MMM-yyyy' : 'UTC') : 'From grant'
+                      }}
+                      –
+                      {{ a.valid_to ? (a.valid_to | date: 'dd-MMM-yyyy' : 'UTC') : 'no end date' }}
+                    }
+                  </td>
+                  <td>
+                    @let s = state(a);
+                    <app-badge [label]="s.label" [icon]="s.icon" [tone]="s.tone" />
+                  </td>
+                  <td class="actions">
+                    <button
+                      mat-icon-button
+                      type="button"
+                      [disabled]="isSelf() || busy()"
+                      (click)="editDates(a)"
+                      [attr.aria-label]="'Change dates of ' + a.role.name"
+                      matTooltip="Change dates"
+                    >
+                      <mat-icon fontSet="material-symbols-rounded">edit_calendar</mat-icon>
+                    </button>
+                    <button
+                      mat-icon-button
+                      type="button"
+                      [disabled]="isSelf() || busy()"
+                      (click)="revoke(a)"
+                      [attr.aria-label]="'Remove ' + a.role.name"
+                      matTooltip="Remove role"
+                    >
+                      <mat-icon fontSet="material-symbols-rounded">delete</mat-icon>
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <div class="side">
+      <!-- Profile -->
+      <section class="panel" aria-labelledby="profile-title">
+        <header class="panel__header">
+          <h2 id="profile-title" class="panel__title">Profile</h2>
+        </header>
+        <form [formGroup]="profile" (ngSubmit)="saveProfile()" novalidate>
+          @if (profileError()) {
+            <p role="alert" class="m-0 mb-3 text-sm" style="color: var(--mat-sys-error)">
+              {{ profileError() }}
+            </p>
+          }
+          <mat-form-field class="w-full">
+            <mat-label>Full name</mat-label>
+            <input matInput formControlName="name" maxlength="120" autocomplete="off" />
+            @if (profile.controls.name.hasError('server')) {
+              <mat-error>{{ profile.controls.name.getError('server') }}</mat-error>
+            } @else if (profile.controls.name.invalid) {
+              <mat-error>At least 2 characters.</mat-error>
+            }
+          </mat-form-field>
+          <mat-form-field class="w-full">
+            <mat-label>Work email</mat-label>
+            <input
+              matInput
+              type="email"
+              formControlName="email"
+              maxlength="190"
+              autocomplete="off"
+            />
+            @if (profile.controls.email.hasError('server')) {
+              <mat-error>{{ profile.controls.email.getError('server') }}</mat-error>
+            } @else if (profile.controls.email.invalid) {
+              <mat-error>Enter a valid email address.</mat-error>
+            }
+          </mat-form-field>
+          <div class="flex justify-end gap-2">
+            @if (profile.dirty) {
+              <button
+                mat-button
+                type="button"
+                (click)="profile.reset({ name: u.name, email: u.email })"
+              >
+                Cancel
+              </button>
+            }
+            <button mat-flat-button type="submit" [disabled]="!profile.dirty || busy()">
+              Save
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Account security -->
+      <section class="panel" aria-labelledby="security-title">
+        <header class="panel__header">
+          <h2 id="security-title" class="panel__title">Sign-in &amp; security</h2>
+        </header>
+        <dl class="facts">
+          <div>
+            <dt>Last sign-in</dt>
+            <dd>{{ u.last_login_at ? (u.last_login_at | date: 'dd-MMM-yyyy HH:mm') : 'Never' }}</dd>
+          </div>
+          <div>
+            <dt>Created</dt>
+            <dd>{{ u.created_at ? (u.created_at | date: 'dd-MMM-yyyy') : '—' }}</dd>
+          </div>
+        </dl>
+
+        <div class="security-actions">
+          @if (u.is_locked) {
+            <div class="security-row">
+              <div>
+                <strong>Locked</strong>
+                <p>Too many wrong passwords. It unlocks by itself, or clear it now.</p>
+              </div>
+              <button mat-stroked-button type="button" (click)="unlock()" [disabled]="busy()">
+                Unlock
+              </button>
+            </div>
+          }
+          <div class="security-row">
+            <div>
+              <strong>Password</strong>
+              <p>Issue a one-time password and sign them out everywhere.</p>
+            </div>
+            <button
+              mat-stroked-button
+              type="button"
+              (click)="resetPassword()"
+              [disabled]="isSelf() || busy()"
+            >
+              Reset
+            </button>
+          </div>
+          <div class="security-row">
+            <div>
+              <strong>{{ u.is_active ? 'Deactivate' : 'Reactivate' }}</strong>
+              <p>
+                {{
+                  u.is_active
+                    ? 'Block sign-in at once. Roles are kept for later.'
+                    : 'Allow this user to sign in again.'
+                }}
+              </p>
+            </div>
+            <button
+              mat-stroked-button
+              type="button"
+              [class.danger]="u.is_active"
+              (click)="toggleActive()"
+              [disabled]="isSelf() || busy()"
+            >
+              {{ u.is_active ? 'Deactivate' : 'Reactivate' }}
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+}
