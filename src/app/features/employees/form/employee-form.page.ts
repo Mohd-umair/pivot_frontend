@@ -33,6 +33,8 @@ import { Observable, catchError, concatMap, from, last, map, of, switchMap, toAr
 
 import { ProjectContextService } from '../../../core/project/project-context.service';
 import { AttachmentPicker } from '../../../shared/files/attachment-picker';
+import { FilePreviewGallery } from '../../../shared/files/file-preview-gallery';
+import { LightboxScope } from '../../../shared/ui/lightbox/lightbox-scope';
 import { FilesGateway } from '../../../shared/files/files.gateway';
 import { applyServerErrors } from '../../../shared/forms/server-errors';
 import { HasUnsavedChanges } from '../../../shared/forms/unsaved-changes.guard';
@@ -86,6 +88,8 @@ const MAX_CONTACTS = 5;
     MatStepperModule,
     PageHeader,
     AttachmentPicker,
+    FilePreviewGallery,
+    LightboxScope,
   ],
   providers: [{ provide: STEPPER_GLOBAL_OPTIONS, useValue: { showError: true } }],
   templateUrl: './employee-form.page.html',

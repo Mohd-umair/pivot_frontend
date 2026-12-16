@@ -175,3 +175,14 @@ input[type='number'].mat-mdc-input-element::-webkit-outer-spin-button {
   color: var(--mat-sys-on-surface-variant);
   font-size: 13px;
 }
+
+/* Full-screen image lightbox (shared/ui/lightbox): no dialog surface, dark backdrop. */
+.app-lightbox-panel .mat-mdc-dialog-surface {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  overflow: hidden;
+}
+.app-lightbox-backdrop {
+  background: rgb(0 0 0 / 0.88);
+}
