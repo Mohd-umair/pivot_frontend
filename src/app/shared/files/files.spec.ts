@@ -33,6 +33,16 @@ describe('uploadProblem', () => {
     expect(acceptFor('photo')).toBe('.jpg,.jpeg,.png');
     expect(acceptFor('certificate')).toBe('.pdf,.jpg,.jpeg,.png');
   });
+
+  it('can restrict identity document uploads to images', () => {
+    expect(
+      uploadProblem(file('passport.pdf', 'application/pdf', 10), 'identity_document', true),
+    ).toBe('Choose a JPG or PNG image.');
+    expect(
+      uploadProblem(file('passport.png', 'image/png', 10), 'identity_document', true),
+    ).toBeNull();
+    expect(acceptFor('identity_document', true)).toBe('.jpg,.jpeg,.png');
+  });
 });
 
 describe('file display helpers', () => {

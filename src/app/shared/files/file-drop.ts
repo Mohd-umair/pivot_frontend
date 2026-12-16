@@ -117,6 +117,7 @@ import { FileCategory, acceptFor, uploadProblem } from './files.models';
 })
 export class FileDrop {
   readonly category = input.required<FileCategory>();
+  readonly imagesOnly = input(false);
   readonly disabled = input(false);
   readonly label = input('Drop a file here or click to choose');
   readonly picked = output<File>();
@@ -125,9 +126,11 @@ export class FileDrop {
   protected readonly hintId = `file-drop-hint-${FileDrop.nextId++}`;
   protected readonly over = signal(false);
   protected readonly problem = signal<string | null>(null);
-  protected readonly accept = computed(() => acceptFor(this.category()));
+  protected readonly accept = computed(() => acceptFor(this.category(), this.imagesOnly()));
   protected readonly hint = computed(() =>
-    this.category() === 'photo' ? 'JPG or PNG, up to 5 MB' : 'PDF, JPG or PNG, up to 5 MB',
+    this.category() === 'photo' || this.imagesOnly()
+      ? 'JPG or PNG, up to 5 MB'
+      : 'PDF, JPG or PNG, up to 5 MB',
   );
 
   private readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>('input');
@@ -168,7 +171,7 @@ export class FileDrop {
   }
 
   private take(file: File): void {
-    const problem = uploadProblem(file, this.category());
+    const problem = uploadProblem(file, this.category(), this.imagesOnly());
     this.problem.set(problem);
     if (!problem) this.picked.emit(file);
   }

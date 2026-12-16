@@ -51,7 +51,11 @@ export interface FileUploadDialogData {
             aria-label="Upload progress"
           />
         } @else {
-          <app-file-drop [category]="data.target.category" (picked)="upload($event)" />
+          <app-file-drop
+            [category]="data.target.category"
+            [imagesOnly]="data.target.imagesOnly ?? false"
+            (picked)="upload($event)"
+          />
         }
         <p class="note">
           <mat-icon aria-hidden="true">lock</mat-icon>

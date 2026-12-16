@@ -16,6 +16,8 @@ export interface UploadTarget {
   readonly category: FileCategory;
   readonly employee: string;
   readonly record?: string;
+  readonly side?: 'front' | 'back';
+  readonly imagesOnly?: boolean;
 }
 
 /** Upload progress (0–100) until the API answers with the stored file. */
@@ -28,15 +30,20 @@ export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 const DOCUMENT_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
 const PHOTO_TYPES = ['image/jpeg', 'image/png'];
 
-export function acceptFor(category: FileCategory): string {
-  return category === 'photo' ? '.jpg,.jpeg,.png' : '.pdf,.jpg,.jpeg,.png';
+export function acceptFor(category: FileCategory, imagesOnly = false): string {
+  return category === 'photo' || imagesOnly ? '.jpg,.jpeg,.png' : '.pdf,.jpg,.jpeg,.png';
 }
 
 /** A user-facing reason the file cannot be uploaded, or null when it looks fine. */
-export function uploadProblem(file: File, category: FileCategory): string | null {
-  const allowed = category === 'photo' ? PHOTO_TYPES : DOCUMENT_TYPES;
+export function uploadProblem(
+  file: File,
+  category: FileCategory,
+  imagesOnly = false,
+): string | null {
+  const allowed = category === 'photo' || imagesOnly ? PHOTO_TYPES : DOCUMENT_TYPES;
   if (!allowed.includes(file.type)) {
-    return category === 'photo' ? 'Choose a JPG or PNG photo.' : 'Choose a PDF, JPG or PNG file.';
+    if (category === 'photo') return 'Choose a JPG or PNG photo.';
+    return imagesOnly ? 'Choose a JPG or PNG image.' : 'Choose a PDF, JPG or PNG file.';
   }
   if (file.size > MAX_UPLOAD_BYTES) return 'The file is larger than 5 MB.';
   if (file.size === 0) return 'The file is empty.';

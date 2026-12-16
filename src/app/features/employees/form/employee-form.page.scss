@@ -90,6 +90,9 @@
   gap: 12px 16px;
   padding-top: 8px;
 }
+.fields > mat-form-field {
+  align-self: start;
+}
 @media (min-width: 900px) {
   .span-2 {
     grid-column: span 2;
@@ -97,6 +100,12 @@
 }
 .span-3 {
   grid-column: 1 / -1;
+}
+
+.passport-copies {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
 }
 
 .step-note {
@@ -142,6 +151,10 @@
   background: var(--mat-sys-surface);
 }
 @media (max-width: 700px) {
+  .passport-copies {
+    grid-template-columns: 1fr;
+  }
+
   .step-actions {
     margin: auto -16px 0;
     padding: 12px 16px;

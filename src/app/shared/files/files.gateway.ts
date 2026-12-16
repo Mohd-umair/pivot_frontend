@@ -25,6 +25,7 @@ export class HttpFilesGateway extends FilesGateway {
     body.append('category', target.category);
     body.append('employee', target.employee);
     if (target.record) body.append('record', target.record);
+    if (target.side) body.append('side', target.side);
 
     return this.http
       .post<{ data: StoredFileMeta }>(this.url.to('files'), body, {

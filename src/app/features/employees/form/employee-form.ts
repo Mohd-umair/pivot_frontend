@@ -73,6 +73,7 @@ export function enterEditMode(form: EmployeeForm): void {
 }
 
 export function documentGroup(fb: FormBuilder, docType: DocumentType): FormGroup {
+  const required = docType === 'passport' || docType === 'emirates_id';
   return fb.nonNullable.group({
     doc_type: [docType, Validators.required],
     doc_number: [
@@ -87,17 +88,32 @@ export function documentGroup(fb: FormBuilder, docType: DocumentType): FormGroup
     provider: ['', Validators.maxLength(150)],
     issue_date: [''],
     expiry_date: [''],
-    // Scan of the document: uploaded right after the employee is created.
-    copy: new FormControl<File | null>(null, Validators.required),
+    front_copy: new FormControl<File | null>(null, required ? Validators.required : null),
+    back_copy: new FormControl<File | null>(
+      null,
+      docType === 'passport' ? Validators.required : null,
+    ),
   });
 }
 
-/** The chosen copy per document type, in form order. */
-export function documentCopies(form: EmployeeForm): { doc_type: DocumentType; file: File }[] {
+/** The chosen copies per document type, in upload order. */
+export function documentCopies(
+  form: EmployeeForm,
+): { doc_type: DocumentType; side: 'front' | 'back'; file: File }[] {
   return form.controls.documents.controls.flatMap((g) => {
-    const file = g.controls['copy'].value as File | null;
-    return file ? [{ doc_type: g.controls['doc_type'].value as DocumentType, file }] : [];
+    const docType = g.controls['doc_type'].value as DocumentType;
+    const front = g.controls['front_copy'].value as File | null;
+    const back = g.controls['back_copy'].value as File | null;
+
+    return [
+      ...(front ? [{ doc_type: docType, side: 'front' as const, file: front }] : []),
+      ...(back ? [{ doc_type: docType, side: 'back' as const, file: back }] : []),
+    ];
   });
+}
+
+export function isRequiredDocument(docType: DocumentType): boolean {
+  return docType === 'passport' || docType === 'emirates_id';
 }
 
 export function contactGroup(fb: FormBuilder, primary: boolean): FormGroup {

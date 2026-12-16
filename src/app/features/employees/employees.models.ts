@@ -107,6 +107,7 @@ export interface IdentityDocument {
   readonly has_file: boolean;
   /** Scanned copy; opening it needs sensitive.view (logged). */
   readonly file?: StoredFileMeta | null;
+  readonly back_file?: StoredFileMeta | null;
   readonly updated_at: string | null;
 }
 

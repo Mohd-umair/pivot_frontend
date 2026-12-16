@@ -134,7 +134,7 @@ describe('saved views', () => {
 });
 
 describe('employee form', () => {
-  it('requires a copy for each document and keeps it out of the JSON payload', () => {
+  it('requires both passport images and the Emirates ID copy, while keeping files out of JSON', () => {
     const fb = new FormBuilder();
     const form = buildEmployeeForm(fb);
     form.controls.documents.push(documentGroup(fb, 'passport'));
@@ -142,22 +142,35 @@ describe('employee form', () => {
     form.controls.documents.at(0).patchValue({ doc_number: 'AB123456' });
     form.controls.documents.at(1).patchValue({ doc_number: '784-1990-1234567-1' });
 
-    const copy = form.controls.documents.at(0).controls['copy'];
-    expect(copy.hasError('required')).toBe(true);
+    const passport = form.controls.documents.at(0);
+    const emiratesId = form.controls.documents.at(1);
+    expect(passport.controls['front_copy'].hasError('required')).toBe(true);
+    expect(passport.controls['back_copy'].hasError('required')).toBe(true);
+    expect(emiratesId.controls['front_copy'].hasError('required')).toBe(true);
     expect(form.controls.documents.valid).toBe(false);
 
-    const file = new File(['x'], 'passport.pdf', { type: 'application/pdf' });
-    copy.setValue(file);
-    form.controls.documents
-      .at(1)
-      .controls['copy'].setValue(new File(['y'], 'eid.png', { type: 'image/png' }));
+    const front = new File(['x'], 'passport-front.png', { type: 'image/png' });
+    const back = new File(['y'], 'passport-back.png', { type: 'image/png' });
+    const eid = new File(['z'], 'eid.png', { type: 'image/png' });
+    passport.controls['front_copy'].setValue(front);
+    passport.controls['back_copy'].setValue(back);
+    emiratesId.controls['front_copy'].setValue(eid);
     expect(form.controls.documents.valid).toBe(true);
-    expect(documentCopies(form).map((c) => [c.doc_type, c.file.name])).toEqual([
-      ['passport', 'passport.pdf'],
-      ['emirates_id', 'eid.png'],
+    expect(documentCopies(form).map((c) => [c.doc_type, c.side, c.file.name])).toEqual([
+      ['passport', 'front', 'passport-front.png'],
+      ['passport', 'back', 'passport-back.png'],
+      ['emirates_id', 'front', 'eid.png'],
     ]);
     form.controls.assignment.patchValue({ project: '01PROJ' });
-    expect(Object.keys(newEmployeePayload(form).documents[0])).not.toContain('copy');
+    expect(Object.keys(newEmployeePayload(form).documents[0])).not.toContain('front_copy');
+    expect(Object.keys(newEmployeePayload(form).documents[0])).not.toContain('back_copy');
+  });
+
+  it('does not require a copy for optional identity documents', () => {
+    const visa = documentGroup(fb, 'residence_visa');
+
+    expect(visa.controls['front_copy'].valid).toBe(true);
+    expect(visa.controls['back_copy'].valid).toBe(true);
   });
   const fb = new FormBuilder();
 

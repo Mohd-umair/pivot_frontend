@@ -131,18 +131,44 @@ const REVEAL_SECONDS = 30;
                 <td>{{ date(d.expiry_date) || '—' }}</td>
                 <td><app-compliance [status]="d.expiry_status ?? 'missing'" /></td>
                 <td>
-                  <app-file-cell
-                    [file]="d.file"
-                    [target]="{
-                      category: 'identity_document',
-                      employee: employee().id,
-                      record: d.id,
-                    }"
-                    [canView]="employee().abilities.view_sensitive"
-                    [canEdit]="employee().abilities.update"
-                    [what]="labels[d.doc_type].toLowerCase() + ' copy'"
-                    (changed)="afterChange()"
-                  />
+                  <div class="document-copies">
+                    <span class="document-copies__item">
+                      Front
+                      <app-file-cell
+                        [file]="d.file"
+                        [target]="{
+                          category: 'identity_document',
+                          employee: employee().id,
+                          record: d.id,
+                          side: 'front',
+                          imagesOnly: d.doc_type === 'passport',
+                        }"
+                        [canView]="employee().abilities.view_sensitive"
+                        [canEdit]="employee().abilities.update"
+                        [what]="labels[d.doc_type].toLowerCase() + ' front copy'"
+                        (changed)="afterChange()"
+                      />
+                    </span>
+                  </div>
+                  @if (d.doc_type === 'passport') {
+                    <span class="document-copies__item">
+                      Back
+                      <app-file-cell
+                        [file]="d.back_file"
+                        [target]="{
+                          category: 'identity_document',
+                          employee: employee().id,
+                          record: d.id,
+                          side: 'back',
+                          imagesOnly: true,
+                        }"
+                        [canView]="employee().abilities.view_sensitive"
+                        [canEdit]="employee().abilities.update"
+                        what="passport back image"
+                        (changed)="afterChange()"
+                      />
+                    </span>
+                  }
                 </td>
                 <td class="actions">
                   @if (employee().abilities.update) {

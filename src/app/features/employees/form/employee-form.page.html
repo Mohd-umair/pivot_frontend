@@ -70,7 +70,7 @@
           } @else if (no.hasError('pattern')) {
             <mat-error>Use letters, digits, "-" or "/" only.</mat-error>
           } @else if (no.invalid) {
-            <mat-error>Enter the employee number (up to 30 characters).</mat-error>
+            <mat-error>Enter the employee number .</mat-error>
           }
         </mat-form-field>
 
@@ -141,10 +141,10 @@
 
     @if (mode() === 'create') {
       <!-- 2. Identity documents ------------------------------------------- -->
-      <mat-step [stepControl]="documents" label="Identity documents" [optional]="true">
+      <mat-step [stepControl]="documents" label="Identity documents">
         <p class="step-note">
-          Optional. Add each document with a scan of it. Numbers and copies are stored encrypted /
-          privately and shown only to users allowed to see IDs.
+          Passport and Emirates ID are required. Upload passport front and back images; other
+          identity documents are optional. Numbers and copies are stored encrypted / privately.
         </p>
         @for (group of docGroups(); track group; let i = $index) {
           <fieldset class="repeat" [formGroup]="group">
@@ -186,22 +186,50 @@
                   <mat-error>{{ group.controls['expiry_date'].getError('server') }}</mat-error>
                 }
               </mat-form-field>
-              @let copy = group.controls['copy'];
-              <app-attachment-picker
-                class="span-3"
-                [file]="copy.value"
-                [required]="true"
-                [showError]="copy.touched && copy.invalid"
-                [disabled]="saving()"
-                [label]="docLabel(group.controls['doc_type'].value) + ' copy (PDF, JPG or PNG)'"
-                (picked)="setCopy(copy, $event)"
-                (cleared)="setCopy(copy, null)"
-              />
+              @let frontCopy = group.controls['front_copy'];
+              @if (group.controls['doc_type'].value === 'passport') {
+                @let backCopy = group.controls['back_copy'];
+                <div class="passport-copies span-3">
+                  <app-attachment-picker
+                    [file]="frontCopy.value"
+                    [required]="true"
+                    [showError]="frontCopy.touched && frontCopy.invalid"
+                    [disabled]="saving()"
+                    [imagesOnly]="true"
+                    label="Passport front image (JPG or PNG)"
+                    (picked)="setCopy(frontCopy, $event)"
+                    (cleared)="setCopy(frontCopy, null)"
+                  />
+                  <app-attachment-picker
+                    [file]="backCopy.value"
+                    [required]="true"
+                    [showError]="backCopy.touched && backCopy.invalid"
+                    [disabled]="saving()"
+                    [imagesOnly]="true"
+                    label="Passport back image (JPG or PNG)"
+                    (picked)="setCopy(backCopy, $event)"
+                    (cleared)="setCopy(backCopy, null)"
+                  />
+                </div>
+              } @else {
+                <app-attachment-picker
+                  class="span-3"
+                  [file]="frontCopy.value"
+                  [required]="isRequiredDocument(group.controls['doc_type'].value)"
+                  [showError]="frontCopy.touched && frontCopy.invalid"
+                  [disabled]="saving()"
+                  [label]="docLabel(group.controls['doc_type'].value) + ' copy (PDF, JPG or PNG)'"
+                  (picked)="setCopy(frontCopy, $event)"
+                  (cleared)="setCopy(frontCopy, null)"
+                />
+              }
             </div>
-            <button mat-button type="button" class="remove" (click)="removeAt(documents, i)">
-              <mat-icon>delete</mat-icon>
-              Remove
-            </button>
+            @if (!isRequiredDocument(group.controls['doc_type'].value)) {
+              <button mat-button type="button" class="remove" (click)="removeAt(documents, i)">
+                <mat-icon>delete</mat-icon>
+                Remove
+              </button>
+            }
           </fieldset>
         }
         <div class="add-row">

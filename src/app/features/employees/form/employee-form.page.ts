@@ -20,7 +20,7 @@ import {
 import { STEPPER_GLOBAL_OPTIONS } from '@angular/cdk/stepper';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatFormFieldModule } from '@angular/material/form-field';
+import { MAT_FORM_FIELD_DEFAULT_OPTIONS, MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -59,6 +59,7 @@ import {
   newEmployeePayload,
   patchFromEmployee,
   enterEditMode,
+  isRequiredDocument,
 } from './employee-form';
 
 const MAX_CONTACTS = 5;
@@ -87,7 +88,13 @@ const MAX_CONTACTS = 5;
     PageHeader,
     AttachmentPicker,
   ],
-  providers: [{ provide: STEPPER_GLOBAL_OPTIONS, useValue: { showError: true } }],
+  providers: [
+    { provide: STEPPER_GLOBAL_OPTIONS, useValue: { showError: true } },
+    {
+      provide: MAT_FORM_FIELD_DEFAULT_OPTIONS,
+      useValue: { appearance: 'outline', subscriptSizing: 'dynamic' },
+    },
+  ],
   templateUrl: './employee-form.page.html',
   styleUrls: ['../../admin/admin.scss', './employee-form.page.scss'],
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
@@ -122,6 +129,7 @@ export class EmployeeFormPage implements HasUnsavedChanges {
   protected readonly contractLabels = CONTRACT_LABELS;
   protected readonly statusLabels = STATUS_LABELS;
   protected readonly documentLabels = DOCUMENT_LABELS;
+  protected readonly isRequiredDocument = isRequiredDocument;
   protected readonly maxContacts = MAX_CONTACTS;
   protected readonly today = businessToday();
 
@@ -149,6 +157,11 @@ export class EmployeeFormPage implements HasUnsavedChanges {
   });
 
   constructor() {
+    if (this.mode() === 'create') {
+      this.documents.push(documentGroup(this.fb, 'passport'));
+      this.documents.push(documentGroup(this.fb, 'emirates_id'));
+    }
+
     // The form is built for the mode at creation; the route reuses the component per id.
     effect(() => {
       const id = this.id();
@@ -292,7 +305,7 @@ export class EmployeeFormPage implements HasUnsavedChanges {
   private uploadCopies(employeeId: string): Observable<string[]> {
     const copies = documentCopies(this.form);
     if (copies.length === 0) return of([]);
-    const failedAll = copies.map((c) => DOCUMENT_LABELS[c.doc_type]);
+    const failedAll = [...new Set(copies.map((c) => DOCUMENT_LABELS[c.doc_type]))];
     return this.gateway.documents(employeeId).pipe(
       switchMap((docs) =>
         from(copies).pipe(
@@ -304,6 +317,7 @@ export class EmployeeFormPage implements HasUnsavedChanges {
                 category: 'identity_document',
                 employee: employeeId,
                 record: doc.id,
+                side: c.side,
               })
               .pipe(
                 last(),
