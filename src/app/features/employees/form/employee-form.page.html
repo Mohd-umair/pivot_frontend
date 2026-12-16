@@ -146,64 +146,84 @@
           Optional. Add each document with a scan of it. Numbers and copies are stored encrypted /
           privately and shown only to users allowed to see IDs.
         </p>
-        @for (group of docGroups(); track group; let i = $index) {
-          <fieldset class="repeat" [formGroup]="group">
-            <legend>{{ docLabel(group.controls['doc_type'].value) }}</legend>
-            <div class="fields">
-              <mat-form-field>
-                <mat-label>Number</mat-label>
-                <input
-                  matInput
-                  formControlName="doc_number"
-                  maxlength="40"
-                  autocomplete="off"
-                  required
-                />
-                @let num = group.controls['doc_number'];
-                @if (num.hasError('server')) {
-                  <mat-error>{{ num.getError('server') }}</mat-error>
-                } @else if (num.hasError('pattern')) {
-                  <mat-error>Letters, digits, spaces, "-", "/" or "." only.</mat-error>
-                } @else if (num.invalid) {
-                  <mat-error>Enter 3 to 40 characters.</mat-error>
+        <!-- All previews in this step share one lightbox (next / previous across documents). -->
+        <div appLightboxScope>
+          @for (group of docGroups(); track group; let i = $index) {
+            <fieldset class="repeat" [formGroup]="group">
+              <legend>{{ docLabel(group.controls['doc_type'].value) }}</legend>
+              <div class="fields">
+                <mat-form-field>
+                  <mat-label>Number</mat-label>
+                  <input
+                    matInput
+                    formControlName="doc_number"
+                    maxlength="40"
+                    autocomplete="off"
+                    required
+                  />
+                  @let num = group.controls['doc_number'];
+                  @if (num.hasError('server')) {
+                    <mat-error>{{ num.getError('server') }}</mat-error>
+                  } @else if (num.hasError('pattern')) {
+                    <mat-error>Letters, digits, spaces, "-", "/" or "." only.</mat-error>
+                  } @else if (num.invalid) {
+                    <mat-error>Enter 3 to 40 characters.</mat-error>
+                  }
+                </mat-form-field>
+                <mat-form-field>
+                  <mat-label>Issuer / provider</mat-label>
+                  <input matInput formControlName="provider" maxlength="150" />
+                </mat-form-field>
+                <mat-form-field>
+                  <mat-label>Issue date</mat-label>
+                  <input matInput type="date" formControlName="issue_date" [max]="today" />
+                  @if (group.controls['issue_date'].hasError('server')) {
+                    <mat-error>{{ group.controls['issue_date'].getError('server') }}</mat-error>
+                  }
+                </mat-form-field>
+                <mat-form-field>
+                  <mat-label>Expiry date</mat-label>
+                  <input matInput type="date" formControlName="expiry_date" />
+                  @if (group.controls['expiry_date'].hasError('server')) {
+                    <mat-error>{{ group.controls['expiry_date'].getError('server') }}</mat-error>
+                  }
+                </mat-form-field>
+                @let docName = docLabel(group.controls['doc_type'].value);
+                @if (isTwoSided(group.controls['doc_type'].value)) {
+                  <div class="span-3 sides">
+                    <app-file-upload
+                      formControlName="copy"
+                      category="identity_document"
+                      [label]="docName + ' front'"
+                      placeholder="Drop the front side here or click to choose"
+                      status="uploaded when you save"
+                    />
+                    <app-file-upload
+                      formControlName="back_copy"
+                      category="identity_document"
+                      [label]="docName + ' back'"
+                      placeholder="Drop the back side here or click to choose"
+                      status="uploaded when you save"
+                    />
+                  </div>
+                } @else {
+                  <app-file-upload
+                    class="span-3 single"
+                    formControlName="copy"
+                    category="identity_document"
+                    [label]="docName + ' copy'"
+                    placeholder="Drop the scan here or click to choose"
+                    status="uploaded when you save"
+                  />
                 }
-              </mat-form-field>
-              <mat-form-field>
-                <mat-label>Issuer / provider</mat-label>
-                <input matInput formControlName="provider" maxlength="150" />
-              </mat-form-field>
-              <mat-form-field>
-                <mat-label>Issue date</mat-label>
-                <input matInput type="date" formControlName="issue_date" [max]="today" />
-                @if (group.controls['issue_date'].hasError('server')) {
-                  <mat-error>{{ group.controls['issue_date'].getError('server') }}</mat-error>
-                }
-              </mat-form-field>
-              <mat-form-field>
-                <mat-label>Expiry date</mat-label>
-                <input matInput type="date" formControlName="expiry_date" />
-                @if (group.controls['expiry_date'].hasError('server')) {
-                  <mat-error>{{ group.controls['expiry_date'].getError('server') }}</mat-error>
-                }
-              </mat-form-field>
-              @let copy = group.controls['copy'];
-              <app-attachment-picker
-                class="span-3"
-                [file]="copy.value"
-                [required]="true"
-                [showError]="copy.touched && copy.invalid"
-                [disabled]="saving()"
-                [label]="docLabel(group.controls['doc_type'].value) + ' copy (PDF, JPG or PNG)'"
-                (picked)="setCopy(copy, $event)"
-                (cleared)="setCopy(copy, null)"
-              />
-            </div>
-            <button mat-button type="button" class="remove" (click)="removeAt(documents, i)">
-              <mat-icon>delete</mat-icon>
-              Remove
-            </button>
-          </fieldset>
-        }
+              </div>
+              <button mat-button type="button" class="remove" (click)="removeAt(documents, i)">
+                <mat-icon>delete</mat-icon>
+                Remove
+              </button>
+            </fieldset>
+          }
+        </div>
         <div class="add-row">
           @for (t of availableDocTypes(); track t) {
             <button mat-stroked-button type="button" (click)="addDocument(t)">

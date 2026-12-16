@@ -20,7 +20,13 @@ import { apiErrorMessage } from '../../../shared/http/api-error';
 import { confirmAction } from '../../../shared/ui/confirm.dialog';
 import { displayDate } from '../../../shared/util/dates';
 import { EmployeesGateway } from '../employees.gateway';
-import { DOCUMENT_LABELS, DocumentType, Employee, IdentityDocument } from '../employees.models';
+import {
+  DOCUMENT_LABELS,
+  DocumentType,
+  Employee,
+  IdentityDocument,
+  isTwoSided,
+} from '../employees.models';
 import { FileCell } from '../../../shared/files/file-cell';
 import { ComplianceBadge } from '../ui/employee-badges';
 import { PhotoPanel } from './photo-panel';
@@ -140,9 +146,26 @@ const REVEAL_SECONDS = 30;
                     }"
                     [canView]="employee().abilities.view_sensitive"
                     [canEdit]="employee().abilities.update"
-                    [what]="labels[d.doc_type].toLowerCase() + ' copy'"
+                    [what]="
+                      labels[d.doc_type].toLowerCase() + (twoSided(d.doc_type) ? ' front' : ' copy')
+                    "
                     (changed)="afterChange()"
                   />
+                  @if (twoSided(d.doc_type)) {
+                    <app-file-cell
+                      [file]="d.back_file"
+                      [target]="{
+                        category: 'identity_document',
+                        employee: employee().id,
+                        record: d.id,
+                        side: 'back',
+                      }"
+                      [canView]="employee().abilities.view_sensitive"
+                      [canEdit]="employee().abilities.update"
+                      [what]="labels[d.doc_type].toLowerCase() + ' back'"
+                      (changed)="afterChange()"
+                    />
+                  }
                 </td>
                 <td class="actions">
                   @if (employee().abilities.update) {
@@ -182,6 +205,7 @@ export class DocumentsTab {
   readonly changed = output();
 
   protected readonly labels = DOCUMENT_LABELS;
+  protected readonly twoSided = isTwoSided;
   protected readonly date = displayDate;
   protected readonly documents = signal<readonly IdentityDocument[]>([]);
   protected readonly loading = signal(true);

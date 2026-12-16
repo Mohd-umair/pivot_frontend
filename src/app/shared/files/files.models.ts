@@ -16,7 +16,11 @@ export interface UploadTarget {
   readonly category: FileCategory;
   readonly employee: string;
   readonly record?: string;
+  /** Identity documents only: which side the copy shows (default front). */
+  readonly side?: FileSide;
 }
+
+export type FileSide = 'front' | 'back';
 
 /** Upload progress (0–100) until the API answers with the stored file. */
 export type UploadState =

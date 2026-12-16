@@ -3,10 +3,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
 
 import { apiErrorMessage } from '../http/api-error';
-import { FileDrop } from './file-drop';
+import { FileUpload } from './file-upload';
 import { FilesGateway } from './files.gateway';
 import { StoredFileMeta, UploadTarget, fileIcon, fileSize } from './files.models';
 
@@ -21,7 +20,7 @@ export interface FileUploadDialogData {
 @Component({
   selector: 'app-file-upload-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatButtonModule, MatDialogModule, MatIconModule, MatProgressBarModule, FileDrop],
+  imports: [MatButtonModule, MatDialogModule, MatIconModule, FileUpload],
   template: `
     <h2 mat-dialog-title>{{ data.title }}</h2>
     <mat-dialog-content>
@@ -38,21 +37,15 @@ export interface FileUploadDialogData {
             >
           </p>
         }
-        @if (chosen(); as f) {
-          <p class="current">
-            <mat-icon aria-hidden="true">{{ icon(f.type) }}</mat-icon>
-            <span
-              ><strong>{{ f.name }}</strong> ({{ size(f.size) }})</span
-            >
-          </p>
-          <mat-progress-bar
-            [mode]="percent() < 100 ? 'determinate' : 'indeterminate'"
-            [value]="percent()"
-            aria-label="Upload progress"
-          />
-        } @else {
-          <app-file-drop [category]="data.target.category" (picked)="upload($event)" />
-        }
+        <app-file-upload
+          [category]="data.target.category"
+          [file]="chosen()"
+          [progress]="chosen() ? percent() : null"
+          [removable]="false"
+          [previewTitle]="data.title"
+          status="uploading…"
+          (picked)="upload($event)"
+        />
         <p class="note">
           <mat-icon aria-hidden="true">lock</mat-icon>
           Stored privately. Every time someone opens it is recorded in the access log.

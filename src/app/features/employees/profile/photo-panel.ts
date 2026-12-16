@@ -9,11 +9,10 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
 import { apiErrorMessage } from '../../../shared/http/api-error';
-import { FileDrop } from '../../../shared/files/file-drop';
+import { FileUpload } from '../../../shared/files/file-upload';
 import { FilesGateway } from '../../../shared/files/files.gateway';
 import { Employee } from '../employees.models';
 
@@ -24,7 +23,7 @@ import { Employee } from '../employees.models';
 @Component({
   selector: 'app-photo-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatIconModule, MatProgressBarModule, FileDrop],
+  imports: [MatIconModule, FileUpload],
   template: `
     <div class="photo-panel">
       <div class="photo">
@@ -39,23 +38,19 @@ import { Employee } from '../employees.models';
         <h2 class="panel__title">Photo</h2>
         <p class="panel__subtitle">Shown on the profile and on the helmet scan card.</p>
         @if (employee().abilities.update) {
-          @if (uploading()) {
-            <mat-progress-bar
-              [mode]="percent() < 100 ? 'determinate' : 'indeterminate'"
-              [value]="percent()"
-              aria-label="Photo upload progress"
-            />
-          } @else {
-            <app-file-drop
-              category="photo"
-              [label]="
-                employee().photo
-                  ? 'Drop a new photo or click to replace'
-                  : 'Drop a photo or click to choose'
-              "
-              (picked)="upload($event)"
-            />
-          }
+          <app-file-upload
+            category="photo"
+            [file]="chosen()"
+            [progress]="uploading() ? percent() : null"
+            [removable]="false"
+            status="uploading…"
+            [placeholder]="
+              employee().photo
+                ? 'Drop a new photo or click to replace'
+                : 'Drop a photo or click to choose'
+            "
+            (picked)="upload($event)"
+          />
           @if (error(); as message) {
             <p class="error" role="alert">{{ message }}</p>
           }
@@ -126,10 +121,13 @@ export class PhotoPanel {
   readonly changed = output();
 
   protected readonly uploading = signal(false);
+  /** The photo being uploaded; cleared when done (the panel then shows the saved photo). */
+  protected readonly chosen = signal<File | null>(null);
   protected readonly percent = signal(0);
   protected readonly error = signal<string | null>(null);
 
   protected upload(file: File): void {
+    this.chosen.set(file);
     this.uploading.set(true);
     this.percent.set(0);
     this.error.set(null);
@@ -143,11 +141,13 @@ export class PhotoPanel {
             return;
           }
           this.uploading.set(false);
+          this.chosen.set(null);
           this.snackBar.open('Photo saved.', undefined, { duration: 3000 });
           this.changed.emit();
         },
         error: (err: unknown) => {
           this.uploading.set(false);
+          this.chosen.set(null);
           this.error.set(apiErrorMessage(err, 'The photo could not be uploaded.'));
         },
       });
