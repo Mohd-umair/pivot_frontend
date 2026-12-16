@@ -144,25 +144,25 @@ describe('employee form', () => {
 
     const passport = form.controls.documents.at(0);
     const emiratesId = form.controls.documents.at(1);
-    expect(passport.controls['front_copy'].hasError('required')).toBe(true);
+    expect(passport.controls['copy'].hasError('required')).toBe(true);
     expect(passport.controls['back_copy'].hasError('required')).toBe(true);
-    expect(emiratesId.controls['front_copy'].hasError('required')).toBe(true);
+    expect(emiratesId.controls['copy'].hasError('required')).toBe(true);
     expect(form.controls.documents.valid).toBe(false);
 
-    const file = new File(['x'], 'passport.pdf', { type: 'application/pdf' });
-    passport.controls['front_copy'].setValue(file);
+    const file = new File(['x'], 'passport-front.jpg', { type: 'image/jpeg' });
+    passport.controls['copy'].setValue(file);
     form.controls.documents
       .at(1)
       .controls['copy'].setValue(new File(['y'], 'eid.png', { type: 'image/png' }));
     // The passport also needs its back side; the Emirates ID has one copy.
-    const back = form.controls.documents.at(0).controls['back_copy'];
+    const back = passport.controls['back_copy'];
     expect(back.hasError('required')).toBe(true);
-    expect(form.controls.documents.at(1).controls['back_copy'].valid).toBe(true);
+    expect(emiratesId.controls['back_copy'].valid).toBe(true);
     expect(form.controls.documents.valid).toBe(false);
     back.setValue(new File(['z'], 'passport-back.jpg', { type: 'image/jpeg' }));
     expect(form.controls.documents.valid).toBe(true);
     expect(documentCopies(form).map((c) => [c.doc_type, c.file.name, c.side])).toEqual([
-      ['passport', 'passport.pdf', 'front'],
+      ['passport', 'passport-front.jpg', 'front'],
       ['passport', 'passport-back.jpg', 'back'],
       ['emirates_id', 'eid.png', undefined],
     ]);

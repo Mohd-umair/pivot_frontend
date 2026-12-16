@@ -194,6 +194,7 @@
                     <app-file-upload
                       formControlName="copy"
                       category="identity_document"
+                      [imagesOnly]="true"
                       [label]="docName + ' front'"
                       placeholder="Drop the front side here or click to choose"
                       status="uploaded when you save"
@@ -201,6 +202,7 @@
                     <app-file-upload
                       formControlName="back_copy"
                       category="identity_document"
+                      [imagesOnly]="true"
                       [label]="docName + ' back'"
                       placeholder="Drop the back side here or click to choose"
                       status="uploaded when you save"
@@ -217,10 +219,12 @@
                   />
                 }
               </div>
-              <button mat-button type="button" class="remove" (click)="removeAt(documents, i)">
-                <mat-icon>delete</mat-icon>
-                Remove
-              </button>
+              @if (!isRequiredDocument(group.controls['doc_type'].value)) {
+                <button mat-button type="button" class="remove" (click)="removeAt(documents, i)">
+                  <mat-icon>delete</mat-icon>
+                  Remove
+                </button>
+              }
             </fieldset>
           }
         </div>
