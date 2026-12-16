@@ -19,6 +19,7 @@ import { Subscription, switchMap, takeWhile, timer } from 'rxjs';
 
 import { apiErrorMessage } from '../../shared/http/api-error';
 import { PageHeader } from '../../shared/ui/page-header';
+import { FileUpload } from '../../shared/files/file-upload';
 import { displayDateTime } from '../../shared/util/dates';
 import { ImportBatch, ImportsGateway } from './imports.gateway';
 import {
@@ -50,6 +51,7 @@ const POLL_MS = 2000;
     MatSelectModule,
     SelectSearch,
     PageHeader,
+    FileUpload,
   ],
   templateUrl: './import-wizard.page.html',
   styleUrls: ['../admin/admin.scss', './import-wizard.page.scss'],
@@ -65,7 +67,8 @@ export class ImportWizardPage {
   protected readonly confirming = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly dragging = signal(false);
+  /** The workbook being uploaded, shown inside the upload box. */
+  protected readonly chosen = signal<File | null>(null);
   protected readonly recent = signal<readonly ImportBatch[]>([]);
 
   protected readonly mapping = signal<Record<string, number | null>>({});
@@ -109,34 +112,22 @@ export class ImportWizardPage {
   }
 
   // ---------------------------------------------------------------- step 1
-  protected onDrop(event: DragEvent): void {
-    event.preventDefault();
-    this.dragging.set(false);
-    const file = event.dataTransfer?.files.item(0);
-    if (file) this.upload(file);
-  }
+  /** Checked in the upload box before anything is sent. */
+  protected readonly xlsxCheck = uploadProblem;
 
-  protected onPick(input: HTMLInputElement): void {
-    const file = input.files?.item(0);
-    input.value = '';
-    if (file) this.upload(file);
-  }
-
-  private upload(file: File): void {
-    const problem = uploadProblem(file);
-    if (problem) {
-      this.error.set(problem);
-      return;
-    }
+  protected upload(file: File): void {
+    this.chosen.set(file);
     this.busy.set(true);
     this.error.set(null);
     this.gateway.upload(file).subscribe({
       next: (batch) => {
         this.busy.set(false);
+        this.chosen.set(null);
         this.track(batch);
       },
       error: (err: unknown) => {
         this.busy.set(false);
+        this.chosen.set(null);
         this.error.set(apiErrorMessage(err, 'The file could not be uploaded.'));
       },
     });

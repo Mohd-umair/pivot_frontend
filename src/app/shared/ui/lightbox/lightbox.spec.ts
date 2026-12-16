@@ -1,27 +1,30 @@
 import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 
-import { FilePreviewGallery, PreviewEntry } from '../../files/file-preview-gallery';
+import { FileUpload, acceptProblem } from '../../files/file-upload';
 import { Lightbox, clampIndex } from './lightbox';
 import { LightboxScope } from './lightbox-scope';
 
 @Component({
-  imports: [FilePreviewGallery, LightboxScope],
+  imports: [FileUpload, LightboxScope, ReactiveFormsModule],
   template: `
     <div appLightboxScope>
-      <app-file-preview-gallery [entries]="first()" />
-      <app-file-preview-gallery [entries]="second()" />
+      <app-file-upload label="Passport front" category="identity_document" [formControl]="front" />
+      <app-file-upload label="Emirates ID" category="identity_document" [(file)]="eid" />
+      <app-file-upload label="Passport back" category="identity_document" [(file)]="back" />
     </div>
   `,
 })
 class Host {
-  readonly first = signal<PreviewEntry[]>([]);
-  readonly second = signal<PreviewEntry[]>([]);
+  readonly front = new FormControl<File | null>(null, Validators.required);
+  readonly eid = signal<File | null>(null);
+  readonly back = signal<File | null>(null);
 }
 
-function file(name: string, type: string): File {
-  return new File([new Uint8Array(10)], name, { type });
+function file(name: string, type: string, bytes = 10): File {
+  return new File([new Uint8Array(bytes)], name, { type });
 }
 
 describe('clampIndex', () => {
@@ -33,7 +36,18 @@ describe('clampIndex', () => {
   });
 });
 
-describe('FilePreviewGallery in a LightboxScope', () => {
+describe('acceptProblem', () => {
+  it('checks extension, MIME type and size', () => {
+    expect(acceptProblem(file('hr.xlsx', ''), '.xlsx', 100)).toBeNull();
+    expect(acceptProblem(file('hr.csv', 'text/csv'), '.xlsx', 100)).toBe('Choose a XLSX file.');
+    expect(acceptProblem(file('a.png', 'image/png'), 'image/*', 100)).toBeNull();
+    expect(acceptProblem(file('big.xlsx', '', 200), '.xlsx', 100)).toBe(
+      'The file is larger than 100 B.',
+    );
+  });
+});
+
+describe('FileUpload in a LightboxScope', () => {
   let opened: { items: { title: string }[]; start: number } | null;
 
   beforeEach(() => {
@@ -55,27 +69,40 @@ describe('FilePreviewGallery in a LightboxScope', () => {
     });
   });
 
-  it('shows large cards, skips empty slots and walks all images of the page', async () => {
+  it('shows the chosen file inside the box and walks all images of the page', async () => {
     const fixture = TestBed.createComponent(Host);
-    fixture.componentInstance.first.set([
-      { label: 'Passport front', file: file('front.jpg', 'image/jpeg') },
-      { label: 'Passport back', file: null },
-    ]);
-    fixture.componentInstance.second.set([
-      { label: 'Emirates ID', file: file('eid.pdf', 'application/pdf') },
-      { label: 'Visa', file: file('visa.png', 'image/png') },
-    ]);
+    const host = fixture.componentInstance;
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelectorAll('.empty').length).toBe(3);
+
+    host.front.setValue(file('front.jpg', 'image/jpeg'));
+    host.eid.set(file('eid.pdf', 'application/pdf'));
+    host.back.set(file('back.png', 'image/png'));
     await fixture.whenStable();
 
-    const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelectorAll('.card').length).toBe(3);
-    expect(el.querySelector('a.card__media--pdf')?.getAttribute('target')).toBe('_blank');
+    expect(el.querySelectorAll('.empty').length).toBe(0);
+    expect(el.querySelectorAll('.box--filled').length).toBe(3);
+    expect(el.querySelectorAll('.preview img').length).toBe(2);
+    expect(el.querySelector('.preview--icon')?.textContent).toContain('Open PDF');
 
-    const imageButtons = el.querySelectorAll<HTMLButtonElement>('button.card__media');
-    expect(imageButtons.length).toBe(2);
-    imageButtons[1].click();
-
-    expect(opened?.items.map((i) => i.title)).toEqual(['Passport front', 'Visa']);
+    el.querySelectorAll<HTMLButtonElement>('button.preview:not(.preview--icon)')[1].click();
+    expect(opened?.items.map((i) => i.title)).toEqual(['Passport front', 'Passport back']);
     expect(opened?.start).toBe(1);
+  });
+
+  it('works as a form control: Remove clears the value and shows the required error', async () => {
+    const fixture = TestBed.createComponent(Host);
+    const host = fixture.componentInstance;
+    host.front.setValue(file('front.jpg', 'image/jpeg'));
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+
+    el.querySelector<HTMLButtonElement>('button[aria-label="Remove front.jpg"]')?.click();
+    await fixture.whenStable();
+
+    expect(host.front.value).toBeNull();
+    expect(host.front.touched).toBe(true);
+    expect(el.querySelector('.error')?.textContent).toContain('Attach a scan');
   });
 });

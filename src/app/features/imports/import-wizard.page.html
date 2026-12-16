@@ -33,30 +33,20 @@
   <!-- 1. Upload ---------------------------------------------------------- -->
   @case ('upload') {
     <section class="panel">
-      <label
-        class="drop"
-        [class.drop--active]="dragging()"
-        (dragover)="$event.preventDefault(); dragging.set(true)"
-        (dragleave)="dragging.set(false)"
-        (drop)="onDrop($event)"
-      >
-        <mat-icon aria-hidden="true">upload_file</mat-icon>
-        <strong>Drop the HR .xlsx file here, or click to choose it</strong>
-        <span class="muted">
-          Sheet “Proposed Database of Induction”, headings on row 4. Up to {{ maxMb }} MB.
-        </span>
-        <input
-          #file
-          type="file"
-          accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-          class="sr-only"
-          [disabled]="busy()"
-          (change)="onPick(file)"
-        />
-      </label>
-      @if (busy()) {
-        <mat-progress-bar mode="indeterminate" aria-label="Uploading" class="mt-4" />
-      }
+      <app-file-upload
+        class="xlsx"
+        accept=".xlsx"
+        [check]="xlsxCheck"
+        [file]="chosen()"
+        [progress]="busy() ? 100 : null"
+        [removable]="false"
+        placeholder="Drop the HR .xlsx file here, or click to choose it"
+        [hint]="
+          'Sheet “Proposed Database of Induction”, headings on row 4. Up to ' + maxMb + ' MB.'
+        "
+        status="uploading…"
+        (picked)="upload($event)"
+      />
     </section>
 
     @if (recent().length > 0) {

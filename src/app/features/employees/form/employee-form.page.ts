@@ -10,13 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import {
-  AbstractControl,
-  FormArray,
-  FormBuilder,
-  FormGroup,
-  ReactiveFormsModule,
-} from '@angular/forms';
+import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { STEPPER_GLOBAL_OPTIONS } from '@angular/cdk/stepper';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -32,8 +26,7 @@ import { Router, RouterLink } from '@angular/router';
 import { Observable, catchError, concatMap, from, last, map, of, switchMap, toArray } from 'rxjs';
 
 import { ProjectContextService } from '../../../core/project/project-context.service';
-import { AttachmentPicker } from '../../../shared/files/attachment-picker';
-import { FilePreviewGallery } from '../../../shared/files/file-preview-gallery';
+import { FileUpload } from '../../../shared/files/file-upload';
 import { LightboxScope } from '../../../shared/ui/lightbox/lightbox-scope';
 import { FilesGateway } from '../../../shared/files/files.gateway';
 import { applyServerErrors } from '../../../shared/forms/server-errors';
@@ -88,8 +81,7 @@ const MAX_CONTACTS = 5;
     SelectSearch,
     MatStepperModule,
     PageHeader,
-    AttachmentPicker,
-    FilePreviewGallery,
+    FileUpload,
     LightboxScope,
   ],
   providers: [{ provide: STEPPER_GLOBAL_OPTIONS, useValue: { showError: true } }],
@@ -230,12 +222,6 @@ export class EmployeeFormPage implements HasUnsavedChanges {
     array.markAsDirty();
     if (wasPrimary && array.length > 0) array.at(0).patchValue({ is_primary: true });
     this.arrays.update((v) => v + 1);
-  }
-
-  protected setCopy(control: AbstractControl, file: File | null): void {
-    control.setValue(file);
-    control.markAsTouched();
-    control.markAsDirty();
   }
 
   protected addContact(): void {

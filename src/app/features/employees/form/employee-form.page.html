@@ -188,53 +188,32 @@
                     <mat-error>{{ group.controls['expiry_date'].getError('server') }}</mat-error>
                   }
                 </mat-form-field>
-                @let copy = group.controls['copy'];
                 @let docName = docLabel(group.controls['doc_type'].value);
                 @if (isTwoSided(group.controls['doc_type'].value)) {
-                  @let back = group.controls['back_copy'];
                   <div class="span-3 sides">
-                    <app-attachment-picker
-                      [file]="copy.value"
-                      [required]="true"
-                      [showError]="copy.touched && copy.invalid"
-                      [disabled]="saving()"
-                      [label]="docName + ' front (PDF, JPG or PNG)'"
-                      (picked)="setCopy(copy, $event)"
-                      (cleared)="setCopy(copy, null)"
+                    <app-file-upload
+                      formControlName="copy"
+                      category="identity_document"
+                      [label]="docName + ' front'"
+                      placeholder="Drop the front side here or click to choose"
+                      status="uploaded when you save"
                     />
-                    <app-attachment-picker
-                      [file]="back.value"
-                      [required]="true"
-                      [showError]="back.touched && back.invalid"
-                      [disabled]="saving()"
-                      [label]="docName + ' back (PDF, JPG or PNG)'"
-                      (picked)="setCopy(back, $event)"
-                      (cleared)="setCopy(back, null)"
+                    <app-file-upload
+                      formControlName="back_copy"
+                      category="identity_document"
+                      [label]="docName + ' back'"
+                      placeholder="Drop the back side here or click to choose"
+                      status="uploaded when you save"
                     />
                   </div>
-                  <app-file-preview-gallery
-                    class="span-3 previews"
-                    [title]="docName + ' copies'"
-                    [entries]="[
-                      { label: docName + ' front', file: copy.value },
-                      { label: docName + ' back', file: back.value },
-                    ]"
-                  />
                 } @else {
-                  <app-attachment-picker
-                    class="span-3"
-                    [file]="copy.value"
-                    [required]="true"
-                    [showError]="copy.touched && copy.invalid"
-                    [disabled]="saving()"
-                    [label]="docName + ' copy (PDF, JPG or PNG)'"
-                    (picked)="setCopy(copy, $event)"
-                    (cleared)="setCopy(copy, null)"
-                  />
-                  <app-file-preview-gallery
-                    class="span-3 previews"
-                    [title]="docName + ' copies'"
-                    [entries]="[{ label: docName + ' copy', file: copy.value }]"
+                  <app-file-upload
+                    class="span-3 single"
+                    formControlName="copy"
+                    category="identity_document"
+                    [label]="docName + ' copy'"
+                    placeholder="Drop the scan here or click to choose"
+                    status="uploaded when you save"
                   />
                 }
               </div>
