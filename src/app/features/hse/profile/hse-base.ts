@@ -12,7 +12,7 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormGroup } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
-import { catchError, of } from 'rxjs';
+import { Observable, catchError, of } from 'rxjs';
 
 import { applyServerErrors } from '../../../shared/forms/server-errors';
 import { apiErrorMessage, apiFieldErrors } from '../../../shared/http/api-error';
@@ -135,12 +135,30 @@ export abstract class HseRecordDialog<K extends RecordKind> {
   );
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** Set when the record was saved but its attachment failed: Save then only retries the upload. */
+  protected readonly savedRecord = signal<EmployeeRecordKinds[K]['row'] | null>(null);
+
+  /**
+   * Runs after the record is saved, e.g. to upload a chosen attachment onto it.
+   * Override in a dialog that has one; null = nothing to do.
+   */
+  protected afterSave(saved: EmployeeRecordKinds[K]['row']): Observable<unknown> | null {
+    void saved;
+    return null;
+  }
 
   protected save(
     form: FormGroup,
     payload: EmployeeRecordKinds[K]['payload'],
     aliases: Readonly<Record<string, string>> = {},
   ): void {
+    const already = this.savedRecord();
+    if (already) {
+      this.saving.set(true);
+      this.error.set(null);
+      this.finish(already);
+      return;
+    }
     const record = this.data.record;
     const request = record
       ? this.gateway.updateRecord(this.data.employeeId, this.kind, record.id, payload)
@@ -148,7 +166,7 @@ export abstract class HseRecordDialog<K extends RecordKind> {
     this.saving.set(true);
     this.error.set(null);
     request.subscribe({
-      next: (saved) => this.ref.close(saved),
+      next: (saved) => this.finish(saved),
       error: (err: unknown) => {
         const fields = apiFieldErrors(err);
         const unmatched = applyServerErrors(form, fields, aliases);
@@ -156,6 +174,31 @@ export abstract class HseRecordDialog<K extends RecordKind> {
         this.saving.set(false);
       },
     });
+  }
+
+  /** Closes with the saved record once its follow-up (attachment upload) is done. */
+  private finish(saved: EmployeeRecordKinds[K]['row']): void {
+    const followUp = this.afterSave(saved);
+    if (!followUp) {
+      this.ref.close(saved);
+      return;
+    }
+    followUp.subscribe({
+      complete: () => this.ref.close(saved),
+      error: (err: unknown) => {
+        this.savedRecord.set(saved);
+        this.error.set(
+          `Saved, but the attachment could not be uploaded: ${apiErrorMessage(err)} ` +
+            'Press Save to try again, or remove the file.',
+        );
+        this.saving.set(false);
+      },
+    });
+  }
+
+  /** Cancel after a saved record whose attachment failed still reports the record. */
+  protected close(): void {
+    this.ref.close(this.savedRecord() ?? undefined);
   }
 }
 
