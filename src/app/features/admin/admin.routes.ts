@@ -13,6 +13,7 @@ import {
   HttpSettingsGateway,
   SettingsGateway,
 } from './settings/settings.gateways';
+import { HttpMenuAdminGateway, MenuAdminGateway } from './menu/menu-admin.gateway';
 
 const title = (t: string) => `${t} · Administration · Induction Records`;
 
@@ -29,6 +30,7 @@ export const ADMIN_ROUTES: Routes = [
       { provide: RolesGateway, useClass: HttpRolesGateway },
       { provide: SettingsGateway, useClass: HttpSettingsGateway },
       { provide: AuditGateway, useClass: HttpAuditGateway },
+      { provide: MenuAdminGateway, useClass: HttpMenuAdminGateway },
       // Route-level dialog services build dialogs from THIS injector, so dialog
       // components can inject the gateways above (the root ones can't).
       // MatDialog delegates to the CDK Dialog, so both are needed.
@@ -81,6 +83,12 @@ export const ADMIN_ROUTES: Routes = [
         title: title('Settings'),
         canMatch: [permissionGuard('settings.manage')],
         loadComponent: () => import('./settings/settings.page').then((m) => m.SettingsPage),
+      },
+      {
+        path: 'settings/menu',
+        title: title('Menu'),
+        canMatch: [permissionGuard('menu.manage')],
+        loadComponent: () => import('./menu/menu-manager.page').then((m) => m.MenuManagerPage),
       },
       {
         path: 'audit',
