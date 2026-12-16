@@ -16,8 +16,9 @@ export interface NavSection {
 }
 
 /**
- * Sidebar menu as DATA (Open/Closed): adding a module means adding an entry
- * here, not editing the sidebar component.
+ * Static menu, now used ONLY by the role editor's "what this role will see"
+ * preview. The real sidebar comes from the database (GET /me/menu, see
+ * core/menu/menu.service.ts).
  */
 export const NAVIGATION: readonly NavSection[] = [
   {

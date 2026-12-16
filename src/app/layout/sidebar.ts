@@ -1,43 +1,155 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
+import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { filter, map } from 'rxjs';
 
-import { AuthService } from '../core/auth/auth.service';
-import { NAVIGATION } from './navigation';
+import { MenuService } from '../core/menu/menu.service';
+import { MenuNode, containsUrl, flattenGroups } from '../core/menu/menu.models';
 
+/**
+ * Sidebar drawn from the database menu (GET /me/menu), any depth:
+ * sections = headings, groups = expandable, links = Angular route or external URL.
+ * Adding a page to the menu is a menu_items row, not a code change here.
+ */
 @Component({
   selector: 'app-sidebar',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatListModule, MatIconModule, MatTooltipModule, RouterLink, RouterLinkActive],
+  imports: [
+    NgTemplateOutlet,
+    MatButtonModule,
+    MatDividerModule,
+    MatListModule,
+    MatIconModule,
+    MatProgressBarModule,
+    MatTooltipModule,
+    RouterLink,
+    RouterLinkActive,
+  ],
   template: `
     <nav aria-label="Main navigation" class="flex flex-col gap-1 py-3">
-      @for (section of sections(); track $index) {
-        @if (section.title && !collapsed()) {
-          <div class="nav-section-title">{{ section.title }}</div>
+      @switch (menu.status()) {
+        @case ('loading') {
+          <mat-progress-bar mode="indeterminate" aria-label="Loading menu" />
         }
-        <mat-nav-list class="!py-0">
-          @for (item of section.items; track item.route) {
-            <a
-              mat-list-item
-              [routerLink]="item.route"
-              routerLinkActive="nav-active"
-              [attr.aria-label]="item.label"
-              [matTooltip]="collapsed() ? item.label : ''"
-              matTooltipPosition="right"
-            >
-              <mat-icon matListItemIcon fontSet="material-symbols-rounded">{{
-                item.icon
-              }}</mat-icon>
+        @case ('error') {
+          <div class="flex flex-col items-start gap-2 px-6 py-3 text-sm" role="alert">
+            @if (!collapsed()) {
+              <span>Menu could not be loaded.</span>
+            }
+            <button mat-stroked-button type="button" (click)="menu.reload()">
+              <mat-icon fontSet="material-symbols-rounded">refresh</mat-icon>
               @if (!collapsed()) {
-                <span matListItemTitle>{{ item.label }}</span>
+                Retry
               }
-            </a>
-          }
-        </mat-nav-list>
+            </button>
+          </div>
+        }
       }
+      <ng-container
+        [ngTemplateOutlet]="list"
+        [ngTemplateOutletContext]="{ $implicit: nodes(), depth: 0 }"
+      />
     </nav>
+
+    <ng-template #list let-nodes let-depth="depth">
+      <mat-nav-list class="!py-0" [class.nav-nested]="depth > 0">
+        @for (node of asNodes(nodes); track node.id; let first = $first) {
+          @switch (node.type) {
+            @case ('section') {
+              @if (!collapsed()) {
+                <div class="nav-section-title">{{ node.label }}</div>
+              } @else if (!first || depth > 0) {
+                <mat-divider class="!my-2" />
+              }
+              <ng-container
+                [ngTemplateOutlet]="list"
+                [ngTemplateOutletContext]="{ $implicit: node.children, depth: depth }"
+              />
+            }
+            @case ('group') {
+              <a
+                mat-list-item
+                role="button"
+                tabindex="0"
+                (click)="toggle(node)"
+                (keydown.enter)="toggle(node)"
+                (keydown.space)="$event.preventDefault(); toggle(node)"
+                [attr.aria-expanded]="isOpen(node)"
+                [class.nav-group-active]="hasActiveChild(node)"
+              >
+                <mat-icon matListItemIcon fontSet="material-symbols-rounded">{{
+                  node.icon ?? 'folder'
+                }}</mat-icon>
+                <span matListItemTitle>{{ node.label }}</span>
+                <mat-icon
+                  matListItemMeta
+                  fontSet="material-symbols-rounded"
+                  class="nav-meta-icon"
+                  >{{ isOpen(node) ? 'expand_less' : 'expand_more' }}</mat-icon
+                >
+              </a>
+              @if (isOpen(node)) {
+                <ng-container
+                  [ngTemplateOutlet]="list"
+                  [ngTemplateOutletContext]="{ $implicit: node.children, depth: depth + 1 }"
+                />
+              }
+            }
+            @default {
+              @if (node.route) {
+                <a
+                  mat-list-item
+                  [routerLink]="node.route"
+                  routerLinkActive="nav-active"
+                  [attr.aria-label]="node.label"
+                  [matTooltip]="collapsed() ? node.label : ''"
+                  matTooltipPosition="right"
+                >
+                  <mat-icon matListItemIcon fontSet="material-symbols-rounded">{{
+                    node.icon ?? 'chevron_right'
+                  }}</mat-icon>
+                  @if (!collapsed()) {
+                    <span matListItemTitle>{{ node.label }}</span>
+                  }
+                </a>
+              } @else if (node.external_url) {
+                <a
+                  mat-list-item
+                  [href]="node.external_url"
+                  [attr.target]="node.open_in_new_tab ? '_blank' : null"
+                  [attr.rel]="node.open_in_new_tab ? 'noopener noreferrer' : null"
+                  [attr.aria-label]="node.label"
+                  [matTooltip]="collapsed() ? node.label : ''"
+                  matTooltipPosition="right"
+                >
+                  <mat-icon matListItemIcon fontSet="material-symbols-rounded">{{
+                    node.icon ?? 'chevron_right'
+                  }}</mat-icon>
+                  @if (!collapsed()) {
+                    <span matListItemTitle>{{ node.label }}</span>
+                  }
+                  @if (!collapsed() && node.open_in_new_tab) {
+                    <mat-icon
+                      matListItemMeta
+                      fontSet="material-symbols-rounded"
+                      class="nav-meta-icon"
+                      >open_in_new</mat-icon
+                    >
+                  }
+                </a>
+              }
+            }
+          }
+        }
+      </mat-nav-list>
+    </ng-template>
   `,
   styles: `
     .nav-section-title {
@@ -47,29 +159,63 @@ import { NAVIGATION } from './navigation';
       text-transform: uppercase;
       color: var(--mat-sys-on-surface-variant);
     }
+    .nav-nested {
+      padding-inline-start: 16px;
+    }
+    /* The list's trailing slot sets a text font; keep the icon font there. */
+    .nav-meta-icon {
+      font-family: 'Material Symbols Rounded' !important;
+      font-size: 20px !important;
+      width: 20px;
+      height: 20px;
+    }
     .nav-active {
       background: var(--mat-sys-secondary-container);
+      --mat-list-list-item-label-text-color: var(--mat-sys-on-secondary-container);
+      --mat-list-list-item-leading-icon-color: var(--mat-sys-on-secondary-container);
+    }
+    .nav-group-active {
       --mat-list-list-item-label-text-color: var(--mat-sys-on-secondary-container);
       --mat-list-list-item-leading-icon-color: var(--mat-sys-on-secondary-container);
     }
   `,
 })
 export class Sidebar {
-  private readonly auth = inject(AuthService);
+  protected readonly menu = inject(MenuService);
+  private readonly router = inject(Router);
   readonly collapsed = input(false);
 
-  /** Hide items (and empty sections) the user has no permission for. */
-  protected readonly sections = computed(() => {
-    this.auth.user(); // re-evaluate on login/logout
-    return NAVIGATION.map((section) => ({
-      ...section,
-      items: section.items.filter(
-        (i) =>
-          i.permissions.length === 0 ||
-          (i.companyWide
-            ? i.permissions.some((p) => this.auth.canCompanyWide(p))
-            : this.auth.canAny(i.permissions)),
-      ),
-    })).filter((section) => section.items.length > 0);
-  });
+  /** Icon-only rail cannot expand groups, so their links are shown inline there. */
+  protected readonly nodes = computed(() =>
+    this.collapsed() ? flattenGroups(this.menu.items()) : this.menu.items(),
+  );
+
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((e) => e instanceof NavigationEnd),
+      map((e) => e.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
+
+  /** Groups the user opened or closed by hand; the rest follow the current page. */
+  private readonly toggled = signal<ReadonlyMap<number, boolean>>(new Map());
+
+  protected isOpen(node: MenuNode): boolean {
+    return this.toggled().get(node.id) ?? this.hasActiveChild(node);
+  }
+
+  protected hasActiveChild(node: MenuNode): boolean {
+    return containsUrl(node, this.url());
+  }
+
+  protected toggle(node: MenuNode): void {
+    const open = this.isOpen(node);
+    this.toggled.update((m) => new Map(m).set(node.id, !open));
+  }
+
+  /** Types the template variable (ng-template context is untyped). */
+  protected asNodes(nodes: readonly MenuNode[]): readonly MenuNode[] {
+    return nodes;
+  }
 }

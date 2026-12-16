@@ -16,6 +16,7 @@ import { AuthGateway, HttpAuthGateway } from './core/auth/auth.gateway';
 import { APP_CONFIG, AppConfig } from './core/config/app-config';
 import { apiCredentialsInterceptor } from './core/http/api-credentials.interceptor';
 import { authErrorInterceptor } from './core/http/auth-error.interceptor';
+import { HttpMenuGateway, MenuGateway } from './core/menu/menu.gateway';
 import { HttpProjectGateway, ProjectGateway } from './core/project/project.gateway';
 import { DashboardGateway, HttpDashboardGateway } from './features/dashboard/dashboard.gateway';
 import { EmployeesGateway, HttpEmployeesGateway } from './features/employees/employees.gateway';
@@ -54,6 +55,7 @@ export function appConfig(config: AppConfig): ApplicationConfig {
       ),
 
       { provide: AuthGateway, useClass: HttpAuthGateway },
+      { provide: MenuGateway, useClass: HttpMenuGateway },
       { provide: ProjectGateway, useClass: HttpProjectGateway },
       { provide: DashboardGateway, useClass: HttpDashboardGateway },
       { provide: EmployeesGateway, useClass: HttpEmployeesGateway },
