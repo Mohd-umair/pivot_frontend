@@ -14,6 +14,7 @@ export type Permission =
   | 'users.manage'
   | 'roles.manage'
   | 'settings.manage'
+  | 'menu.manage'
   | 'audit.view';
 
 export interface ProjectPermissions {

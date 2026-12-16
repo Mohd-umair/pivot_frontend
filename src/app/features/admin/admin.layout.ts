@@ -17,6 +17,7 @@ import { ADMIN_SECTIONS } from './admin.sections';
           mat-tab-link
           [routerLink]="s.path"
           routerLinkActive
+          [routerLinkActiveOptions]="{ exact: s.exact ?? false }"
           #rla="routerLinkActive"
           [active]="rla.isActive"
           >{{ s.label }}</a

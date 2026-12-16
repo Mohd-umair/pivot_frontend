@@ -118,7 +118,13 @@ export const routes: Routes = [
       {
         path: 'admin',
         canMatch: [
-          permissionGuard('users.manage', 'roles.manage', 'settings.manage', 'audit.view'),
+          permissionGuard(
+            'users.manage',
+            'roles.manage',
+            'settings.manage',
+            'menu.manage',
+            'audit.view',
+          ),
         ],
         loadChildren: () => import('./features/admin/admin.routes').then((m) => m.ADMIN_ROUTES),
       },
