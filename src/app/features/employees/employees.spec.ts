@@ -149,28 +149,27 @@ describe('employee form', () => {
     expect(emiratesId.controls['front_copy'].hasError('required')).toBe(true);
     expect(form.controls.documents.valid).toBe(false);
 
-    const front = new File(['x'], 'passport-front.png', { type: 'image/png' });
-    const back = new File(['y'], 'passport-back.png', { type: 'image/png' });
-    const eid = new File(['z'], 'eid.png', { type: 'image/png' });
-    passport.controls['front_copy'].setValue(front);
-    passport.controls['back_copy'].setValue(back);
-    emiratesId.controls['front_copy'].setValue(eid);
+    const file = new File(['x'], 'passport.pdf', { type: 'application/pdf' });
+    passport.controls['front_copy'].setValue(file);
+    form.controls.documents
+      .at(1)
+      .controls['copy'].setValue(new File(['y'], 'eid.png', { type: 'image/png' }));
+    // The passport also needs its back side; the Emirates ID has one copy.
+    const back = form.controls.documents.at(0).controls['back_copy'];
+    expect(back.hasError('required')).toBe(true);
+    expect(form.controls.documents.at(1).controls['back_copy'].valid).toBe(true);
+    expect(form.controls.documents.valid).toBe(false);
+    back.setValue(new File(['z'], 'passport-back.jpg', { type: 'image/jpeg' }));
     expect(form.controls.documents.valid).toBe(true);
-    expect(documentCopies(form).map((c) => [c.doc_type, c.side, c.file.name])).toEqual([
-      ['passport', 'front', 'passport-front.png'],
-      ['passport', 'back', 'passport-back.png'],
-      ['emirates_id', 'front', 'eid.png'],
+    expect(documentCopies(form).map((c) => [c.doc_type, c.file.name, c.side])).toEqual([
+      ['passport', 'passport.pdf', 'front'],
+      ['passport', 'passport-back.jpg', 'back'],
+      ['emirates_id', 'eid.png', undefined],
     ]);
     form.controls.assignment.patchValue({ project: '01PROJ' });
-    expect(Object.keys(newEmployeePayload(form).documents[0])).not.toContain('front_copy');
-    expect(Object.keys(newEmployeePayload(form).documents[0])).not.toContain('back_copy');
-  });
-
-  it('does not require a copy for optional identity documents', () => {
-    const visa = documentGroup(fb, 'residence_visa');
-
-    expect(visa.controls['front_copy'].valid).toBe(true);
-    expect(visa.controls['back_copy'].valid).toBe(true);
+    const sent = Object.keys(newEmployeePayload(form).documents[0]);
+    expect(sent).not.toContain('copy');
+    expect(sent).not.toContain('back_copy');
   });
   const fb = new FormBuilder();
 

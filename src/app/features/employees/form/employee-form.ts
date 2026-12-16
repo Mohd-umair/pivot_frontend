@@ -11,7 +11,9 @@ import {
   EmployeeHrPayload,
   EmployeeStatus,
   NewEmployee,
+  isTwoSided,
 } from '../employees.models';
+import { FileSide } from '../../../shared/files/files.models';
 
 /** Same rule as the API (StoreEmployeeRequest). */
 export const EMPLOYEE_NO_PATTERN = /^[A-Za-z0-9\-/]+$/;
@@ -73,7 +75,6 @@ export function enterEditMode(form: EmployeeForm): void {
 }
 
 export function documentGroup(fb: FormBuilder, docType: DocumentType): FormGroup {
-  const required = docType === 'passport' || docType === 'emirates_id';
   return fb.nonNullable.group({
     doc_type: [docType, Validators.required],
     doc_number: [
@@ -88,26 +89,25 @@ export function documentGroup(fb: FormBuilder, docType: DocumentType): FormGroup
     provider: ['', Validators.maxLength(150)],
     issue_date: [''],
     expiry_date: [''],
-    front_copy: new FormControl<File | null>(null, required ? Validators.required : null),
-    back_copy: new FormControl<File | null>(
-      null,
-      docType === 'passport' ? Validators.required : null,
-    ),
+    // Scan of the document (the front of a two-sided one): uploaded right after the employee is created.
+    copy: new FormControl<File | null>(null, Validators.required),
+    // Back side, only for two-sided documents (passport).
+    back_copy: new FormControl<File | null>(null, isTwoSided(docType) ? Validators.required : []),
   });
 }
 
-/** The chosen copies per document type, in upload order. */
+/** The chosen copies (front, then back) per document type, in form order. */
 export function documentCopies(
   form: EmployeeForm,
-): { doc_type: DocumentType; side: 'front' | 'back'; file: File }[] {
+): { doc_type: DocumentType; file: File; side?: FileSide }[] {
   return form.controls.documents.controls.flatMap((g) => {
     const docType = g.controls['doc_type'].value as DocumentType;
-    const front = g.controls['front_copy'].value as File | null;
+    const front = g.controls['copy'].value as File | null;
     const back = g.controls['back_copy'].value as File | null;
-
+    if (!isTwoSided(docType)) return front ? [{ doc_type: docType, file: front }] : [];
     return [
-      ...(front ? [{ doc_type: docType, side: 'front' as const, file: front }] : []),
-      ...(back ? [{ doc_type: docType, side: 'back' as const, file: back }] : []),
+      ...(front ? [{ doc_type: docType, file: front, side: 'front' as const }] : []),
+      ...(back ? [{ doc_type: docType, file: back, side: 'back' as const }] : []),
     ];
   });
 }

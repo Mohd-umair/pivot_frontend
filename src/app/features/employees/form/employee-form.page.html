@@ -146,92 +146,84 @@
           Passport and Emirates ID are required. Upload passport front and back images; other
           identity documents are optional. Numbers and copies are stored encrypted / privately.
         </p>
-        @for (group of docGroups(); track group; let i = $index) {
-          <fieldset class="repeat" [formGroup]="group">
-            <legend>{{ docLabel(group.controls['doc_type'].value) }}</legend>
-            <div class="fields">
-              <mat-form-field>
-                <mat-label>Number</mat-label>
-                <input
-                  matInput
-                  formControlName="doc_number"
-                  maxlength="40"
-                  autocomplete="off"
-                  required
-                />
-                @let num = group.controls['doc_number'];
-                @if (num.hasError('server')) {
-                  <mat-error>{{ num.getError('server') }}</mat-error>
-                } @else if (num.hasError('pattern')) {
-                  <mat-error>Letters, digits, spaces, "-", "/" or "." only.</mat-error>
-                } @else if (num.invalid) {
-                  <mat-error>Enter 3 to 40 characters.</mat-error>
-                }
-              </mat-form-field>
-              <mat-form-field>
-                <mat-label>Issuer / provider</mat-label>
-                <input matInput formControlName="provider" maxlength="150" />
-              </mat-form-field>
-              <mat-form-field>
-                <mat-label>Issue date</mat-label>
-                <input matInput type="date" formControlName="issue_date" [max]="today" />
-                @if (group.controls['issue_date'].hasError('server')) {
-                  <mat-error>{{ group.controls['issue_date'].getError('server') }}</mat-error>
-                }
-              </mat-form-field>
-              <mat-form-field>
-                <mat-label>Expiry date</mat-label>
-                <input matInput type="date" formControlName="expiry_date" />
-                @if (group.controls['expiry_date'].hasError('server')) {
-                  <mat-error>{{ group.controls['expiry_date'].getError('server') }}</mat-error>
-                }
-              </mat-form-field>
-              @let frontCopy = group.controls['front_copy'];
-              @if (group.controls['doc_type'].value === 'passport') {
-                @let backCopy = group.controls['back_copy'];
-                <div class="passport-copies span-3">
-                  <app-attachment-picker
-                    [file]="frontCopy.value"
-                    [required]="true"
-                    [showError]="frontCopy.touched && frontCopy.invalid"
-                    [disabled]="saving()"
-                    [imagesOnly]="true"
-                    label="Passport front image (JPG or PNG)"
-                    (picked)="setCopy(frontCopy, $event)"
-                    (cleared)="setCopy(frontCopy, null)"
+        <!-- All previews in this step share one lightbox (next / previous across documents). -->
+        <div appLightboxScope>
+          @for (group of docGroups(); track group; let i = $index) {
+            <fieldset class="repeat" [formGroup]="group">
+              <legend>{{ docLabel(group.controls['doc_type'].value) }}</legend>
+              <div class="fields">
+                <mat-form-field>
+                  <mat-label>Number</mat-label>
+                  <input
+                    matInput
+                    formControlName="doc_number"
+                    maxlength="40"
+                    autocomplete="off"
+                    required
                   />
-                  <app-attachment-picker
-                    [file]="backCopy.value"
-                    [required]="true"
-                    [showError]="backCopy.touched && backCopy.invalid"
-                    [disabled]="saving()"
-                    [imagesOnly]="true"
-                    label="Passport back image (JPG or PNG)"
-                    (picked)="setCopy(backCopy, $event)"
-                    (cleared)="setCopy(backCopy, null)"
+                  @let num = group.controls['doc_number'];
+                  @if (num.hasError('server')) {
+                    <mat-error>{{ num.getError('server') }}</mat-error>
+                  } @else if (num.hasError('pattern')) {
+                    <mat-error>Letters, digits, spaces, "-", "/" or "." only.</mat-error>
+                  } @else if (num.invalid) {
+                    <mat-error>Enter 3 to 40 characters.</mat-error>
+                  }
+                </mat-form-field>
+                <mat-form-field>
+                  <mat-label>Issuer / provider</mat-label>
+                  <input matInput formControlName="provider" maxlength="150" />
+                </mat-form-field>
+                <mat-form-field>
+                  <mat-label>Issue date</mat-label>
+                  <input matInput type="date" formControlName="issue_date" [max]="today" />
+                  @if (group.controls['issue_date'].hasError('server')) {
+                    <mat-error>{{ group.controls['issue_date'].getError('server') }}</mat-error>
+                  }
+                </mat-form-field>
+                <mat-form-field>
+                  <mat-label>Expiry date</mat-label>
+                  <input matInput type="date" formControlName="expiry_date" />
+                  @if (group.controls['expiry_date'].hasError('server')) {
+                    <mat-error>{{ group.controls['expiry_date'].getError('server') }}</mat-error>
+                  }
+                </mat-form-field>
+                @let docName = docLabel(group.controls['doc_type'].value);
+                @if (isTwoSided(group.controls['doc_type'].value)) {
+                  <div class="span-3 sides">
+                    <app-file-upload
+                      formControlName="copy"
+                      category="identity_document"
+                      [label]="docName + ' front'"
+                      placeholder="Drop the front side here or click to choose"
+                      status="uploaded when you save"
+                    />
+                    <app-file-upload
+                      formControlName="back_copy"
+                      category="identity_document"
+                      [label]="docName + ' back'"
+                      placeholder="Drop the back side here or click to choose"
+                      status="uploaded when you save"
+                    />
+                  </div>
+                } @else {
+                  <app-file-upload
+                    class="span-3 single"
+                    formControlName="copy"
+                    category="identity_document"
+                    [label]="docName + ' copy'"
+                    placeholder="Drop the scan here or click to choose"
+                    status="uploaded when you save"
                   />
-                </div>
-              } @else {
-                <app-attachment-picker
-                  class="span-3"
-                  [file]="frontCopy.value"
-                  [required]="isRequiredDocument(group.controls['doc_type'].value)"
-                  [showError]="frontCopy.touched && frontCopy.invalid"
-                  [disabled]="saving()"
-                  [label]="docLabel(group.controls['doc_type'].value) + ' copy (PDF, JPG or PNG)'"
-                  (picked)="setCopy(frontCopy, $event)"
-                  (cleared)="setCopy(frontCopy, null)"
-                />
-              }
-            </div>
-            @if (!isRequiredDocument(group.controls['doc_type'].value)) {
+                }
+              </div>
               <button mat-button type="button" class="remove" (click)="removeAt(documents, i)">
                 <mat-icon>delete</mat-icon>
                 Remove
               </button>
-            }
-          </fieldset>
-        }
+            </fieldset>
+          }
+        </div>
         <div class="add-row">
           @for (t of availableDocTypes(); track t) {
             <button mat-stroked-button type="button" (click)="addDocument(t)">

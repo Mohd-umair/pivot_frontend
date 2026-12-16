@@ -6,10 +6,11 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { SelectSearch } from '../../../shared/ui/select-search.directive';
-import { Observable, last, of, switchMap } from 'rxjs';
+import { Observable, concatMap, from, last, of, switchMap } from 'rxjs';
 
-import { AttachmentPicker } from '../../../shared/files/attachment-picker';
+import { FileUpload } from '../../../shared/files/file-upload';
 import { FilesGateway } from '../../../shared/files/files.gateway';
+import { FileSide } from '../../../shared/files/files.models';
 
 import { apiErrorMessage, apiFieldErrors } from '../../../shared/http/api-error';
 import { applyServerErrors } from '../../../shared/forms/server-errors';
@@ -19,6 +20,7 @@ import {
   DocumentPayload,
   DocumentType,
   IdentityDocument,
+  isTwoSided,
 } from '../employees.models';
 
 export interface DocumentDialogData {
@@ -42,7 +44,7 @@ export const DOC_NUMBER_PATTERN = /^[A-Za-z0-9 \-/.]+$/;
     MatInputModule,
     MatSelectModule,
     SelectSearch,
-    AttachmentPicker,
+    FileUpload,
   ],
   template: `
     <h2 mat-dialog-title>
@@ -97,21 +99,38 @@ export const DOC_NUMBER_PATTERN = /^[A-Za-z0-9 \-/.]+$/;
               }
             </mat-form-field>
           </div>
-          <app-attachment-picker
+          @let sided = twoSided();
+          <app-file-upload
+            category="identity_document"
             [file]="copy()"
             [required]="!data.document"
             [showError]="copyMissing()"
             [disabled]="saving()"
-            [label]="
-              data.document
-                ? data.document.has_file
-                  ? 'Replace the copy (optional)'
-                  : 'Copy (optional)'
-                : 'Copy of the document (PDF, JPG or PNG)'
+            [label]="copyLabel(sided ? 'front' : null)"
+            [placeholder]="
+              sided
+                ? 'Drop the front side here or click to choose'
+                : 'Drop the scan here or click to choose'
             "
+            status="uploaded when you save"
             (picked)="copy.set($event); copyMissing.set(false)"
             (cleared)="copy.set(null)"
-          /></div
+          />
+          @if (sided) {
+            <app-file-upload
+              class="back"
+              category="identity_document"
+              [file]="backCopy()"
+              [required]="!data.document"
+              [showError]="backMissing()"
+              [disabled]="saving()"
+              [label]="copyLabel('back')"
+              placeholder="Drop the back side here or click to choose"
+              status="uploaded when you save"
+              (picked)="backCopy.set($event); backMissing.set(false)"
+              (cleared)="backCopy.set(null)"
+            />
+          }</div
       ></mat-dialog-content>
       <mat-dialog-actions align="end">
         <button mat-button type="button" (click)="cancel()" [disabled]="saving()">Cancel</button>
@@ -131,6 +150,9 @@ export class DocumentDialog {
   /** Chosen scan; uploaded after the document itself is saved. */
   protected readonly copy = signal<File | null>(null);
   protected readonly copyMissing = signal(false);
+  /** Back side, for two-sided documents (passport). */
+  protected readonly backCopy = signal<File | null>(null);
+  protected readonly backMissing = signal(false);
   protected readonly uploading = signal(false);
   /** Set once the document is saved, so a retry only re-sends the copy. */
   private readonly savedDoc = signal<IdentityDocument | null>(null);
@@ -164,11 +186,25 @@ export class DocumentDialog {
     expiry_date: [this.data.document?.expiry_date ?? ''],
   });
 
+  protected twoSided(): boolean {
+    return isTwoSided(this.form.controls.doc_type.value);
+  }
+
+  protected copyLabel(side: FileSide | null): string {
+    const what = side ? `${side[0].toUpperCase()}${side.slice(1)} side` : 'Copy';
+    const doc = this.data.document;
+    if (!doc) return what;
+    const has = side === 'back' ? doc.has_back_file : doc.has_file;
+    return has ? `Replace ${what.toLowerCase()} (optional)` : `${what} (optional)`;
+  }
+
   protected submit(): void {
     this.form.markAllAsTouched();
     const needsCopy = !this.data.document && !this.copy();
+    const needsBack = !this.data.document && this.twoSided() && !this.backCopy();
     this.copyMissing.set(needsCopy);
-    if (this.form.invalid || needsCopy) return;
+    this.backMissing.set(needsBack);
+    if (this.form.invalid || needsCopy || needsBack) return;
     const already = this.savedDoc();
     if (already) {
       this.saving.set(true);
@@ -213,18 +249,29 @@ export class DocumentDialog {
     this.ref.close(this.savedDoc() ?? undefined);
   }
 
-  /** Sends the chosen copy (if any) onto the saved document, then closes. */
+  /** Sends the chosen copies (front, then back) onto the saved document, then closes. */
   private uploadCopy(doc: IdentityDocument): void {
-    const file = this.copy();
-    this.uploading.set(file !== null);
-    const upload$: Observable<unknown> = file
-      ? this.files
-          .upload(file, {
-            category: 'identity_document',
-            employee: this.data.employeeId,
-            record: doc.id,
-          })
-          .pipe(last())
+    const sided = this.twoSided();
+    const copies: { file: File; side?: FileSide }[] = [];
+    const front = this.copy();
+    const back = sided ? this.backCopy() : null;
+    if (front) copies.push(sided ? { file: front, side: 'front' } : { file: front });
+    if (back) copies.push({ file: back, side: 'back' });
+    this.uploading.set(copies.length > 0);
+    const upload$: Observable<unknown> = copies.length
+      ? from(copies).pipe(
+          concatMap((c) =>
+            this.files
+              .upload(c.file, {
+                category: 'identity_document',
+                employee: this.data.employeeId,
+                record: doc.id,
+                ...(c.side ? { side: c.side } : {}),
+              })
+              .pipe(last()),
+          ),
+          last(),
+        )
       : of(null);
     upload$.pipe(switchMap(() => of(doc))).subscribe({
       next: (saved) => this.ref.close(saved),

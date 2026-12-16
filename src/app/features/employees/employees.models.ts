@@ -20,6 +20,11 @@ export const DOCUMENT_LABELS: Record<DocumentType, string> = {
   emirates_id: 'Emirates ID',
   medical_insurance: 'Medical insurance',
 };
+/** Documents scanned on both sides: the form asks for a front and a back copy. */
+export const TWO_SIDED_DOCUMENTS: readonly DocumentType[] = ['passport'];
+export function isTwoSided(type: DocumentType): boolean {
+  return TWO_SIDED_DOCUMENTS.includes(type);
+}
 export const COMPLIANCE_LABELS: Record<ComplianceStatus, string> = {
   valid: 'Valid',
   due_soon: 'Due soon',
@@ -107,6 +112,8 @@ export interface IdentityDocument {
   readonly has_file: boolean;
   /** Scanned copy; opening it needs sensitive.view (logged). */
   readonly file?: StoredFileMeta | null;
+  /** Back side of a two-sided document (passport); `file` is then the front. */
+  readonly has_back_file?: boolean;
   readonly back_file?: StoredFileMeta | null;
   readonly updated_at: string | null;
 }

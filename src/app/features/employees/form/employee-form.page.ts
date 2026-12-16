@@ -10,13 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import {
-  AbstractControl,
-  FormArray,
-  FormBuilder,
-  FormGroup,
-  ReactiveFormsModule,
-} from '@angular/forms';
+import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { STEPPER_GLOBAL_OPTIONS } from '@angular/cdk/stepper';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -32,7 +26,8 @@ import { Router, RouterLink } from '@angular/router';
 import { Observable, catchError, concatMap, from, last, map, of, switchMap, toArray } from 'rxjs';
 
 import { ProjectContextService } from '../../../core/project/project-context.service';
-import { AttachmentPicker } from '../../../shared/files/attachment-picker';
+import { FileUpload } from '../../../shared/files/file-upload';
+import { LightboxScope } from '../../../shared/ui/lightbox/lightbox-scope';
 import { FilesGateway } from '../../../shared/files/files.gateway';
 import { applyServerErrors } from '../../../shared/forms/server-errors';
 import { HasUnsavedChanges } from '../../../shared/forms/unsaved-changes.guard';
@@ -48,6 +43,7 @@ import {
   EMPTY_OPTIONS,
   Employee,
   STATUS_LABELS,
+  isTwoSided,
 } from '../employees.models';
 import {
   SERVER_FIELD_PATHS,
@@ -86,7 +82,8 @@ const MAX_CONTACTS = 5;
     SelectSearch,
     MatStepperModule,
     PageHeader,
-    AttachmentPicker,
+    FileUpload,
+    LightboxScope,
   ],
   providers: [
     { provide: STEPPER_GLOBAL_OPTIONS, useValue: { showError: true } },
@@ -210,6 +207,13 @@ export class EmployeeFormPage implements HasUnsavedChanges {
     });
   }
 
+  protected readonly isTwoSided = isTwoSided;
+
+  /** "Passport front" / "Passport back": the label used for upload errors and previews. */
+  private copyLabel(type: DocumentType, side?: 'front' | 'back'): string {
+    return side ? `${DOCUMENT_LABELS[type]} ${side}` : DOCUMENT_LABELS[type];
+  }
+
   protected docLabel(type: DocumentType): string {
     return DOCUMENT_LABELS[type] ?? type;
   }
@@ -231,12 +235,6 @@ export class EmployeeFormPage implements HasUnsavedChanges {
     array.markAsDirty();
     if (wasPrimary && array.length > 0) array.at(0).patchValue({ is_primary: true });
     this.arrays.update((v) => v + 1);
-  }
-
-  protected setCopy(control: AbstractControl, file: File | null): void {
-    control.setValue(file);
-    control.markAsTouched();
-    control.markAsDirty();
   }
 
   protected addContact(): void {
@@ -305,24 +303,25 @@ export class EmployeeFormPage implements HasUnsavedChanges {
   private uploadCopies(employeeId: string): Observable<string[]> {
     const copies = documentCopies(this.form);
     if (copies.length === 0) return of([]);
-    const failedAll = [...new Set(copies.map((c) => DOCUMENT_LABELS[c.doc_type]))];
+    const failedAll = copies.map((c) => this.copyLabel(c.doc_type, c.side));
     return this.gateway.documents(employeeId).pipe(
       switchMap((docs) =>
         from(copies).pipe(
           concatMap((c) => {
             const doc = docs.find((d) => d.doc_type === c.doc_type);
-            if (!doc) return of(DOCUMENT_LABELS[c.doc_type]);
+            const label = this.copyLabel(c.doc_type, c.side);
+            if (!doc) return of(label);
             return this.files
               .upload(c.file, {
                 category: 'identity_document',
                 employee: employeeId,
                 record: doc.id,
-                side: c.side,
+                ...(c.side ? { side: c.side } : {}),
               })
               .pipe(
                 last(),
                 map(() => null),
-                catchError(() => of(DOCUMENT_LABELS[c.doc_type])),
+                catchError(() => of(label)),
               );
           }),
           toArray(),
