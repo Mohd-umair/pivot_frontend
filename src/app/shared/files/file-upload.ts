@@ -325,6 +325,8 @@ export class FileUpload implements ControlValueAccessor, OnInit {
 
   /** Sets accept list, size limit and hint from the files API rules. */
   readonly category = input<FileCategory | null>(null);
+  /** With a category: accept only JPG / PNG (e.g. passport page images). */
+  readonly imagesOnly = input(false);
   /** Overrides the accept list, e.g. ".xlsx". */
   readonly accept = input<string | null>(null);
   /** Overrides the size limit (bytes) when `accept` is used. */
@@ -402,13 +404,13 @@ export class FileUpload implements ControlValueAccessor, OnInit {
   );
   protected readonly acceptAttr = computed(() => {
     const category = this.category();
-    return this.accept() ?? (category ? acceptFor(category) : '');
+    return this.accept() ?? (category ? acceptFor(category, this.imagesOnly()) : '');
   });
   protected readonly hintText = computed(() => {
     const hint = this.hint();
     if (hint) return hint;
     const category = this.category();
-    if (category === 'photo') return 'JPG or PNG, up to 5 MB';
+    if (category === 'photo' || (category && this.imagesOnly())) return 'JPG or PNG, up to 5 MB';
     if (category) return 'PDF, JPG or PNG, up to 5 MB';
     return `Up to ${fileSize(this.maxBytes())}`;
   });
@@ -510,7 +512,7 @@ export class FileUpload implements ControlValueAccessor, OnInit {
     const custom = this.check();
     if (custom) return custom(f);
     const category = this.category();
-    if (category && !this.accept()) return uploadProblem(f, category);
+    if (category && !this.accept()) return uploadProblem(f, category, this.imagesOnly());
     return acceptProblem(f, this.acceptAttr(), this.maxBytes());
   }
 

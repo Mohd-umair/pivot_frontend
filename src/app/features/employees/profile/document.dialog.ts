@@ -102,6 +102,7 @@ export const DOC_NUMBER_PATTERN = /^[A-Za-z0-9 \-/.]+$/;
           @let sided = twoSided();
           <app-file-upload
             category="identity_document"
+            [imagesOnly]="sided"
             [file]="copy()"
             [required]="!data.document"
             [showError]="copyMissing()"
@@ -120,6 +121,7 @@ export const DOC_NUMBER_PATTERN = /^[A-Za-z0-9 \-/.]+$/;
             <app-file-upload
               class="back"
               category="identity_document"
+              [imagesOnly]="true"
               [file]="backCopy()"
               [required]="!data.document"
               [showError]="backMissing()"
