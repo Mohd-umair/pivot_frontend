@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, output } from '@angular/core';
 import { MatBadgeModule } from '@angular/material/badge';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -15,6 +16,7 @@ import { Router } from '@angular/router';
 import { AuthService } from '../core/auth/auth.service';
 import { ProjectContextService } from '../core/project/project-context.service';
 import { ThemeService } from '../core/theme/theme.service';
+import { GlobalHelpDialog } from '../shared/ui/help/global-help.dialog';
 import { ProjectLabelPipe } from '../shared/util/project-label';
 
 @Component({
@@ -81,6 +83,16 @@ import { ProjectLabelPipe } from '../shared/util/project-label';
           }
         </mat-select>
       </mat-form-field>
+
+      <button
+        mat-icon-button
+        type="button"
+        (click)="openHelp()"
+        aria-label="Help: everything I can do"
+        matTooltip="Everything I can do"
+      >
+        <mat-icon fontSet="material-symbols-rounded">contact_support</mat-icon>
+      </button>
 
       <button mat-icon-button type="button" aria-label="Alerts" matTooltip="Alerts (Phase 3)">
         <mat-icon fontSet="material-symbols-rounded">notifications</mat-icon>
@@ -177,6 +189,7 @@ export class Topbar {
   protected readonly projects = inject(ProjectContextService);
   protected readonly theme = inject(ThemeService);
   private readonly router = inject(Router);
+  private readonly dialog = inject(MatDialog);
 
   readonly toggleMenu = output();
 
@@ -197,6 +210,11 @@ export class Topbar {
     if (!text) return;
     input.value = '';
     void this.router.navigate(['/employees'], { queryParams: { search: text } });
+  }
+
+  /** Global help: everything this user can do in the app, all roles merged. */
+  protected openHelp(): void {
+    GlobalHelpDialog.open(this.dialog);
   }
 
   protected changePassword(): void {

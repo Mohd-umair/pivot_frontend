@@ -45,6 +45,7 @@ import { EmployeeRow, NO_FILTERS } from '../../employees/employees.models';
 import { HseGateway } from '../hse.gateway';
 import { EMPTY_HSE_OPTIONS, EmployeeRef, Incident, IncidentPayload } from '../hse.models';
 import { FieldError } from '../../../shared/forms/field-error';
+import { HelpButton } from '../../../shared/ui/help/help-button';
 
 const MAX_WORKERS = 100;
 
@@ -94,6 +95,7 @@ function toDubaiLocal(iso: string): string {
   selector: 'app-incident-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    HelpButton,
     FieldError,
     ReactiveFormsModule,
     RouterLink,

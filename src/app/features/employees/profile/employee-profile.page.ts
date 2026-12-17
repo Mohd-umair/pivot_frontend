@@ -48,6 +48,7 @@ import {
   sectionsNeedingAction,
   trainingStatus,
 } from './profile-sections';
+import { HelpButton } from '../../../shared/ui/help/help-button';
 
 /**
  * Employee profile: header card, the summary cards, then foldable sections
@@ -59,6 +60,7 @@ import {
   selector: 'app-employee-profile-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    HelpButton,
     ProjectLabelPipe,
     RouterLink,
     MatButtonModule,
