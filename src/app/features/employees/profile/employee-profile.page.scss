@@ -69,11 +69,17 @@
   gap: 4px;
 }
 
-.tabs {
-  margin-top: 16px;
+/* One page, sections stacked; no tabs. */
+.profile-section {
+  margin-top: 24px;
+  scroll-margin-top: 16px;
 }
-.tabs ::ng-deep .mat-mdc-tab-body-content {
-  padding-top: 16px;
+.section-heading {
+  margin: 0 0 12px;
+  font: 600 17px/24px var(--app-font);
+}
+.history-body {
+  margin-top: 16px;
 }
 
 .cards {
