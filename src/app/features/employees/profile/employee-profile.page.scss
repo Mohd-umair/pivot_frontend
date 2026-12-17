@@ -1,132 +1,101 @@
-.header-card {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 20px;
-}
-.avatar {
+/*
+ * Employee profile: header card, the incomplete strip, then two columns (the
+ * record on the left, at-a-glance cards on the right). Cards, pills, fields
+ * and tables come from shared/ui and the global styles; only layout lives here.
+ */
+:host {
   display: grid;
-  place-items: center;
-  flex: none;
-  width: 64px;
-  height: 64px;
-  border-radius: 8px;
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--app-card-gap);
 }
-.avatar--photo {
-  overflow: hidden;
+app-breadcrumb {
+  margin-bottom: 0;
 }
-.avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+
+.emp-no {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface);
+  font: 600 12px/18px var(--app-mono);
 }
-.avatar mat-icon {
-  width: 32px;
-  height: 32px;
-  font-size: 32px;
-}
-.name {
-  margin: 0;
-  font: 600 22px/28px var(--app-font);
-}
-.facts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 16px;
-  margin-top: 4px;
-  font-size: 13px;
-  color: var(--mat-sys-on-surface-variant);
-}
-.facts span {
+.location {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
 }
-.facts mat-icon {
+.location mat-icon {
   width: 16px;
   height: 16px;
   font-size: 16px;
 }
-.badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 24px;
-  margin: 12px 0 0;
-}
-.badges dt {
-  font-size: 12px;
-  color: var(--mat-sys-on-surface-variant);
-}
-.badges dd {
-  margin: 2px 0 0;
-}
-.actions {
+.header-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
 }
-
-/* Summary cards, then foldable sections with a one-line status; no tabs. */
-.profile-section {
-  margin-top: 24px;
-  scroll-margin-top: 16px;
+.header-actions .more {
+  min-width: 40px;
+  width: 40px;
+  padding: 0;
 }
-.folds {
-  display: grid;
-  gap: 12px;
-  margin-top: 16px;
-}
-/* Personal details: About and Emergency contacts side by side on wide screens. */
-.personal-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
-  gap: 16px;
-  align-items: start;
-}
-.personal-grid .span-all {
-  grid-column: 1 / -1;
-}
-.personal-grid > .panel,
-.personal-grid > * {
-  margin-top: 0;
-}
-
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 16px;
-}
-.cards .panel + .panel {
-  margin-top: 0;
-}
-
-.details {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 8px 24px;
-  margin: 12px 0 0;
-  font-size: 13px;
-}
-.details dt {
-  color: var(--mat-sys-on-surface-variant);
-}
-.details dd {
+.header-actions .more mat-icon {
   margin: 0;
 }
-.details--wide {
-  max-width: 760px;
+.tag-code {
+  font-weight: 600;
 }
-.pre {
-  white-space: pre-line;
+.empty-value {
+  color: var(--app-empty);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  gap: var(--app-card-gap);
+  align-items: start;
+}
+.main,
+.side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--app-card-gap);
+  min-width: 0;
+}
+/* One column on smaller screens: the at-a-glance cards (emergency, tag) first. */
+@media (max-width: 1100px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .side {
+    order: -1;
+  }
+}
+
+.no-margin {
+  margin: 0;
+}
+.contact-name {
+  font-weight: 600;
+}
+.phone {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  color: var(--app-link);
+  text-decoration: none;
+}
+.phone mat-icon {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
 }
 .warn {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--status-due);
+  color: var(--tone-warning);
 }
 .warn mat-icon {
   width: 16px;

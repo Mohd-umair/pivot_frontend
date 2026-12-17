@@ -16,7 +16,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 
 import { apiErrorMessage } from '../../../shared/http/api-error';
+import { Card } from '../../../shared/ui/card';
 import { confirmAction } from '../../../shared/ui/confirm.dialog';
+import { Pill } from '../../../shared/ui/pill';
 import { EmployeesGateway } from '../employees.gateway';
 import { EmergencyContact, Employee } from '../employees.models';
 import { ContactDialog, ContactDialogData } from './contact.dialog';
@@ -27,25 +29,21 @@ const MAX_CONTACTS = 5;
 @Component({
   selector: 'app-contacts-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatButtonModule, MatIconModule, MatProgressBarModule],
+  imports: [Card, Pill, MatButtonModule, MatIconModule, MatProgressBarModule],
   template: `
-    <section class="panel">
-      <div class="panel__header">
-        <div>
-          <h2 class="panel__title">Emergency contacts</h2>
-          <p class="panel__subtitle">
-            The primary contact appears on the helmet QR emergency card.
-          </p>
-        </div>
-        @if (employee().abilities.update && contacts().length < max) {
-          <button mat-stroked-button type="button" (click)="open()">
-            <mat-icon>add</mat-icon>
-            Add contact
-          </button>
-        }
-      </div>
+    <app-card
+      title="Emergency contacts"
+      subtitle="The primary contact appears on the helmet QR emergency card."
+      flush
+    >
+      @if (employee().abilities.update && contacts().length < max) {
+        <button cardActions mat-stroked-button type="button" (click)="open()">
+          <mat-icon>add</mat-icon>
+          Add contact
+        </button>
+      }
       @if (error(); as message) {
-        <div class="error-banner" role="alert">
+        <div class="error-banner inset" role="alert">
           <mat-icon aria-hidden="true">error</mat-icon>
           {{ message }}
         </div>
@@ -66,27 +64,33 @@ const MAX_CONTACTS = 5;
                 <th scope="col">Relationship</th>
                 <th scope="col">Phone</th>
                 <th scope="col">Other phone</th>
-                <th scope="col" class="actions"><span class="sr-only">Actions</span></th>
+                @if (employee().abilities.update) {
+                  <th scope="col" class="actions">Actions</th>
+                }
               </tr>
             </thead>
             <tbody>
               @for (c of contacts(); track c.id) {
                 <tr>
                   <td>
-                    {{ c.contact_name }}
+                    <span class="name">{{ c.contact_name }}</span>
                     @if (c.is_primary) {
-                      <span class="primary"
-                        ><mat-icon aria-hidden="true">star</mat-icon>Primary</span
-                      >
+                      <app-pill tone="info">Primary</app-pill>
                     }
                   </td>
                   <td>{{ c.relationship ?? '—' }}</td>
                   <td>
                     <a [href]="'tel:' + c.phone">{{ c.phone }}</a>
                   </td>
-                  <td>{{ c.alt_phone ?? '—' }}</td>
-                  <td class="actions">
-                    @if (employee().abilities.update) {
+                  <td>
+                    @if (c.alt_phone) {
+                      <a [href]="'tel:' + c.alt_phone">{{ c.alt_phone }}</a>
+                    } @else {
+                      —
+                    }
+                  </td>
+                  @if (employee().abilities.update) {
+                    <td class="actions">
                       <button
                         mat-icon-button
                         type="button"
@@ -98,43 +102,32 @@ const MAX_CONTACTS = 5;
                       <button
                         mat-icon-button
                         type="button"
+                        class="delete"
                         (click)="remove(c)"
                         [attr.aria-label]="'Delete ' + c.contact_name"
                       >
                         <mat-icon>delete</mat-icon>
                       </button>
-                    }
-                  </td>
+                    </td>
+                  }
                 </tr>
               }
             </tbody>
           </table>
         </div>
       }
-    </section>
+    </app-card>
   `,
   styleUrl: '../../admin/admin.scss',
   styles: `
-    .panel__header {
-      flex-wrap: wrap;
+    .name {
+      margin-right: 8px;
     }
-    .panel__header > button {
-      flex: none;
-      white-space: nowrap;
+    .delete {
+      color: var(--tone-danger);
     }
-    .primary {
-      display: inline-flex;
-      align-items: center;
-      gap: 2px;
-      margin-left: 8px;
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--mat-sys-primary);
-    }
-    .primary mat-icon {
-      width: 16px;
-      height: 16px;
-      font-size: 16px;
+    .inset {
+      margin: 0 var(--app-card-pad-x) 12px;
     }
   `,
 })
