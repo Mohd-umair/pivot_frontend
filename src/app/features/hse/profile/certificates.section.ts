@@ -18,6 +18,8 @@ import { FilesGateway } from '../../../shared/files/files.gateway';
 import { StatusPill } from '../../../shared/ui/status-pill';
 import { addMonthsNoOverflow, businessToday, displayDate } from '../../../shared/util/dates';
 import { Certificate } from '../hse.models';
+import { Card } from '../../../shared/ui/card';
+import { Pill } from '../../../shared/ui/pill';
 import { HseRecordDialog, HseSection, textOrNull } from './hse-base';
 import { FieldError } from '../../../shared/forms/field-error';
 
@@ -185,6 +187,8 @@ export class CertificateDialog extends HseRecordDialog<'certificates'> {
   selector: 'app-certificates-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    Card,
+    Pill,
     MatButtonModule,
     MatIconModule,
     MatProgressBarModule,
@@ -193,110 +197,111 @@ export class CertificateDialog extends HseRecordDialog<'certificates'> {
     StatusPill,
   ],
   template: `
-    <div class="section-header">
-      <div>
-        <h3 class="section-title">Training and certificates</h3>
-        <p class="section-subtitle">
-          Expiry comes from the certificate type's validity unless typed in.
-        </p>
-      </div>
+    <app-card
+      nested
+      title="Training and certificates"
+      [subtitle]="
+        isEmpty() ? null : 'Expiry comes from the certificate type’s validity unless typed in.'
+      "
+    >
+      @if (isEmpty()) {
+        <app-pill cardStatus>Nothing recorded yet</app-pill>
+      }
       @if (canEdit()) {
-        <button mat-stroked-button type="button" (click)="add()">
+        <button cardActions mat-stroked-button type="button" (click)="add()">
           <mat-icon>add</mat-icon>
           Add certificate
         </button>
       }
-    </div>
 
-    @if (error(); as message) {
-      <div class="error-banner" role="alert">
-        <mat-icon aria-hidden="true">error</mat-icon>{{ message }}
-      </div>
-    }
-    @if (loading()) {
-      <mat-progress-bar mode="indeterminate" aria-label="Loading certificates" />
-    } @else if (rows().length === 0) {
-      <p class="empty">No certificates recorded.</p>
-    } @else {
-      <div class="table-wrap">
-        <table class="data-table">
-          <caption class="sr-only">
-            Certificates
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Certificate</th>
-              <th scope="col">Number</th>
-              <th scope="col">Provider</th>
-              <th scope="col">Issued</th>
-              <th scope="col">Expires</th>
-              <th scope="col">Status</th>
-              <th scope="col">Copy</th>
-              <th scope="col" class="actions"><span class="sr-only">Actions</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (c of rows(); track c.id) {
-              <tr [class.history-row]="!c.is_current">
-                <td>
-                  {{ c.certificate_type.name }}
-                  @if (!c.is_current) {
-                    <span class="tag">Renewed</span>
-                  }
-                </td>
-                <td class="mono">{{ c.certificate_no ?? '—' }}</td>
-                <td>{{ c.provider ?? '—' }}</td>
-                <td>{{ date(c.issued_on) || '—' }}</td>
-                <td>{{ date(c.expires_on) || 'Never' }}</td>
-                <td>
-                  @if (!c.is_current) {
-                    <span class="muted">History</span>
-                  } @else if (c.status; as s) {
-                    <app-status-pill [status]="s" />
-                  } @else {
-                    <span class="tag"
-                      ><mat-icon aria-hidden="true">all_inclusive</mat-icon>No expiry</span
-                    >
-                  }
-                </td>
-                <td>
-                  <app-file-cell
-                    [file]="c.file"
-                    [target]="{ category: 'certificate', employee: employee().id, record: c.id }"
-                    [canView]="true"
-                    [canEdit]="canEdit()"
-                    [what]="c.certificate_type.name + ' certificate copy'"
-                    (changed)="load()"
-                  />
-                </td>
-                <td class="actions">
-                  @if (canEdit()) {
-                    <button
-                      mat-icon-button
-                      type="button"
-                      (click)="edit(c)"
-                      [attr.aria-label]="'Edit ' + c.certificate_type.name"
-                      matTooltip="Edit"
-                    >
-                      <mat-icon>edit</mat-icon>
-                    </button>
-                    <button
-                      mat-icon-button
-                      type="button"
-                      (click)="remove(c, describe(c))"
-                      [attr.aria-label]="'Delete ' + c.certificate_type.name"
-                      matTooltip="Delete"
-                    >
-                      <mat-icon>delete</mat-icon>
-                    </button>
-                  }
-                </td>
+      @if (error(); as message) {
+        <div class="error-banner" role="alert">
+          <mat-icon aria-hidden="true">error</mat-icon>{{ message }}
+        </div>
+      }
+      @if (loading()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Loading certificates" />
+      } @else if (rows().length > 0) {
+        <div class="table-wrap">
+          <table class="data-table">
+            <caption class="sr-only">
+              Certificates
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Certificate</th>
+                <th scope="col">Number</th>
+                <th scope="col">Provider</th>
+                <th scope="col">Issued</th>
+                <th scope="col">Expires</th>
+                <th scope="col">Status</th>
+                <th scope="col">Copy</th>
+                <th scope="col" class="actions"><span class="sr-only">Actions</span></th>
               </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    }
+            </thead>
+            <tbody>
+              @for (c of rows(); track c.id) {
+                <tr [class.history-row]="!c.is_current">
+                  <td>
+                    {{ c.certificate_type.name }}
+                    @if (!c.is_current) {
+                      <span class="tag">Renewed</span>
+                    }
+                  </td>
+                  <td class="mono">{{ c.certificate_no ?? '—' }}</td>
+                  <td>{{ c.provider ?? '—' }}</td>
+                  <td>{{ date(c.issued_on) || '—' }}</td>
+                  <td>{{ date(c.expires_on) || 'Never' }}</td>
+                  <td>
+                    @if (!c.is_current) {
+                      <span class="muted">History</span>
+                    } @else if (c.status; as s) {
+                      <app-status-pill [status]="s" />
+                    } @else {
+                      <span class="tag"
+                        ><mat-icon aria-hidden="true">all_inclusive</mat-icon>No expiry</span
+                      >
+                    }
+                  </td>
+                  <td>
+                    <app-file-cell
+                      [file]="c.file"
+                      [target]="{ category: 'certificate', employee: employee().id, record: c.id }"
+                      [canView]="true"
+                      [canEdit]="canEdit()"
+                      [what]="c.certificate_type.name + ' certificate copy'"
+                      (changed)="load()"
+                    />
+                  </td>
+                  <td class="actions">
+                    @if (canEdit()) {
+                      <button
+                        mat-icon-button
+                        type="button"
+                        (click)="edit(c)"
+                        [attr.aria-label]="'Edit ' + c.certificate_type.name"
+                        matTooltip="Edit"
+                      >
+                        <mat-icon>edit</mat-icon>
+                      </button>
+                      <button
+                        mat-icon-button
+                        type="button"
+                        (click)="remove(c, describe(c))"
+                        [attr.aria-label]="'Delete ' + c.certificate_type.name"
+                        matTooltip="Delete"
+                      >
+                        <mat-icon>delete</mat-icon>
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </app-card>
   `,
   styleUrls: ['../../admin/admin.scss', './hse-section.scss'],
 })

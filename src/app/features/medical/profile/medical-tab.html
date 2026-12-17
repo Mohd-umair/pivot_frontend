@@ -36,22 +36,22 @@
 </ul>
 
 @if (full()) {
-  <section class="block" aria-labelledby="screenings-title">
-    <div class="section-header">
-      <div>
-        <h3 class="section-title" id="screenings-title">Screenings</h3>
-        <p class="section-subtitle">Pre-employment, post-induction and site surveillance.</p>
-      </div>
-      @if (canEdit()) {
-        <button mat-flat-button type="button" (click)="addScreening()">
-          <mat-icon>add</mat-icon>
-          Record screening
-        </button>
-      }
-    </div>
+  <app-card
+    nested
+    class="block"
+    title="Screenings"
+    subtitle="Pre-employment, post-induction and site surveillance."
+  >
     @if (!loading() && screenings().length === 0) {
-      <p class="empty">No screenings recorded.</p>
-    } @else if (screenings().length > 0) {
+      <app-pill cardStatus>Nothing recorded yet</app-pill>
+    }
+    @if (canEdit()) {
+      <button cardActions mat-stroked-button type="button" (click)="addScreening()">
+        <mat-icon>add</mat-icon>
+        Record screening
+      </button>
+    }
+    @if (screenings().length > 0) {
       <div class="table-wrap">
         <table class="data-table">
           <caption class="sr-only">
@@ -120,24 +120,19 @@
         </table>
       </div>
     }
-  </section>
+  </app-card>
 
-  <section class="block" aria-labelledby="diseases-title">
-    <div class="section-header">
-      <div>
-        <h3 class="section-title" id="diseases-title">Diseases</h3>
-        <p class="section-subtitle">Chronic and occupational conditions.</p>
-      </div>
-      @if (canEdit()) {
-        <button mat-stroked-button type="button" (click)="addDisease()">
-          <mat-icon>add</mat-icon>
-          Add disease
-        </button>
-      }
-    </div>
+  <app-card nested class="block" title="Diseases" subtitle="Chronic and occupational conditions.">
     @if (!loading() && diseases().length === 0) {
-      <p class="empty">No diseases recorded.</p>
-    } @else if (diseases().length > 0) {
+      <app-pill cardStatus>Nothing recorded yet</app-pill>
+    }
+    @if (canEdit()) {
+      <button cardActions mat-stroked-button type="button" (click)="addDisease()">
+        <mat-icon>add</mat-icon>
+        Add disease
+      </button>
+    }
+    @if (diseases().length > 0) {
       <div class="table-wrap">
         <table class="data-table">
           <caption class="sr-only">
@@ -197,21 +192,23 @@
         </table>
       </div>
     }
-  </section>
+  </app-card>
 
-  <section class="block" aria-labelledby="register-title">
-    <div class="section-header">
-      <div>
-        <h3 class="section-title" id="register-title">Health register</h3>
-        <p class="section-subtitle">One per employee. The paper copy stays with the male nurse.</p>
-      </div>
-      @if (canEdit()) {
-        <button mat-stroked-button type="button" (click)="editRegister()">
-          <mat-icon>{{ register() ? 'edit' : 'add' }}</mat-icon>
-          {{ register() ? 'Edit' : 'Open register' }}
-        </button>
-      }
-    </div>
+  <app-card
+    nested
+    class="block"
+    title="Health register"
+    subtitle="One per employee. The paper copy stays with the male nurse."
+  >
+    @if (!loading() && !register()) {
+      <app-pill cardStatus>Not opened yet</app-pill>
+    }
+    @if (canEdit()) {
+      <button cardActions mat-stroked-button type="button" (click)="editRegister()">
+        <mat-icon>{{ register() ? 'edit' : 'add' }}</mat-icon>
+        {{ register() ? 'Edit' : 'Open register' }}
+      </button>
+    }
     @if (register(); as r) {
       <dl class="details">
         <dt>Opened on</dt>
@@ -233,8 +230,6 @@
           }
         </dd>
       </dl>
-    } @else if (!loading()) {
-      <p class="empty">No health register opened.</p>
     }
-  </section>
+  </app-card>
 }

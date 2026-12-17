@@ -13,6 +13,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 
 import { apiErrorMessage } from '../../../shared/http/api-error';
 import { FileUpload } from '../../../shared/files/file-upload';
+import { Card } from '../../../shared/ui/card';
 import { FilesGateway } from '../../../shared/files/files.gateway';
 import { Employee } from '../employees.models';
 
@@ -23,50 +24,53 @@ import { Employee } from '../employees.models';
 @Component({
   selector: 'app-photo-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatIconModule, FileUpload],
+  imports: [Card, MatIconModule, FileUpload],
   template: `
-    <div class="photo-panel">
-      <div class="photo">
-        @if (employee().photo; as src) {
-          <img [src]="src" [alt]="'Photo of ' + employee().full_name" />
-        } @else {
-          <mat-icon aria-hidden="true">person</mat-icon>
-          <span class="sr-only">No photo</span>
-        }
-      </div>
-      <div class="side">
-        <h2 class="panel__title">Photo</h2>
-        <p class="panel__subtitle">Shown on the profile and on the helmet scan card.</p>
-        @if (employee().abilities.update) {
-          <app-file-upload
-            category="photo"
-            [file]="chosen()"
-            [progress]="uploading() ? percent() : null"
-            [removable]="false"
-            status="uploading…"
-            [placeholder]="
-              employee().photo
-                ? 'Drop a new photo or click to replace'
-                : 'Drop a photo or click to choose'
-            "
-            (picked)="upload($event)"
-          />
-          @if (error(); as message) {
-            <p class="error" role="alert">{{ message }}</p>
+    <app-card nested title="Photo" subtitle="Shown on the profile and on the helmet scan card.">
+      <div class="photo-panel">
+        <div class="photo">
+          @if (employee().photo; as src) {
+            <img [src]="src" [alt]="'Photo of ' + employee().full_name" />
+          } @else {
+            <mat-icon aria-hidden="true">person</mat-icon>
+            <span class="sr-only">No photo</span>
           }
-        }
+        </div>
+        <div class="side">
+          @if (employee().abilities.update) {
+            <app-file-upload
+              category="photo"
+              [file]="chosen()"
+              [progress]="uploading() ? percent() : null"
+              [removable]="false"
+              status="uploading…"
+              [placeholder]="
+                employee().photo
+                  ? 'Drop a new photo or click to replace'
+                  : 'Drop a photo or click to choose'
+              "
+              (picked)="upload($event)"
+            />
+            @if (error(); as message) {
+              <p class="error" role="alert">{{ message }}</p>
+            }
+          }
+        </div>
       </div>
-    </div>
+    </app-card>
   `,
   styleUrl: '../../admin/admin.scss',
   styles: `
+    :host {
+      display: block;
+      margin-bottom: 20px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--app-rule);
+    }
     .photo-panel {
       display: flex;
       gap: 20px;
       align-items: flex-start;
-      margin-bottom: 24px;
-      padding-bottom: 20px;
-      border-bottom: 1px solid var(--mat-sys-outline-variant);
     }
     .photo {
       flex: none;
@@ -74,7 +78,7 @@ import { Employee } from '../employees.models';
       place-items: center;
       width: 112px;
       height: 140px;
-      border-radius: 8px;
+      border-radius: var(--app-card-radius);
       overflow: hidden;
       background: var(--mat-sys-surface-container-high);
       color: var(--mat-sys-on-surface-variant);

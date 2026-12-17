@@ -15,6 +15,8 @@ import { RouterLink } from '@angular/router';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { apiErrorMessage } from '../../../shared/http/api-error';
+import { Card } from '../../../shared/ui/card';
+import { Pill } from '../../../shared/ui/pill';
 import { displayDateTime } from '../../../shared/util/dates';
 import { Employee } from '../../employees/employees.models';
 import { HseGateway } from '../hse.gateway';
@@ -28,15 +30,19 @@ import { ViolationsSection } from './violations.section';
 @Component({
   selector: 'app-employee-incidents',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, MatButtonModule, MatIconModule, MatProgressBarModule],
+  imports: [Card, Pill, RouterLink, MatButtonModule, MatIconModule, MatProgressBarModule],
   template: `
-    <div class="section-header">
-      <div>
-        <h3 class="section-title">Incidents</h3>
-        <p class="section-subtitle">Incidents this worker was involved in.</p>
-      </div>
+    <app-card
+      nested
+      title="Incidents"
+      [subtitle]="isEmpty() ? null : 'Incidents this worker was involved in.'"
+    >
+      @if (isEmpty()) {
+        <app-pill cardStatus>Nothing recorded yet</app-pill>
+      }
       @if (canReport()) {
         <a
+          cardActions
           mat-stroked-button
           routerLink="/incidents/new"
           [queryParams]="{ employee: employee().id }"
@@ -45,52 +51,52 @@ import { ViolationsSection } from './violations.section';
           Report incident
         </a>
       }
-    </div>
-    @if (error(); as message) {
-      <div class="error-banner" role="alert">
-        <mat-icon aria-hidden="true">error</mat-icon>{{ message }}
-      </div>
-    }
-    @if (loading()) {
-      <mat-progress-bar mode="indeterminate" aria-label="Loading incidents" />
-    } @else if (rows().length === 0) {
-      <p class="empty">No incidents recorded.</p>
-    } @else {
-      <div class="table-wrap">
-        <table class="data-table">
-          <caption class="sr-only">
-            Incidents
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Report no</th>
-              <th scope="col">Date and time</th>
-              <th scope="col">Type</th>
-              <th scope="col">Injury</th>
-              <th scope="col" class="num">Lost days</th>
-              <th scope="col">Project</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (i of rows(); track i.id) {
+      @if (error(); as message) {
+        <div class="error-banner" role="alert">
+          <mat-icon aria-hidden="true">error</mat-icon>{{ message }}
+        </div>
+      }
+      @if (loading()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Loading incidents" />
+      } @else if (rows().length > 0) {
+        <div class="table-wrap">
+          <table class="data-table">
+            <caption class="sr-only">
+              Incidents
+            </caption>
+            <thead>
               <tr>
-                <td>
-                  <a class="row-link mono" [routerLink]="['/incidents', i.id]">{{ i.report_no }}</a>
-                </td>
-                <td>{{ dateTime(i.occurred_at) }}</td>
-                <td>{{ i.incident_type.name }}</td>
-                <td>{{ self(i)?.injury_type?.name ?? '—' }}</td>
-                <td class="num">{{ self(i)?.lost_days ?? 0 }}</td>
-                <td>{{ i.project?.code ?? '—' }}</td>
+                <th scope="col">Report no</th>
+                <th scope="col">Date and time</th>
+                <th scope="col">Type</th>
+                <th scope="col">Injury</th>
+                <th scope="col" class="num">Lost days</th>
+                <th scope="col">Project</th>
               </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    }
+            </thead>
+            <tbody>
+              @for (i of rows(); track i.id) {
+                <tr>
+                  <td>
+                    <a class="row-link mono" [routerLink]="['/incidents', i.id]">{{
+                      i.report_no
+                    }}</a>
+                  </td>
+                  <td>{{ dateTime(i.occurred_at) }}</td>
+                  <td>{{ i.incident_type.name }}</td>
+                  <td>{{ self(i)?.injury_type?.name ?? '—' }}</td>
+                  <td class="num">{{ self(i)?.lost_days ?? 0 }}</td>
+                  <td>{{ i.project?.code ?? '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </app-card>
   `,
   styleUrls: ['../../admin/admin.scss', './hse-section.scss'],
-  host: { '[class.is-empty]': '!loading() && !error() && rows().length === 0' },
+  host: { '[class.is-empty]': 'isEmpty()' },
 })
 export class EmployeeIncidents {
   private readonly gateway = inject(HseGateway);
@@ -102,6 +108,9 @@ export class EmployeeIncidents {
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly dateTime = displayDateTime;
+  protected readonly isEmpty = computed(
+    () => !this.loading() && !this.error() && this.rows().length === 0,
+  );
   protected readonly canReport = computed(() =>
     this.auth.can('hse.edit', this.employee().project?.id ?? null),
   );

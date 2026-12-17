@@ -20,7 +20,9 @@ import { forkJoin } from 'rxjs';
 
 import { FileCell } from '../../../shared/files/file-cell';
 import { apiErrorMessage } from '../../../shared/http/api-error';
+import { Card } from '../../../shared/ui/card';
 import { confirmAction } from '../../../shared/ui/confirm.dialog';
+import { Pill } from '../../../shared/ui/pill';
 import { displayDate } from '../../../shared/util/dates';
 import { Employee } from '../../employees/employees.models';
 import { MedicalGateway, MedicalKind } from '../medical.gateway';
@@ -46,6 +48,8 @@ import { DiseaseDialog, HealthRegisterDialog, ScreeningDialog } from './medical-
   selector: 'app-medical-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    Card,
+    Pill,
     MatButtonModule,
     MatIconModule,
     MatProgressBarModule,

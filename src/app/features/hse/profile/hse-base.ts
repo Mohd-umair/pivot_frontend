@@ -34,8 +34,8 @@ export interface HseDialogData<K extends RecordKind> {
  * API decides per project; the API checks it again on every write.
  */
 @Directive({
-  // An empty list folds to one line ("Induction · Nothing recorded yet  [Add]"); see hse-section.scss.
-  host: { '[class.is-empty]': '!loading() && !error() && rows().length === 0' },
+  // An empty list is one line: title, "Nothing recorded yet" pill and the Add button.
+  host: { '[class.is-empty]': 'isEmpty()' },
 })
 export abstract class HseSection<K extends RecordKind> {
   protected readonly gateway = inject(HseGateway);
@@ -55,6 +55,10 @@ export abstract class HseSection<K extends RecordKind> {
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly canEdit = computed(() => this.employee().abilities.hse_edit);
+  /** Loaded and nothing recorded: the part shows one line with a "Nothing recorded yet" pill. */
+  protected readonly isEmpty = computed(
+    () => !this.loading() && !this.error() && this.rows().length === 0,
+  );
   protected readonly date = displayDate;
   protected readonly options = toSignal(
     this.gateway.options().pipe(catchError(() => of(EMPTY_HSE_OPTIONS))),

@@ -12,6 +12,8 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 
 import { businessToday, displayDate } from '../../../shared/util/dates';
 import { PPE_ISSUE_LABELS, PpeIssue, PpeIssueType, PpeLine } from '../hse.models';
+import { Card } from '../../../shared/ui/card';
+import { Pill } from '../../../shared/ui/pill';
 import { HseRecordDialog, HseSection, textOrNull } from './hse-base';
 import { FieldError } from '../../../shared/forms/field-error';
 
@@ -175,86 +177,87 @@ export class PpeDialog extends HseRecordDialog<'ppe-issues'> {
 @Component({
   selector: 'app-ppe-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule],
+  imports: [Card, Pill, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule],
   template: `
-    <div class="section-header">
-      <div>
-        <h3 class="section-title">PPE issued</h3>
-        <p class="section-subtitle">Personal protective equipment handed to this worker.</p>
-      </div>
+    <app-card
+      nested
+      title="PPE issued"
+      [subtitle]="isEmpty() ? null : 'Personal protective equipment handed to this worker.'"
+    >
+      @if (isEmpty()) {
+        <app-pill cardStatus>Nothing recorded yet</app-pill>
+      }
       @if (canEdit()) {
-        <button mat-stroked-button type="button" (click)="add()">
+        <button cardActions mat-stroked-button type="button" (click)="add()">
           <mat-icon>add</mat-icon>
           Issue PPE
         </button>
       }
-    </div>
 
-    @if (error(); as message) {
-      <div class="error-banner" role="alert">
-        <mat-icon aria-hidden="true">error</mat-icon>{{ message }}
-      </div>
-    }
-    @if (loading()) {
-      <mat-progress-bar mode="indeterminate" aria-label="Loading PPE" />
-    } @else if (rows().length === 0) {
-      <p class="empty">No PPE issued yet.</p>
-    } @else {
-      <div class="table-wrap">
-        <table class="data-table">
-          <caption class="sr-only">
-            PPE issues
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Issued on</th>
-              <th scope="col">Type</th>
-              <th scope="col">Items</th>
-              <th scope="col">Project</th>
-              <th scope="col" class="actions"><span class="sr-only">Actions</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (p of rows(); track p.id) {
+      @if (error(); as message) {
+        <div class="error-banner" role="alert">
+          <mat-icon aria-hidden="true">error</mat-icon>{{ message }}
+        </div>
+      }
+      @if (loading()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Loading PPE" />
+      } @else if (rows().length > 0) {
+        <div class="table-wrap">
+          <table class="data-table">
+            <caption class="sr-only">
+              PPE issues
+            </caption>
+            <thead>
               <tr>
-                <td>{{ date(p.issued_on) }}</td>
-                <td>{{ issueLabels[p.issue_type] }}</td>
-                <td>
-                  <span class="chips">
-                    @for (l of p.items; track l.item.id + (l.size ?? '')) {
-                      <span class="tag">{{ lineLabel(l) }}</span>
-                    }
-                  </span>
-                </td>
-                <td>{{ p.project?.code ?? '—' }}</td>
-                <td class="actions">
-                  @if (canEdit()) {
-                    <button
-                      mat-icon-button
-                      type="button"
-                      (click)="edit(p)"
-                      aria-label="Edit PPE issue"
-                      matTooltip="Edit"
-                    >
-                      <mat-icon>edit</mat-icon>
-                    </button>
-                    <button
-                      mat-icon-button
-                      type="button"
-                      (click)="remove(p, describe(p))"
-                      aria-label="Delete PPE issue"
-                      matTooltip="Delete"
-                    >
-                      <mat-icon>delete</mat-icon>
-                    </button>
-                  }
-                </td>
+                <th scope="col">Issued on</th>
+                <th scope="col">Type</th>
+                <th scope="col">Items</th>
+                <th scope="col">Project</th>
+                <th scope="col" class="actions"><span class="sr-only">Actions</span></th>
               </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    }
+            </thead>
+            <tbody>
+              @for (p of rows(); track p.id) {
+                <tr>
+                  <td>{{ date(p.issued_on) }}</td>
+                  <td>{{ issueLabels[p.issue_type] }}</td>
+                  <td>
+                    <span class="chips">
+                      @for (l of p.items; track l.item.id + (l.size ?? '')) {
+                        <span class="tag">{{ lineLabel(l) }}</span>
+                      }
+                    </span>
+                  </td>
+                  <td>{{ p.project?.code ?? '—' }}</td>
+                  <td class="actions">
+                    @if (canEdit()) {
+                      <button
+                        mat-icon-button
+                        type="button"
+                        (click)="edit(p)"
+                        aria-label="Edit PPE issue"
+                        matTooltip="Edit"
+                      >
+                        <mat-icon>edit</mat-icon>
+                      </button>
+                      <button
+                        mat-icon-button
+                        type="button"
+                        (click)="remove(p, describe(p))"
+                        aria-label="Delete PPE issue"
+                        matTooltip="Delete"
+                      >
+                        <mat-icon>delete</mat-icon>
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </app-card>
   `,
   styleUrls: ['../../admin/admin.scss', './hse-section.scss'],
 })

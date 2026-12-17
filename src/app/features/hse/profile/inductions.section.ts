@@ -14,6 +14,8 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { addMonthsNoOverflow, businessToday, displayDate } from '../../../shared/util/dates';
 import { ComplianceBadge } from '../../employees/ui/employee-badges';
 import { INDUCTION_TYPE_LABELS, Induction, InductionType } from '../hse.models';
+import { Card } from '../../../shared/ui/card';
+import { Pill } from '../../../shared/ui/pill';
 import { HseRecordDialog, HseSection, textOrNull } from './hse-base';
 import { FieldError } from '../../../shared/forms/field-error';
 
@@ -107,6 +109,8 @@ export class InductionDialog extends HseRecordDialog<'inductions'> {
   selector: 'app-inductions-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    Card,
+    Pill,
     MatButtonModule,
     MatIconModule,
     MatProgressBarModule,
@@ -114,90 +118,95 @@ export class InductionDialog extends HseRecordDialog<'inductions'> {
     ComplianceBadge,
   ],
   template: `
-    <div class="section-header">
-      <div>
-        <h3 class="section-title">Induction</h3>
-        <p class="section-subtitle">
-          Refresher every {{ options().refresher_months }} months, computed from the induction date.
-        </p>
-      </div>
+    <app-card
+      nested
+      title="Induction"
+      [subtitle]="
+        isEmpty()
+          ? null
+          : 'Refresher every ' +
+            options().refresher_months +
+            ' months, computed from the induction date.'
+      "
+    >
+      @if (isEmpty()) {
+        <app-pill cardStatus>Nothing recorded yet</app-pill>
+      }
       @if (canEdit()) {
-        <button mat-stroked-button type="button" (click)="add()">
+        <button cardActions mat-stroked-button type="button" (click)="add()">
           <mat-icon>add</mat-icon>
           Record induction
         </button>
       }
-    </div>
 
-    @if (error(); as message) {
-      <div class="error-banner" role="alert">
-        <mat-icon aria-hidden="true">error</mat-icon>{{ message }}
-      </div>
-    }
-    @if (loading()) {
-      <mat-progress-bar mode="indeterminate" aria-label="Loading inductions" />
-    } @else if (rows().length === 0) {
-      <p class="empty">No induction recorded yet.</p>
-    } @else {
-      <div class="table-wrap">
-        <table class="data-table">
-          <caption class="sr-only">
-            Inductions
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Type</th>
-              <th scope="col">Conducted on</th>
-              <th scope="col">Conducted by</th>
-              <th scope="col">Project</th>
-              <th scope="col">Next refresher</th>
-              <th scope="col">Status</th>
-              <th scope="col" class="actions"><span class="sr-only">Actions</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (i of rows(); track i.id; let first = $first) {
-              <tr [class.history-row]="!first">
-                <td>{{ labels[i.induction_type] }}</td>
-                <td>{{ date(i.conducted_on) }}</td>
-                <td>{{ i.conducted_by ?? '—' }}</td>
-                <td>{{ i.project?.code ?? '—' }}</td>
-                <td>{{ date(i.next_refresher_due) || '—' }}</td>
-                <td>
-                  @if (first) {
-                    <app-compliance [status]="employee().compliance?.induction_status" />
-                  } @else {
-                    <span class="muted">Superseded</span>
-                  }
-                </td>
-                <td class="actions">
-                  @if (canEdit()) {
-                    <button
-                      mat-icon-button
-                      type="button"
-                      (click)="edit(i)"
-                      aria-label="Edit induction"
-                      matTooltip="Edit"
-                    >
-                      <mat-icon>edit</mat-icon>
-                    </button>
-                    <button
-                      mat-icon-button
-                      type="button"
-                      (click)="remove(i, describe(i))"
-                      aria-label="Delete induction"
-                      matTooltip="Delete"
-                    >
-                      <mat-icon>delete</mat-icon>
-                    </button>
-                  }
-                </td>
+      @if (error(); as message) {
+        <div class="error-banner" role="alert">
+          <mat-icon aria-hidden="true">error</mat-icon>{{ message }}
+        </div>
+      }
+      @if (loading()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Loading inductions" />
+      } @else if (rows().length > 0) {
+        <div class="table-wrap">
+          <table class="data-table">
+            <caption class="sr-only">
+              Inductions
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Type</th>
+                <th scope="col">Conducted on</th>
+                <th scope="col">Conducted by</th>
+                <th scope="col">Project</th>
+                <th scope="col">Next refresher</th>
+                <th scope="col">Status</th>
+                <th scope="col" class="actions"><span class="sr-only">Actions</span></th>
               </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    }
+            </thead>
+            <tbody>
+              @for (i of rows(); track i.id; let first = $first) {
+                <tr [class.history-row]="!first">
+                  <td>{{ labels[i.induction_type] }}</td>
+                  <td>{{ date(i.conducted_on) }}</td>
+                  <td>{{ i.conducted_by ?? '—' }}</td>
+                  <td>{{ i.project?.code ?? '—' }}</td>
+                  <td>{{ date(i.next_refresher_due) || '—' }}</td>
+                  <td>
+                    @if (first) {
+                      <app-compliance [status]="employee().compliance?.induction_status" />
+                    } @else {
+                      <span class="muted">Superseded</span>
+                    }
+                  </td>
+                  <td class="actions">
+                    @if (canEdit()) {
+                      <button
+                        mat-icon-button
+                        type="button"
+                        (click)="edit(i)"
+                        aria-label="Edit induction"
+                        matTooltip="Edit"
+                      >
+                        <mat-icon>edit</mat-icon>
+                      </button>
+                      <button
+                        mat-icon-button
+                        type="button"
+                        (click)="remove(i, describe(i))"
+                        aria-label="Delete induction"
+                        matTooltip="Delete"
+                      >
+                        <mat-icon>delete</mat-icon>
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </app-card>
   `,
   styleUrls: ['../../admin/admin.scss', './hse-section.scss'],
 })

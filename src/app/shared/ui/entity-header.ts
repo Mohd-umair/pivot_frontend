@@ -57,7 +57,7 @@ export class HeaderStat {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="top">
-      <div class="avatar" aria-hidden="true">
+      <div class="avatar" aria-hidden="true" [style.background]="color()">
         @if (photo(); as src) {
           <img [src]="src" alt="" />
         } @else {
@@ -167,6 +167,8 @@ export class HeaderStat {
 export class EntityHeader {
   readonly title = input.required<string>();
   readonly photo = input<string | null>(null);
+  /** Avatar background (e.g. a role's colour); navy by default. */
+  readonly color = input<string | null>(null);
   /** Defaults to the first letters of the first and last words of the title. */
   readonly initials = input<string | null>(null);
 

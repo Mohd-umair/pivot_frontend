@@ -15,13 +15,19 @@ let nextId = 0;
  *   </app-card>
  *
  * Slots: [cardStatus] next to the title, [cardActions] on the right.
- * `flush` lets a table run edge to edge under the header.
+ * `flush` lets a table run edge to edge under the header; `nested` is a part
+ * inside another card (no frame).
  */
 @Component({
   selector: 'app-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatIconModule],
-  host: { '[class.card--flush]': 'flush()', '[class.card--folded]': 'collapsible() && !open()' },
+  host: {
+    '[class.card--flush]': 'flush()',
+    '[class.card--nested]': 'nested()',
+    '[class.card--folded]': 'collapsible() && !open()',
+    '[class.card--has-subtitle]': '!!subtitle()',
+  },
   template: `
     <div class="head">
       <h2 class="heading">
@@ -175,6 +181,35 @@ let nextId = 0;
     :host(.card--flush) .body {
       padding: 12px 0 0;
     }
+    :host(.card--folded.card--has-subtitle) .head {
+      padding-bottom: 0;
+    }
+    :host(.card--folded) .subtitle {
+      padding-bottom: var(--app-card-pad-y);
+    }
+    .body:empty {
+      display: none;
+    }
+    /* A part inside another card (e.g. Induction inside "Induction & training"):
+       same header pattern, no frame, smaller title. */
+    :host(.card--nested) {
+      border: 0;
+      border-radius: 0;
+      background: none;
+    }
+    :host(.card--nested) .head,
+    :host(.card--nested) .subtitle {
+      padding-inline: 0;
+    }
+    :host(.card--nested) .head {
+      padding-top: 0;
+    }
+    :host(.card--nested) .heading {
+      font-size: 15px;
+    }
+    :host(.card--nested) .body {
+      padding: 12px 0 0;
+    }
   `,
 })
 export class Card {
@@ -187,6 +222,8 @@ export class Card {
   readonly open = input(true);
   /** Body without side padding, for a table that runs edge to edge. */
   readonly flush = input(false, { transform: (v: boolean | '') => v !== false });
+  /** A part inside another card: no frame, smaller title. */
+  readonly nested = input(false, { transform: (v: boolean | '') => v !== false });
   readonly toggled = output();
 
   protected readonly bodyId = `app-card-${++nextId}`;

@@ -1,32 +1,41 @@
-<a class="back-link" routerLink="/admin/roles">
-  <mat-icon fontSet="material-symbols-rounded" aria-hidden="true">arrow_back</mat-icon>
-  All roles
-</a>
+<app-breadcrumb [items]="crumbs()" />
 
-<app-page-header
+<app-entity-header
   [title]="isNew() ? 'New role' : (role()?.name ?? 'Role')"
-  [subtitle]="
-    isNew()
-      ? 'Name the role and tick what it may do. Grant it to users afterwards.'
-      : (role()?.assignments_count ?? 0) + ' assignments use this role'
-  "
+  [color]="form.controls.colour.value"
 >
-  @if (role(); as r) {
-    @if (r.is_system) {
-      <app-badge label="System role" icon="shield_lock" tone="due" />
-    }
-    @if (canManageUsers() && (r.assignments_count ?? 0) > 0) {
-      <a mat-button routerLink="/admin/users" [queryParams]="{ role: r.id }">
-        <mat-icon fontSet="material-symbols-rounded">group</mat-icon>
-        See users
-      </a>
-    }
-    <button mat-stroked-button type="button" (click)="clone()">
-      <mat-icon fontSet="material-symbols-rounded">content_copy</mat-icon>
-      Clone
-    </button>
+  @if (role()?.is_system) {
+    <app-pill headerBadges tone="warning">System role</app-pill>
   }
-</app-page-header>
+  @if (role(); as r) {
+    <app-pill headerBadges dot [tone]="r.is_active ? 'success' : 'neutral'">{{
+      r.is_active ? 'Active' : 'Inactive'
+    }}</app-pill>
+  }
+  @if (isNew()) {
+    <span headerMeta>Name the role and tick what it may do. Grant it to users afterwards.</span>
+  } @else if (role()?.description; as d) {
+    <span headerMeta>{{ d }}</span>
+  }
+  @if (role(); as r) {
+    <span headerMeta>{{ r.assignments_count ?? 0 }} assignments</span>
+  }
+  <div headerActions class="header-actions">
+    <app-help-button />
+    @if (role(); as r) {
+      @if (canManageUsers() && (r.assignments_count ?? 0) > 0) {
+        <a mat-stroked-button routerLink="/admin/users" [queryParams]="{ role: r.id }">
+          <mat-icon fontSet="material-symbols-rounded">group</mat-icon>
+          See users
+        </a>
+      }
+      <button mat-stroked-button type="button" (click)="clone()">
+        <mat-icon fontSet="material-symbols-rounded">content_copy</mat-icon>
+        Clone
+      </button>
+    }
+  </div>
+</app-entity-header>
 
 @if (loading()) {
   <mat-progress-bar mode="indeterminate" aria-label="Loading role" />
@@ -40,23 +49,16 @@
 }
 
 @if (readOnly()) {
-  <div class="info-banner" role="note">
-    <mat-icon fontSet="material-symbols-rounded" aria-hidden="true">shield_lock</mat-icon>
-    <span
-      >This is the system role. It always holds every permission, including ones added later, and
-      cannot be edited, deactivated or deleted, so the company can never lock itself out. Clone it
-      to make a similar role.</span
-    >
-  </div>
+  <app-alert-banner
+    tone="info"
+    icon="shield_lock"
+    message="This is the system role. It always holds every permission, including ones added later, and cannot be edited, deactivated or deleted, so the company can never lock itself out. Clone it to make a similar role."
+  />
 }
 
 @if (!loading() && (isNew() || role())) {
   <form class="editor" [formGroup]="form" (ngSubmit)="save()" novalidate>
-    <!-- Details -->
-    <section class="panel" aria-labelledby="details-title">
-      <header class="panel__header">
-        <h2 id="details-title" class="panel__title">Details</h2>
-      </header>
+    <app-card title="Details">
       <mat-form-field class="w-full">
         <mat-label>Role name</mat-label>
         <input matInput formControlName="name" maxlength="100" autocomplete="off" required />
@@ -100,20 +102,16 @@
       <p class="hint">
         An inactive role grants nothing, but its assignments are kept for when you reactivate it.
       </p>
-    </section>
+    </app-card>
 
-    <!-- Permissions -->
-    <section class="panel" aria-labelledby="perm-title">
-      <header class="panel__header">
-        <div>
-          <h2 id="perm-title" class="panel__title">Permissions</h2>
-          <p class="panel__subtitle">{{ selected().size }} of {{ totalPermissions() }} selected</p>
-        </div>
-        <button mat-stroked-button type="button" (click)="preview()">
-          <mat-icon fontSet="material-symbols-rounded">visibility</mat-icon>
-          View as role
-        </button>
-      </header>
+    <app-card title="Permissions">
+      <app-pill cardStatus tone="info"
+        >{{ selected().size }} of {{ totalPermissions() }} selected</app-pill
+      >
+      <button cardActions mat-stroked-button type="button" (click)="preview()">
+        <mat-icon fontSet="material-symbols-rounded">visibility</mat-icon>
+        View as role
+      </button>
 
       <mat-form-field class="w-full perm-search" subscriptSizing="dynamic">
         <mat-icon matPrefix fontSet="material-symbols-rounded" aria-hidden="true">search</mat-icon>
@@ -182,7 +180,7 @@
           <p class="hint" role="status">No permissions match “{{ search() }}”.</p>
         }
       </div>
-    </section>
+    </app-card>
 
     @if (!readOnly()) {
       <div class="savebar">
