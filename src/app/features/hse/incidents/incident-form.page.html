@@ -116,10 +116,13 @@
 
       @if (editable() && form.controls.employees.length < maxWorkers) {
         <mat-form-field class="picker" subscriptSizing="dynamic">
-          <mat-icon matPrefix aria-hidden="true">person_add</mat-icon>
-          <mat-label>Add a worker (name or employee no)</mat-label>
+          <mat-icon matPrefix aria-hidden="true">search</mat-icon>
+          <mat-label>Search worker to add</mat-label>
           <input
             matInput
+            type="search"
+            placeholder="Type name or employee no…"
+            autocomplete="off"
             [value]="pickerText()"
             (input)="pickerText.set($any($event.target).value)"
             [matAutocomplete]="auto"
@@ -134,6 +137,8 @@
           </mat-autocomplete>
           @if (!form.controls.project.value) {
             <mat-hint>Choose the project first</mat-hint>
+          } @else {
+            <mat-hint>Type at least 2 letters, then pick the worker from the list</mat-hint>
           }
         </mat-form-field>
       }
