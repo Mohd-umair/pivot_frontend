@@ -3,12 +3,15 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
   OnInit,
+  afterNextRender,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { MatSidenavModule } from '@angular/material/sidenav';
+import { MatSidenavContainer, MatSidenavModule } from '@angular/material/sidenav';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 
@@ -34,6 +37,7 @@ import { Topbar } from './topbar';
         (closedStart)="mobileOpen.set(false)"
         [class.collapsed]="!isMobile() && collapsed()"
         class="shell-sidenav"
+        (transitionend)="fitContent()"
       >
         <a
           routerLink="/dashboard"
@@ -116,6 +120,8 @@ export class Shell implements OnInit {
   private readonly idle = inject(IdleTimeoutService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
+  private readonly container = viewChild.required(MatSidenavContainer);
 
   protected readonly isMobile = toSignal(
     inject(BreakpointObserver)
@@ -143,6 +149,19 @@ export class Shell implements OnInit {
 
   protected toggle(): void {
     if (this.isMobile()) this.mobileOpen.update((o) => !o);
-    else this.collapsed.update((c) => !c);
+    else {
+      this.collapsed.update((c) => !c);
+      afterNextRender(() => this.fitContent(), { injector: this.injector });
+    }
+  }
+
+  /**
+   * The sidenav container sets the content's left margin from the sidebar's
+   * width only when it opens or closes, so after collapsing or expanding
+   * (and again when the width animation ends) it is told to measure again;
+   * otherwise a gap stays where the wide sidebar was.
+   */
+  protected fitContent(): void {
+    this.container().updateContentMargins();
   }
 }
