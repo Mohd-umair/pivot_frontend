@@ -29,6 +29,7 @@ const NONE = {
   update: false,
   delete: false,
   view_sensitive: false,
+  hse_view: false,
   hse_edit: false,
   qr_manage: false,
   medical_view: false,
@@ -107,6 +108,16 @@ describe('section status lines', () => {
     });
     expect(personalStatus(e).text).toContain('No emergency contact');
     expect(personalStatus(e).warn).toBe(true);
+  });
+
+  it('leaves out parts the user cannot see in "still to fill in"', () => {
+    const c = compliance({ missing_hr: true, missing_hse: true, missing_medical: true });
+    expect(missingPartsLabel(c, { training: false, health: true })).toBe(
+      'Personal details, Health',
+    );
+    expect(
+      missingPartsLabel(compliance({ missing_hse: true }), { training: false, health: true }),
+    ).toBe('None');
   });
 
   it('is calm when everything is in date', () => {

@@ -96,15 +96,17 @@
       </mat-select>
     </mat-form-field>
 
-    <mat-form-field class="toolbar__select toolbar__select--sm" subscriptSizing="dynamic">
-      <mat-label>Induction</mat-label>
-      <mat-select [value]="filters().compliance" (valueChange)="setFilter('compliance', $event)">
-        <mat-option [value]="null">Any</mat-option>
-        @for (c of complianceValues; track c) {
-          <mat-option [value]="c">{{ complianceLabels[c] }}</mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
+    @if (canSeeHse()) {
+      <mat-form-field class="toolbar__select toolbar__select--sm" subscriptSizing="dynamic">
+        <mat-label>Induction</mat-label>
+        <mat-select [value]="filters().compliance" (valueChange)="setFilter('compliance', $event)">
+          <mat-option [value]="null">Any</mat-option>
+          @for (c of complianceValues; track c) {
+            <mat-option [value]="c">{{ complianceLabels[c] }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    }
 
     <span class="flex-1"></span>
 

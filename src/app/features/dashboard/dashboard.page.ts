@@ -11,6 +11,7 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 
+import { AuthService } from '../../core/auth/auth.service';
 import { ProjectContextService } from '../../core/project/project-context.service';
 import { KpiCard } from '../../shared/ui/kpi-card';
 import { PageHeader } from '../../shared/ui/page-header';
@@ -50,6 +51,9 @@ const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;
 })
 export class DashboardPage {
   private readonly gateway = inject(DashboardGateway);
+  private readonly auth = inject(AuthService);
+  /** Induction and certificate figures only for users who may see the HSE part (not the medical team). */
+  protected readonly showHse = computed(() => this.auth.can('hse.view'));
   protected readonly projectContext = inject(ProjectContextService);
 
   protected readonly summary = signal<DashboardSummary | null>(null);

@@ -122,12 +122,21 @@ export function sectionsNeedingAction(e: Employee): FoldingSection[] {
   return out;
 }
 
-/** Plain names of the parts of the record still to fill in, or 'None'. */
-export function missingPartsLabel(c: NonNullable<Employee['compliance']>): string {
+/**
+ * Plain names of the parts of the record still to fill in, or 'None'. Parts
+ * the user cannot see (`visible`) are left out.
+ */
+export function missingPartsLabel(
+  c: NonNullable<Employee['compliance']>,
+  visible: { readonly training: boolean; readonly health: boolean } = {
+    training: true,
+    health: true,
+  },
+): string {
   const parts = [
     c.missing_hr && 'Personal details',
-    c.missing_hse && 'Induction & training',
-    c.missing_medical && 'Health',
+    visible.training && c.missing_hse && 'Induction & training',
+    visible.health && c.missing_medical && 'Health',
   ];
   return parts.filter((p): p is string => !!p).join(', ') || 'None';
 }

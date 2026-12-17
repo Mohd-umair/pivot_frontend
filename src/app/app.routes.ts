@@ -58,7 +58,7 @@ export const routes: Routes = [
       {
         path: 'inductions',
         title: 'Induction register · Induction Records',
-        canMatch: [permissionGuard('employees.view')],
+        canMatch: [permissionGuard('hse.view')],
         loadComponent: () =>
           import('./features/hse/inductions/induction-register.page').then(
             (m) => m.InductionRegisterPage,
@@ -67,13 +67,13 @@ export const routes: Routes = [
       {
         path: 'certificates',
         title: 'Certificates · Induction Records',
-        canMatch: [permissionGuard('employees.view')],
+        canMatch: [permissionGuard('hse.view')],
         loadComponent: () =>
           import('./features/hse/certificates/certificates.page').then((m) => m.CertificatesPage),
       },
       {
         path: 'incidents',
-        canMatch: [permissionGuard('employees.view')],
+        canMatch: [permissionGuard('hse.view')],
         children: [
           {
             path: '',

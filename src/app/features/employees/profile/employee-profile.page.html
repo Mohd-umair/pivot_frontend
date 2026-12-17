@@ -39,10 +39,12 @@
         <app-employee-status [status]="e.status" />
       </div>
       <dl class="badges">
-        <div>
-          <dt>Induction</dt>
-          <dd><app-compliance [status]="e.compliance?.induction_status" /></dd>
-        </div>
+        @if (e.abilities.hse_view) {
+          <div>
+            <dt>Induction</dt>
+            <dd><app-compliance [status]="e.compliance?.induction_status" /></dd>
+          </div>
+        }
         <div>
           <dt>ID documents</dt>
           <dd><app-compliance [status]="e.compliance?.id_status" /></dd>
@@ -105,20 +107,22 @@
         <h2 class="panel__title">Compliance</h2>
         @if (e.compliance; as c) {
           <dl class="details">
-            <dt>Induction</dt>
-            <dd>
-              <app-compliance [status]="c.induction_status" />
-              @if (c.next_refresher_due) {
-                <span class="muted"> refresher due {{ date(c.next_refresher_due) }}</span>
-              }
-            </dd>
-            <dt>Certificates</dt>
-            <dd>
-              <app-compliance [status]="c.certificate_status" />
-              @if (c.nearest_certificate_expiry) {
-                <span class="muted"> next expiry {{ date(c.nearest_certificate_expiry) }}</span>
-              }
-            </dd>
+            @if (e.abilities.hse_view) {
+              <dt>Induction</dt>
+              <dd>
+                <app-compliance [status]="c.induction_status" />
+                @if (c.next_refresher_due) {
+                  <span class="muted"> refresher due {{ date(c.next_refresher_due) }}</span>
+                }
+              </dd>
+              <dt>Certificates</dt>
+              <dd>
+                <app-compliance [status]="c.certificate_status" />
+                @if (c.nearest_certificate_expiry) {
+                  <span class="muted"> next expiry {{ date(c.nearest_certificate_expiry) }}</span>
+                }
+              </dd>
+            }
             <dt>ID documents</dt>
             <dd>
               <app-compliance [status]="c.id_status" />
@@ -128,7 +132,7 @@
             </dd>
             <dt>Still to fill in</dt>
             <dd>
-              {{ missingParts(c) }}
+              {{ missingParts(c, e) }}
             </dd>
           </dl>
         } @else {
@@ -219,19 +223,21 @@
       }
     </app-profile-section>
 
-    <app-profile-section
-      id="training"
-      sectionId="training"
-      title="Induction & training"
-      [status]="training()?.text ?? null"
-      [warn]="!!training()?.warn"
-      [open]="isOpen('training')"
-      (toggled)="toggle('training')"
-    >
-      @if (isOpen('training')) {
-        <app-hse-tab [employee]="e" (changed)="load()" />
-      }
-    </app-profile-section>
+    @if (e.abilities.hse_view) {
+      <app-profile-section
+        id="training"
+        sectionId="training"
+        title="Induction & training"
+        [status]="training()?.text ?? null"
+        [warn]="!!training()?.warn"
+        [open]="isOpen('training')"
+        (toggled)="toggle('training')"
+      >
+        @if (isOpen('training')) {
+          <app-hse-tab [employee]="e" (changed)="load()" />
+        }
+      </app-profile-section>
+    }
 
     @if (canMedical()) {
       <app-profile-section
