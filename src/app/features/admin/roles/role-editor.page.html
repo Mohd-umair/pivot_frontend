@@ -60,11 +60,7 @@
       <mat-form-field class="w-full">
         <mat-label>Role name</mat-label>
         <input matInput formControlName="name" maxlength="100" autocomplete="off" required />
-        @if (form.controls.name.hasError('server')) {
-          <mat-error>{{ form.controls.name.getError('server') }}</mat-error>
-        } @else if (form.controls.name.invalid) {
-          <mat-error>2 to 100 characters.</mat-error>
-        }
+        <mat-error appFieldError="2 to 100 characters." />
       </mat-form-field>
       <mat-form-field class="w-full">
         <mat-label>Description</mat-label>

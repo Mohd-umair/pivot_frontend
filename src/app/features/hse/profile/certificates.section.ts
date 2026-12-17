@@ -19,11 +19,13 @@ import { StatusPill } from '../../../shared/ui/status-pill';
 import { addMonthsNoOverflow, businessToday, displayDate } from '../../../shared/util/dates';
 import { Certificate } from '../hse.models';
 import { HseRecordDialog, HseSection, textOrNull } from './hse-base';
+import { FieldError } from '../../../shared/forms/field-error';
 
 @Component({
   selector: 'app-certificate-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    FieldError,
     ReactiveFormsModule,
     MatButtonModule,
     MatDialogModule,
@@ -48,11 +50,7 @@ import { HseRecordDialog, HseSection, textOrNull } from './hse-base';
                 <mat-option [value]="t.id">{{ t.name }}</mat-option>
               }
             </mat-select>
-            @if (form.controls.certificate_type.hasError('server')) {
-              <mat-error>{{ form.controls.certificate_type.getError('server') }}</mat-error>
-            } @else if (form.controls.certificate_type.invalid) {
-              <mat-error>Choose the certificate type.</mat-error>
-            }
+            <mat-error appFieldError="Choose the certificate type." />
           </mat-form-field>
           <div class="dialog-fields__row">
             <mat-form-field>
@@ -68,17 +66,13 @@ import { HseRecordDialog, HseSection, textOrNull } from './hse-base';
             <mat-form-field>
               <mat-label>Issued on</mat-label>
               <input matInput type="date" formControlName="issued_on" [max]="today" />
-              @if (form.controls.issued_on.hasError('server')) {
-                <mat-error>{{ form.controls.issued_on.getError('server') }}</mat-error>
-              }
+              <mat-error appFieldError />
             </mat-form-field>
             <mat-form-field>
               <mat-label>Expires on</mat-label>
               <input matInput type="date" formControlName="expires_on" />
               <mat-hint>{{ expiryHint() }}</mat-hint>
-              @if (form.controls.expires_on.hasError('server')) {
-                <mat-error>{{ form.controls.expires_on.getError('server') }}</mat-error>
-              }
+              <mat-error appFieldError />
             </mat-form-field>
           </div>
           <app-file-upload

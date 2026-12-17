@@ -14,6 +14,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { businessToday, displayDate } from '../../../shared/util/dates';
 import { Violation, WARNING_LABELS, WarningLevel } from '../hse.models';
 import { HseRecordDialog, HseSection, textOrNull } from './hse-base';
+import { FieldError } from '../../../shared/forms/field-error';
 
 const LEVEL_ICONS: Record<WarningLevel, string> = {
   verbal: 'record_voice_over',
@@ -25,6 +26,7 @@ const LEVEL_ICONS: Record<WarningLevel, string> = {
   selector: 'app-violation-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    FieldError,
     ReactiveFormsModule,
     MatButtonModule,
     MatDialogModule,
@@ -48,21 +50,13 @@ const LEVEL_ICONS: Record<WarningLevel, string> = {
                 <mat-option [value]="t.id">{{ t.name }}</mat-option>
               }
             </mat-select>
-            @if (form.controls.violation_type.hasError('server')) {
-              <mat-error>{{ form.controls.violation_type.getError('server') }}</mat-error>
-            } @else if (form.controls.violation_type.invalid) {
-              <mat-error>Choose the violation.</mat-error>
-            }
+            <mat-error appFieldError="Choose the violation." />
           </mat-form-field>
           <div class="dialog-fields__row">
             <mat-form-field>
               <mat-label>Date</mat-label>
               <input matInput type="date" formControlName="occurred_on" [max]="today" />
-              @if (form.controls.occurred_on.hasError('server')) {
-                <mat-error>{{ form.controls.occurred_on.getError('server') }}</mat-error>
-              } @else if (form.controls.occurred_on.invalid) {
-                <mat-error>Enter the date.</mat-error>
-              }
+              <mat-error appFieldError="Enter the date." />
             </mat-form-field>
             <mat-form-field>
               <mat-label>Warning level</mat-label>

@@ -21,6 +21,7 @@ import {
   AlertRuleOptions,
   AlertRulePayload,
 } from './settings.models';
+import { FieldError } from '../../../shared/forms/field-error';
 
 export interface AlertRuleDialogData {
   readonly options: AlertRuleOptions;
@@ -37,6 +38,7 @@ export interface AlertRuleDialogData {
   selector: 'app-alert-rule-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    FieldError,
     ReactiveFormsModule,
     MatButtonModule,
     MatDialogModule,
@@ -78,11 +80,7 @@ export interface AlertRuleDialogData {
             <mat-hint
               >List items due within this many days from the day the email goes out.</mat-hint
             >
-            @if (form.controls.days_before.hasError('server')) {
-              <mat-error>{{ form.controls.days_before.getError('server') }}</mat-error>
-            } @else if (form.controls.days_before.invalid) {
-              <mat-error>Enter a number from 0 to 365.</mat-error>
-            }
+            <mat-error appFieldError="Enter a number from 0 to 365." />
           </mat-form-field>
         } @else {
           <p class="m-0 mb-3 text-sm" style="color: var(--mat-sys-on-surface-variant)">
@@ -103,11 +101,7 @@ export interface AlertRuleDialogData {
             >Role on one project = that project's digest. Role on all projects = one digest for
             every project.</mat-hint
           >
-          @if (form.controls.recipient_roles.hasError('server')) {
-            <mat-error>{{ form.controls.recipient_roles.getError('server') }}</mat-error>
-          } @else if (form.controls.recipient_roles.invalid) {
-            <mat-error>Choose at least one role.</mat-error>
-          }
+          <mat-error appFieldError="Choose at least one role." />
         </mat-form-field>
 
         <mat-form-field class="w-full mt-3">

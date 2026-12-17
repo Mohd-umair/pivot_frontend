@@ -8,6 +8,7 @@ import { MatInputModule } from '@angular/material/input';
 import { apiErrorMessage } from '../../../shared/http/api-error';
 import { RolesGateway } from '../admin.gateways';
 import { Role } from '../admin.models';
+import { FieldError } from '../../../shared/forms/field-error';
 
 export interface CloneRoleData {
   readonly source: Role;
@@ -17,6 +18,7 @@ export interface CloneRoleData {
   selector: 'app-clone-role-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    FieldError,
     ReactiveFormsModule,
     MatDialogModule,
     MatButtonModule,
@@ -44,9 +46,7 @@ export interface CloneRoleData {
             autocomplete="off"
             cdkFocusInitial
           />
-          @if (form.controls.name.invalid) {
-            <mat-error>2 to 100 characters.</mat-error>
-          }
+          <mat-error appFieldError="2 to 100 characters." />
         </mat-form-field>
       </mat-dialog-content>
       <mat-dialog-actions align="end">

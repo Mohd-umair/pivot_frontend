@@ -151,11 +151,7 @@
           <mat-form-field class="w-full">
             <mat-label>Full name</mat-label>
             <input matInput formControlName="name" maxlength="120" autocomplete="off" />
-            @if (profile.controls.name.hasError('server')) {
-              <mat-error>{{ profile.controls.name.getError('server') }}</mat-error>
-            } @else if (profile.controls.name.invalid) {
-              <mat-error>At least 2 characters.</mat-error>
-            }
+            <mat-error appFieldError="At least 2 characters." />
           </mat-form-field>
           <mat-form-field class="w-full">
             <mat-label>Work email</mat-label>
@@ -166,11 +162,7 @@
               maxlength="190"
               autocomplete="off"
             />
-            @if (profile.controls.email.hasError('server')) {
-              <mat-error>{{ profile.controls.email.getError('server') }}</mat-error>
-            } @else if (profile.controls.email.invalid) {
-              <mat-error>Enter a valid email address.</mat-error>
-            }
+            <mat-error appFieldError="Enter a valid email address." />
           </mat-form-field>
           <div class="flex justify-end gap-2">
             @if (profile.dirty) {

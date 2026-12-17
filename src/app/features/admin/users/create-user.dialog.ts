@@ -8,6 +8,7 @@ import { MatInputModule } from '@angular/material/input';
 import { apiErrorMessage, apiFieldErrors } from '../../../shared/http/api-error';
 import { UsersGateway } from '../admin.gateways';
 import { CreatedUser } from '../admin.models';
+import { FieldError } from '../../../shared/forms/field-error';
 
 export type CreateUserResult = CreatedUser | undefined;
 
@@ -16,6 +17,7 @@ export type CreateUserResult = CreatedUser | undefined;
   selector: 'app-create-user-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    FieldError,
     ReactiveFormsModule,
     MatDialogModule,
     MatButtonModule,
@@ -34,11 +36,7 @@ export type CreateUserResult = CreatedUser | undefined;
         <mat-form-field class="w-full">
           <mat-label>Full name</mat-label>
           <input matInput formControlName="name" autocomplete="off" maxlength="120" required />
-          @if (form.controls.name.hasError('server')) {
-            <mat-error>{{ form.controls.name.getError('server') }}</mat-error>
-          } @else if (form.controls.name.invalid) {
-            <mat-error>Enter the person's name (at least 2 characters).</mat-error>
-          }
+          <mat-error appFieldError="Enter the person's name (at least 2 characters)." />
         </mat-form-field>
         <mat-form-field class="w-full">
           <mat-label>Work email</mat-label>
@@ -51,11 +49,7 @@ export type CreateUserResult = CreatedUser | undefined;
             required
           />
           <mat-hint>They sign in with this address.</mat-hint>
-          @if (form.controls.email.hasError('server')) {
-            <mat-error>{{ form.controls.email.getError('server') }}</mat-error>
-          } @else if (form.controls.email.invalid) {
-            <mat-error>Enter a valid email address.</mat-error>
-          }
+          <mat-error appFieldError="Enter a valid email address." />
         </mat-form-field>
         <p class="m-0 mt-2 text-sm" style="color: var(--mat-sys-on-surface-variant)">
           A one-time password is shown after saving. You can grant roles on the next screen.

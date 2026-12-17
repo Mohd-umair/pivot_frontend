@@ -22,6 +22,7 @@ import {
   IdentityDocument,
   isTwoSided,
 } from '../employees.models';
+import { FieldError, FieldErrorMessages } from '../../../shared/forms/field-error';
 
 export interface DocumentDialogData {
   readonly employeeId: string;
@@ -32,11 +33,17 @@ export interface DocumentDialogData {
 
 export const DOC_NUMBER_PATTERN = /^[A-Za-z0-9 \-/.]+$/;
 
+/** Field messages for a document number (see FieldError). */
+export const DOC_NUMBER_ERRORS: FieldErrorMessages = {
+  pattern: 'Letters, digits, spaces, "-", "/" or "." only.',
+};
+
 /** Add or edit an identity document. The number is never pre-filled (it stays masked). */
 @Component({
   selector: 'app-document-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    FieldError,
     ReactiveFormsModule,
     MatButtonModule,
     MatDialogModule,
@@ -71,13 +78,7 @@ export const DOC_NUMBER_PATTERN = /^[A-Za-z0-9 \-/.]+$/;
                 : 'Number'
             }}</mat-label>
             <input matInput formControlName="doc_number" maxlength="40" autocomplete="off" />
-            @if (form.controls.doc_number.hasError('server')) {
-              <mat-error>{{ form.controls.doc_number.getError('server') }}</mat-error>
-            } @else if (form.controls.doc_number.hasError('pattern')) {
-              <mat-error>Letters, digits, spaces, "-", "/" or "." only.</mat-error>
-            } @else if (form.controls.doc_number.invalid) {
-              <mat-error>Enter 3 to 40 characters.</mat-error>
-            }
+            <mat-error appFieldError="Enter 3 to 40 characters." [messages]="docNumberErrors" />
           </mat-form-field>
           <mat-form-field>
             <mat-label>Issuer / provider (optional)</mat-label>
@@ -87,16 +88,12 @@ export const DOC_NUMBER_PATTERN = /^[A-Za-z0-9 \-/.]+$/;
             <mat-form-field>
               <mat-label>Issue date</mat-label>
               <input matInput type="date" formControlName="issue_date" />
-              @if (form.controls.issue_date.hasError('server')) {
-                <mat-error>{{ form.controls.issue_date.getError('server') }}</mat-error>
-              }
+              <mat-error appFieldError />
             </mat-form-field>
             <mat-form-field>
               <mat-label>Expiry date</mat-label>
               <input matInput type="date" formControlName="expiry_date" />
-              @if (form.controls.expiry_date.hasError('server')) {
-                <mat-error>{{ form.controls.expiry_date.getError('server') }}</mat-error>
-              }
+              <mat-error appFieldError />
             </mat-form-field>
           </div>
           @let sided = twoSided();
@@ -144,6 +141,7 @@ export const DOC_NUMBER_PATTERN = /^[A-Za-z0-9 \-/.]+$/;
   `,
 })
 export class DocumentDialog {
+  protected readonly docNumberErrors = DOC_NUMBER_ERRORS;
   protected readonly data = inject<DocumentDialogData>(MAT_DIALOG_DATA);
   private readonly ref = inject<MatDialogRef<DocumentDialog, IdentityDocument>>(MatDialogRef);
   private readonly gateway = inject(EmployeesGateway);

@@ -46,6 +46,7 @@ import {
   isTwoSided,
 } from '../employees.models';
 import {
+  EMPLOYEE_NO_ERRORS,
   SERVER_FIELD_PATHS,
   buildEmployeeForm,
   contactGroup,
@@ -57,6 +58,8 @@ import {
   enterEditMode,
   isRequiredDocument,
 } from './employee-form';
+import { FieldError } from '../../../shared/forms/field-error';
+import { DOC_NUMBER_ERRORS } from '../profile/document.dialog';
 
 const MAX_CONTACTS = 5;
 
@@ -69,6 +72,7 @@ const MAX_CONTACTS = 5;
   selector: 'app-employee-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    FieldError,
     ProjectLabelPipe,
     ReactiveFormsModule,
     RouterLink,
@@ -129,6 +133,8 @@ export class EmployeeFormPage implements HasUnsavedChanges {
   protected readonly isRequiredDocument = isRequiredDocument;
   protected readonly maxContacts = MAX_CONTACTS;
   protected readonly today = businessToday();
+  protected readonly employeeNoErrors = EMPLOYEE_NO_ERRORS;
+  protected readonly docNumberErrors = DOC_NUMBER_ERRORS;
 
   protected readonly employee = signal<Employee | null>(null);
   protected readonly loading = signal(false);

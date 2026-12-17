@@ -64,25 +64,13 @@
           @if (mode() === 'edit') {
             <mat-hint>Cannot be changed</mat-hint>
           }
-          @let no = form.controls.personal.controls.employee_no;
-          @if (no.hasError('server')) {
-            <mat-error>{{ no.getError('server') }}</mat-error>
-          } @else if (no.hasError('pattern')) {
-            <mat-error>Use letters, digits, "-" or "/" only.</mat-error>
-          } @else if (no.invalid) {
-            <mat-error>Enter the employee number .</mat-error>
-          }
+          <mat-error appFieldError="Enter the employee number." [messages]="employeeNoErrors" />
         </mat-form-field>
 
         <mat-form-field class="span-2">
           <mat-label>Full name</mat-label>
           <input matInput formControlName="full_name" maxlength="255" autocomplete="off" required />
-          @let name = form.controls.personal.controls.full_name;
-          @if (name.invalid) {
-            <mat-error>{{
-              name.getError('server') ?? 'Enter the full name (at least 2 characters).'
-            }}</mat-error>
-          }
+          <mat-error appFieldError="Enter the full name (at least 2 characters)." />
         </mat-form-field>
 
         <mat-form-field>
@@ -108,10 +96,7 @@
         <mat-form-field>
           <mat-label>Date of birth</mat-label>
           <input matInput type="date" formControlName="date_of_birth" [max]="today" />
-          @let dob = form.controls.personal.controls.date_of_birth;
-          @if (dob.hasError('server')) {
-            <mat-error>{{ dob.getError('server') }}</mat-error>
-          }
+          <mat-error appFieldError />
         </mat-form-field>
 
         <mat-form-field>
@@ -161,14 +146,10 @@
                     autocomplete="off"
                     required
                   />
-                  @let num = group.controls['doc_number'];
-                  @if (num.hasError('server')) {
-                    <mat-error>{{ num.getError('server') }}</mat-error>
-                  } @else if (num.hasError('pattern')) {
-                    <mat-error>Letters, digits, spaces, "-", "/" or "." only.</mat-error>
-                  } @else if (num.invalid) {
-                    <mat-error>Enter 3 to 40 characters.</mat-error>
-                  }
+                  <mat-error
+                    appFieldError="Enter 3 to 40 characters."
+                    [messages]="docNumberErrors"
+                  />
                 </mat-form-field>
                 <mat-form-field>
                   <mat-label>Issuer / provider</mat-label>
@@ -177,16 +158,12 @@
                 <mat-form-field>
                   <mat-label>Issue date</mat-label>
                   <input matInput type="date" formControlName="issue_date" [max]="today" />
-                  @if (group.controls['issue_date'].hasError('server')) {
-                    <mat-error>{{ group.controls['issue_date'].getError('server') }}</mat-error>
-                  }
+                  <mat-error appFieldError />
                 </mat-form-field>
                 <mat-form-field>
                   <mat-label>Expiry date</mat-label>
                   <input matInput type="date" formControlName="expiry_date" />
-                  @if (group.controls['expiry_date'].hasError('server')) {
-                    <mat-error>{{ group.controls['expiry_date'].getError('server') }}</mat-error>
-                  }
+                  <mat-error appFieldError />
                 </mat-form-field>
                 @let docName = docLabel(group.controls['doc_type'].value);
                 @if (isTwoSided(group.controls['doc_type'].value)) {
@@ -252,11 +229,7 @@
               <mat-form-field>
                 <mat-label>Name</mat-label>
                 <input matInput formControlName="contact_name" maxlength="150" required />
-                @if (group.controls['contact_name'].invalid) {
-                  <mat-error>{{
-                    group.controls['contact_name'].getError('server') ?? 'Enter the contact’s name.'
-                  }}</mat-error>
-                }
+                <mat-error appFieldError="Enter the contact’s name." />
               </mat-form-field>
               <mat-form-field>
                 <mat-label>Relationship</mat-label>
@@ -265,20 +238,12 @@
               <mat-form-field>
                 <mat-label>Phone</mat-label>
                 <input matInput type="tel" formControlName="phone" maxlength="20" required />
-                @if (group.controls['phone'].invalid) {
-                  <mat-error>{{
-                    group.controls['phone'].getError('server') ?? 'Enter a valid phone number.'
-                  }}</mat-error>
-                }
+                <mat-error appFieldError="Enter a valid phone number." />
               </mat-form-field>
               <mat-form-field>
                 <mat-label>Other phone</mat-label>
                 <input matInput type="tel" formControlName="alt_phone" maxlength="20" />
-                @if (group.controls['alt_phone'].invalid) {
-                  <mat-error>{{
-                    group.controls['alt_phone'].getError('server') ?? 'Enter a valid phone number.'
-                  }}</mat-error>
-                }
+                <mat-error appFieldError="Enter a valid phone number." />
               </mat-form-field>
             </div>
             <mat-checkbox
@@ -323,10 +288,7 @@
                 <mat-option [value]="p.id">{{ p | projectLabel }}</mat-option>
               }
             </mat-select>
-            @let project = form.controls.assignment.controls.project;
-            @if (project.invalid) {
-              <mat-error>{{ project.getError('server') ?? 'Choose the project.' }}</mat-error>
-            }
+            <mat-error appFieldError="Choose the project." />
           </mat-form-field>
           <mat-form-field>
             <mat-label>Assignment start</mat-label>
@@ -344,10 +306,7 @@
         <mat-form-field>
           <mat-label>Joining date</mat-label>
           <input matInput type="date" formControlName="joining_date" />
-          @let joined = form.controls.assignment.controls.joining_date;
-          @if (joined.hasError('server')) {
-            <mat-error>{{ joined.getError('server') }}</mat-error>
-          }
+          <mat-error appFieldError />
         </mat-form-field>
 
         <mat-form-field>

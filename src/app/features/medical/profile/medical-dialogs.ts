@@ -29,6 +29,7 @@ import {
   Screening,
   ScreeningType,
 } from '../medical.models';
+import { FieldError } from '../../../shared/forms/field-error';
 
 /** Save, map 422s onto the form, close with the saved record. */
 abstract class MedicalDialog<T> {
@@ -66,6 +67,7 @@ const RESULT_ICONS = { fit: 'check_circle', fit_with_restrictions: 'warning', un
   selector: 'app-screening-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    FieldError,
     ReactiveFormsModule,
     MatButtonModule,
     MatDialogModule,
@@ -97,18 +99,12 @@ const RESULT_ICONS = { fit: 'check_circle', fit_with_restrictions: 'warning', un
                   <mat-option [value]="t">{{ typeLabels[t] }}</mat-option>
                 }
               </mat-select>
-              @if (form.controls.screening_type.hasError('server')) {
-                <mat-error>{{ form.controls.screening_type.getError('server') }}</mat-error>
-              }
+              <mat-error appFieldError />
             </mat-form-field>
             <mat-form-field>
               <mat-label>Screened on</mat-label>
               <input matInput type="date" formControlName="screened_on" [max]="today" />
-              @if (form.controls.screened_on.hasError('server')) {
-                <mat-error>{{ form.controls.screened_on.getError('server') }}</mat-error>
-              } @else if (form.controls.screened_on.invalid) {
-                <mat-error>Enter the screening date.</mat-error>
-              }
+              <mat-error appFieldError="Enter the screening date." />
             </mat-form-field>
           </div>
           <div class="result" role="group" aria-labelledby="result-label">
@@ -205,6 +201,7 @@ export interface DiseaseDialogData {
   selector: 'app-disease-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    FieldError,
     ReactiveFormsModule,
     MatButtonModule,
     MatCheckboxModule,
@@ -230,19 +227,13 @@ export interface DiseaseDialogData {
                 <mat-option [value]="t.id">{{ t.name }} · {{ categories[t.category] }}</mat-option>
               }
             </mat-select>
-            @if (form.controls.disease_type.hasError('server')) {
-              <mat-error>{{ form.controls.disease_type.getError('server') }}</mat-error>
-            } @else if (form.controls.disease_type.invalid) {
-              <mat-error>Choose the disease.</mat-error>
-            }
+            <mat-error appFieldError="Choose the disease." />
           </mat-form-field>
           <div class="dialog-fields__row">
             <mat-form-field>
               <mat-label>Diagnosed on (optional)</mat-label>
               <input matInput type="date" formControlName="diagnosed_on" [max]="today" />
-              @if (form.controls.diagnosed_on.hasError('server')) {
-                <mat-error>{{ form.controls.diagnosed_on.getError('server') }}</mat-error>
-              }
+              <mat-error appFieldError />
             </mat-form-field>
             <mat-checkbox formControlName="is_active">Still active</mat-checkbox>
           </div>
@@ -324,6 +315,7 @@ export interface HealthRegisterDialogData {
   selector: 'app-health-register-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    FieldError,
     ReactiveFormsModule,
     MatButtonModule,
     MatDialogModule,
@@ -341,11 +333,7 @@ export interface HealthRegisterDialogData {
           <mat-form-field>
             <mat-label>Opened on</mat-label>
             <input matInput type="date" formControlName="opened_on" [max]="today" />
-            @if (form.controls.opened_on.hasError('server')) {
-              <mat-error>{{ form.controls.opened_on.getError('server') }}</mat-error>
-            } @else if (form.controls.opened_on.invalid) {
-              <mat-error>Enter the date it was opened.</mat-error>
-            }
+            <mat-error appFieldError="Enter the date it was opened." />
           </mat-form-field>
           <mat-form-field>
             <mat-label>Kept by (optional)</mat-label>

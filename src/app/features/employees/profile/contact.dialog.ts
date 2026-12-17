@@ -11,6 +11,7 @@ import { applyServerErrors } from '../../../shared/forms/server-errors';
 import { apiErrorMessage, apiFieldErrors } from '../../../shared/http/api-error';
 import { EmployeesGateway } from '../employees.gateway';
 import { ContactPayload, EmergencyContact } from '../employees.models';
+import { FieldError } from '../../../shared/forms/field-error';
 
 export interface ContactDialogData {
   readonly employeeId: string;
@@ -24,6 +25,7 @@ export const PHONE_PATTERN = /^\+?[0-9 ()-]{6,20}$/;
   selector: 'app-contact-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    FieldError,
     ReactiveFormsModule,
     MatButtonModule,
     MatCheckboxModule,
@@ -44,11 +46,7 @@ export const PHONE_PATTERN = /^\+?[0-9 ()-]{6,20}$/;
           <mat-form-field>
             <mat-label>Name</mat-label>
             <input matInput formControlName="contact_name" maxlength="150" required />
-            @if (form.controls.contact_name.invalid) {
-              <mat-error>{{
-                form.controls.contact_name.getError('server') ?? 'Enter the contact’s name.'
-              }}</mat-error>
-            }
+            <mat-error appFieldError="Enter the contact’s name." />
           </mat-form-field>
           <mat-form-field>
             <mat-label>Relationship (optional)</mat-label>
@@ -58,20 +56,12 @@ export const PHONE_PATTERN = /^\+?[0-9 ()-]{6,20}$/;
             <mat-form-field>
               <mat-label>Phone</mat-label>
               <input matInput type="tel" formControlName="phone" maxlength="20" required />
-              @if (form.controls.phone.invalid) {
-                <mat-error>{{
-                  form.controls.phone.getError('server') ?? 'Enter a valid phone number.'
-                }}</mat-error>
-              }
+              <mat-error appFieldError="Enter a valid phone number." />
             </mat-form-field>
             <mat-form-field>
               <mat-label>Other phone</mat-label>
               <input matInput type="tel" formControlName="alt_phone" maxlength="20" />
-              @if (form.controls.alt_phone.invalid) {
-                <mat-error>{{
-                  form.controls.alt_phone.getError('server') ?? 'Enter a valid phone number.'
-                }}</mat-error>
-              }
+              <mat-error appFieldError="Enter a valid phone number." />
             </mat-form-field>
           </div>
           <mat-checkbox formControlName="is_primary"

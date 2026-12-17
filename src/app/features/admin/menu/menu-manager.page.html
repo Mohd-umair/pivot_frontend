@@ -162,11 +162,7 @@
         <mat-form-field>
           <mat-label>Label</mat-label>
           <input matInput formControlName="label" maxlength="100" required />
-          @if (form.controls.label.hasError('server')) {
-            <mat-error>{{ form.controls.label.getError('server') }}</mat-error>
-          } @else {
-            <mat-error>Enter a label.</mat-error>
-          }
+          <mat-error appFieldError="Enter a label." />
         </mat-form-field>
 
         @if (formType() !== 'section') {
@@ -181,9 +177,7 @@
                 </mat-option>
               }
             </mat-select>
-            @if (form.controls.parent_id.hasError('server')) {
-              <mat-error>{{ form.controls.parent_id.getError('server') }}</mat-error>
-            }
+            <mat-error appFieldError />
           </mat-form-field>
         }
 
@@ -201,9 +195,7 @@
               </mat-option>
             }
           </mat-select>
-          @if (form.controls.icon.hasError('server')) {
-            <mat-error>{{ form.controls.icon.getError('server') }}</mat-error>
-          }
+          <mat-error appFieldError />
         </mat-form-field>
 
         @if (formType() === 'link') {
@@ -225,11 +217,7 @@
                   </mat-option>
                 }
               </mat-select>
-              @if (form.controls.route.hasError('server')) {
-                <mat-error>{{ form.controls.route.getError('server') }}</mat-error>
-              } @else {
-                <mat-error>Choose the page this link opens.</mat-error>
-              }
+              <mat-error appFieldError="Choose the page this link opens." />
             </mat-form-field>
           } @else {
             <mat-form-field>
@@ -241,11 +229,7 @@
                 placeholder="https://"
                 maxlength="500"
               />
-              @if (form.controls.external_url.hasError('server')) {
-                <mat-error>{{ form.controls.external_url.getError('server') }}</mat-error>
-              } @else {
-                <mat-error>Enter a full address starting with https://</mat-error>
-              }
+              <mat-error appFieldError="Enter a full address starting with https://" />
             </mat-form-field>
           }
           <mat-checkbox formControlName="open_in_new_tab">Open in a new tab</mat-checkbox>
@@ -266,9 +250,7 @@
             }
           </mat-select>
           <mat-hint>Users without this permission do not see the item.</mat-hint>
-          @if (form.controls.permission_key.hasError('server')) {
-            <mat-error>{{ form.controls.permission_key.getError('server') }}</mat-error>
-          }
+          <mat-error appFieldError />
         </mat-form-field>
 
         <mat-slide-toggle formControlName="is_active">Show in the sidebar</mat-slide-toggle>
