@@ -1,4 +1,5 @@
-import { qrQueryParams } from './qr.gateway';
+import { qrFilterParams, qrQueryParams } from './qr.gateway';
+import { selectAllLabel } from './qr-stickers.page';
 import { tagCodeFromScan } from './scan-code';
 
 const BASE = 'https://hse.pivot.example/s';
@@ -31,21 +32,39 @@ describe('tagCodeFromScan', () => {
 });
 
 describe('qrQueryParams', () => {
-  it('always asks for the tag and leaves empty filters out', () => {
-    const params = qrQueryParams({ search: ' ', project: null, tag: null, page: 2, per_page: 50 });
-    expect(params.toString()).toBe('with_tag=1&page=2&per_page=50');
+  const none = { search: ' ', project: null, tag: null, includeLeft: false };
+
+  it('pages, leaves empty filters out and hides workers who left', () => {
+    const params = qrQueryParams({ ...none, page: 2, per_page: 50 });
+    expect(params.toString()).toBe('page=2&per_page=50&status%5B%5D=active&status%5B%5D=on_leave');
   });
 
-  it('sends project as an array and the tag state', () => {
+  it('sends project as an array, the tag state and the search', () => {
     const params = qrQueryParams({
       search: 'ravi',
       project: '01PROJECT',
       tag: 'unprinted',
+      includeLeft: false,
       page: 1,
       per_page: 25,
     });
     expect(params.getAll('project[]')).toEqual(['01PROJECT']);
     expect(params.get('tag')).toBe('unprinted');
     expect(params.get('search')).toBe('ravi');
+  });
+
+  it('drops the status filter when workers who left are included', () => {
+    expect(qrFilterParams({ ...none, includeLeft: true }).keys()).toEqual([]);
+  });
+});
+
+describe('selectAllLabel', () => {
+  it('selects every match when one download holds them', () => {
+    expect(selectAllLabel(46)).toBe('Select all 46');
+    expect(selectAllLabel(180)).toBe('Select all 180');
+  });
+
+  it('says only the first part fits when there are more', () => {
+    expect(selectAllLabel(412)).toBe('Select first 180 of 412');
   });
 });

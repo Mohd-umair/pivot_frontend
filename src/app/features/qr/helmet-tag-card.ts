@@ -39,7 +39,7 @@ import { HelmetTag, OldTagState } from './qr.models';
       @if (canManage()) {
         <ng-container ngProjectAs="[cardActions]">
           @if (tag()) {
-            <a mat-stroked-button routerLink="/qr">
+            <a mat-stroked-button routerLink="/qr-stickers">
               <mat-icon>print</mat-icon>
               Print tag
             </a>

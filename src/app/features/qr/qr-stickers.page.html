@@ -1,0 +1,208 @@
+<app-page-header title="QR & stickers" [subtitle]="subtitle()">
+  <a mat-stroked-button routerLink="/scan">
+    <mat-icon aria-hidden="true">qr_code_scanner</mat-icon>
+    Scan a helmet
+  </a>
+</app-page-header>
+
+@if (summary(); as s) {
+  @if (s.unprinted > 0 && tag() !== 'unprinted') {
+    <app-alert-banner
+      class="banner"
+      tone="warning"
+      [message]="
+        s.unprinted +
+        (s.unprinted === 1 ? ' worker has' : ' workers have') +
+        ' a tag that is not printed yet.'
+      "
+    >
+      <button appChip type="button" (click)="tag.set('unprinted')">Show them</button>
+    </app-alert-banner>
+  }
+}
+
+<div class="register-filters">
+  <app-status-filter
+    label="Tag state"
+    [options]="tagFilters()"
+    [value]="tag()"
+    (valueChange)="tag.set($any($event))"
+  />
+  <div class="register-filters__group">
+    <mat-checkbox [checked]="includeLeft()" (change)="includeLeft.set($event.checked)">
+      Include workers who left
+    </mat-checkbox>
+    <mat-form-field class="register-search" subscriptSizing="dynamic">
+      <mat-icon matPrefix aria-hidden="true">search</mat-icon>
+      <mat-label>Search name, employee no or tag code</mat-label>
+      <input
+        matInput
+        [value]="searchText()"
+        (input)="searchText.set($any($event.target).value)"
+        maxlength="100"
+      />
+    </mat-form-field>
+  </div>
+</div>
+
+@if (error(); as message) {
+  <app-alert-banner class="banner" tone="danger" [message]="message" />
+}
+
+<app-card title="Workers" flush>
+  @if (meta(); as m) {
+    <app-pill cardStatus tone="neutral">{{ m.total | number }}</app-pill>
+  }
+  <ng-container ngProjectAs="[cardActions]">
+    @if (selectedCount() > 0) {
+      <button mat-button type="button" (click)="clearSelection()">Clear</button>
+    }
+    <button mat-stroked-button type="button" [disabled]="!canPrint() || busy()" (click)="preview()">
+      <mat-icon aria-hidden="true">visibility</mat-icon>
+      Preview sheet
+    </button>
+    <button mat-flat-button type="button" [disabled]="!canPrint() || busy()" (click)="download()">
+      <mat-icon aria-hidden="true">download</mat-icon>
+      Download PDF
+    </button>
+  </ng-container>
+
+  <div class="selection" [class.selection--active]="selectedCount() > 0" aria-live="polite">
+    <span>
+      @if (selectedCount() > 0) {
+        <strong>{{ selectedCount() }}</strong>
+        {{ selectedCount() === 1 ? 'worker' : 'workers' }} selected · {{ sheets() }} A4
+        {{ sheets() === 1 ? 'sheet' : 'sheets' }}
+        @if (selectedCount() > max) {
+          <span class="selection__warn"> · at most {{ max }} per download</span>
+        }
+      } @else {
+        Tick workers to print their helmet stickers (18 per A4 sheet).
+      }
+    </span>
+    @if ((meta()?.total ?? 0) > 0) {
+      <button mat-button type="button" [disabled]="busy()" (click)="selectAllMatching()">
+        <mat-icon aria-hidden="true">done_all</mat-icon>
+        {{ selectAllLabel() }}
+      </button>
+    }
+  </div>
+
+  @if (loading() || busy()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Working" />
+  } @else {
+    <div class="progress-spacer"></div>
+  }
+
+  @if (!loading() && rows().length === 0) {
+    <p class="empty">No workers match these filters.</p>
+  } @else {
+    <div class="table-wrap">
+      <table class="data-table">
+        <caption class="sr-only">
+          Workers and their helmet tags
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col" class="check">
+              <mat-checkbox
+                [checked]="pageState() === 'all'"
+                [indeterminate]="pageState() === 'some'"
+                (change)="togglePage($event.checked)"
+                aria-label="Select all workers on this page"
+              />
+            </th>
+            <th scope="col">Employee no</th>
+            <th scope="col">Name</th>
+            <th scope="col">Project</th>
+            <th scope="col">Blood group</th>
+            <th scope="col">Tag</th>
+            <th scope="col">Issued</th>
+            <th scope="col"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of rows(); track r.id) {
+            <tr [class.selected]="selected().has(r.id)">
+              <td class="check">
+                <mat-checkbox
+                  [checked]="selected().has(r.id)"
+                  (change)="toggle(r.id, $event.checked)"
+                  [attr.aria-label]="'Select ' + r.full_name"
+                />
+              </td>
+              <td class="mono">{{ r.employee_no }}</td>
+              <td>
+                <a class="row-link" [routerLink]="['/employees', r.id]">{{ r.full_name }}</a>
+                @if (r.status === 'left') {
+                  <app-pill tone="neutral" class="left-pill">Left</app-pill>
+                }
+              </td>
+              <td>
+                @if (r.project; as p) {
+                  <span [matTooltip]="p.name">{{ p.code }}</span>
+                } @else {
+                  <span class="muted">—</span>
+                }
+              </td>
+              <td>{{ r.blood_group ?? '—' }}</td>
+              <td>
+                @if (r.helmet_tag; as t) {
+                  @if (t.printed_at) {
+                    <app-pill tone="success" dot>Printed {{ date(t.printed_at) }}</app-pill>
+                  } @else {
+                    <app-pill tone="warning" dot>Not printed</app-pill>
+                  }
+                } @else {
+                  <app-pill tone="neutral" dot>No tag</app-pill>
+                }
+              </td>
+              <td>{{ date(r.helmet_tag?.issued_at) || '—' }}</td>
+              <td class="actions-col">
+                <button
+                  mat-icon-button
+                  type="button"
+                  [matMenuTriggerFor]="menu"
+                  [attr.aria-label]="'Tag actions for ' + r.full_name"
+                >
+                  <mat-icon>more_vert</mat-icon>
+                </button>
+                <mat-menu #menu="matMenu" xPosition="before">
+                  @if (r.helmet_tag) {
+                    <button mat-menu-item type="button" (click)="reissue(r, 'lost')">
+                      <mat-icon aria-hidden="true">autorenew</mat-icon>
+                      New code (helmet lost)
+                    </button>
+                    <button mat-menu-item type="button" (click)="reissue(r, 'revoked')">
+                      <mat-icon aria-hidden="true">sync_lock</mat-icon>
+                      New code (revoke old)
+                    </button>
+                    <button mat-menu-item type="button" (click)="revoke(r)">
+                      <mat-icon aria-hidden="true">block</mat-icon>
+                      Revoke tag
+                    </button>
+                  } @else {
+                    <button mat-menu-item type="button" (click)="reissue(r)">
+                      <mat-icon aria-hidden="true">qr_code_2</mat-icon>
+                      Issue tag
+                    </button>
+                  }
+                </mat-menu>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+  @if (meta(); as m) {
+    <mat-paginator
+      [length]="m.total"
+      [pageIndex]="page()"
+      [pageSize]="perPage()"
+      [pageSizeOptions]="[25, 50, 100]"
+      (page)="onPage($event)"
+      aria-label="Worker pages"
+    />
+  }
+</app-card>
