@@ -4,11 +4,25 @@ import { Observable, catchError, map, of, throwError } from 'rxjs';
 
 import { ApiUrl } from '../../core/http/api-url';
 import { Paged } from '../employees/employees.models';
-import { HelmetTag, OldTagState, QrQuery, QrRow, ScanResult, StickerMode } from './qr.models';
+import {
+  HelmetTag,
+  OldTagState,
+  QrFilters,
+  QrQuery,
+  QrRow,
+  QrSelectable,
+  QrSummary,
+  ScanResult,
+  StickerMode,
+} from './qr.models';
 
 /** Port for helmet QR: tag management, sticker sheets and scanning (bound in app.config.ts). */
 export abstract class QrGateway {
+  /** Workers on projects where the user may manage QR tags, each with the active tag. */
   abstract list(query: QrQuery): Observable<Paged<QrRow>>;
+  abstract summary(filters: QrFilters): Observable<QrSummary>;
+  /** Ids of every worker that matches, up to one print run. */
+  abstract selectable(filters: QrFilters): Observable<QrSelectable>;
   /** New tag, or a new code when one exists (the old tag stops working). */
   abstract issue(employeeId: string, oldTag?: OldTagState): Observable<HelmetTag>;
   abstract revoke(employeeId: string): Observable<void>;
@@ -18,15 +32,24 @@ export abstract class QrGateway {
   abstract scan(code: string): Observable<ScanResult>;
 }
 
-export function qrQueryParams(query: QrQuery): HttpParams {
-  let params = new HttpParams()
-    .set('with_tag', '1')
-    .set('page', query.page)
-    .set('per_page', query.per_page);
-  if (query.search.trim() !== '') params = params.set('search', query.search.trim());
-  if (query.project) params = params.append('project[]', query.project);
-  if (query.tag) params = params.set('tag', query.tag);
+/** Workers still on the books; "include left" drops the status filter. */
+const CURRENT_STATUSES = ['active', 'on_leave'] as const;
+
+export function qrFilterParams(filters: QrFilters, params = new HttpParams()): HttpParams {
+  if (filters.search.trim() !== '') params = params.set('search', filters.search.trim());
+  if (filters.project) params = params.append('project[]', filters.project);
+  if (filters.tag) params = params.set('tag', filters.tag);
+  if (!filters.includeLeft) {
+    for (const status of CURRENT_STATUSES) params = params.append('status[]', status);
+  }
   return params;
+}
+
+export function qrQueryParams(query: QrQuery): HttpParams {
+  return qrFilterParams(
+    query,
+    new HttpParams().set('page', query.page).set('per_page', query.per_page),
+  );
 }
 
 interface Envelope<T> {
@@ -39,9 +62,25 @@ export class HttpQrGateway extends QrGateway {
   private readonly api = inject(ApiUrl);
 
   list(query: QrQuery): Observable<Paged<QrRow>> {
-    return this.http.get<Paged<QrRow>>(this.api.to('employees'), {
+    return this.http.get<Paged<QrRow>>(this.api.to('helmet-tags'), {
       params: qrQueryParams(query),
     });
+  }
+
+  summary(filters: QrFilters): Observable<QrSummary> {
+    return this.http
+      .get<Envelope<QrSummary>>(this.api.to('helmet-tags/summary'), {
+        params: qrFilterParams({ ...filters, tag: null }),
+      })
+      .pipe(map((r) => r.data));
+  }
+
+  selectable(filters: QrFilters): Observable<QrSelectable> {
+    return this.http
+      .get<Envelope<QrSelectable>>(this.api.to('helmet-tags/ids'), {
+        params: qrFilterParams(filters),
+      })
+      .pipe(map((r) => r.data));
   }
 
   issue(employeeId: string, oldTag?: OldTagState): Observable<HelmetTag> {

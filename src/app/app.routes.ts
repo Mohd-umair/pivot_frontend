@@ -103,8 +103,10 @@ export const routes: Routes = [
           },
         ],
       },
+      // Old address of the page (bookmarks, menu rows not migrated yet).
+      { path: 'qr', pathMatch: 'full', redirectTo: 'qr-stickers' },
       {
-        path: 'qr',
+        path: 'qr-stickers',
         title: 'QR & stickers · Induction Records',
         data: { help: 'qr' },
         canMatch: [permissionGuard('qr.manage')],

@@ -42,7 +42,7 @@ const CAMERA_MESSAGES: Record<Exclude<CameraState, 'starting' | 'scanning'>, str
       <div class="scanner__frame" aria-hidden="true"></div>
 
       <header class="scanner__top">
-        <a mat-icon-button routerLink="/qr" aria-label="Close scanner" class="on-dark">
+        <a mat-icon-button routerLink="/" aria-label="Close scanner" class="on-dark">
           <mat-icon>close</mat-icon>
         </a>
         <span class="scanner__title">Scan helmet QR</span>

@@ -2,7 +2,7 @@ import { EmployeeRow } from '../employees/employees.models';
 
 export type TagState = 'none' | 'unprinted' | 'printed';
 
-/** Employee row on the QR page: the list endpoint adds the active tag with `with_tag=1`. */
+/** Employee row on the QR page (GET /helmet-tags): each row carries the active tag. */
 export interface QrRow extends EmployeeRow {
   readonly helmet_tag: {
     readonly issued_at: string | null;
@@ -10,12 +10,33 @@ export interface QrRow extends EmployeeRow {
   } | null;
 }
 
-export interface QrQuery {
+/** Filters of the QR page; the counts and "select all" use the same ones. */
+export interface QrFilters {
   readonly search: string;
   readonly project: string | null;
   readonly tag: TagState | null;
+  /** false = active and on-leave workers only (the default). */
+  readonly includeLeft: boolean;
+}
+
+export interface QrQuery extends QrFilters {
   readonly page: number;
   readonly per_page: number;
+}
+
+/** How many workers match the filters, per tag state (the tag filter itself is ignored). */
+export interface QrSummary {
+  readonly total: number;
+  readonly none: number;
+  readonly unprinted: number;
+  readonly printed: number;
+}
+
+/** "Select all": the first `limit` matching worker ids, and how many match in all. */
+export interface QrSelectable {
+  readonly ids: readonly string[];
+  readonly total: number;
+  readonly limit: number;
 }
 
 export interface HelmetTag {

@@ -1,34 +1,37 @@
-.selection-bar {
-  justify-content: space-between;
-  flex-wrap: wrap;
-  min-height: 48px;
-  background: var(--mat-sys-surface-container);
-  color: var(--mat-sys-on-surface-variant);
+:host {
+  display: block;
 }
-.selection-bar--active {
-  background: var(--mat-sys-secondary-container);
-  color: var(--mat-sys-on-secondary-container);
+.banner {
+  margin-bottom: 16px;
 }
-.selection-bar__actions {
+.selection {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
+  min-height: 44px;
+  padding: 4px 8px 4px 16px;
+  font-size: 14px;
+  background: var(--mat-sys-surface-container-low);
+  color: var(--mat-sys-on-surface-variant);
+  border-bottom: 1px solid var(--app-rule);
 }
-.selection-bar__warn {
-  color: var(--status-overdue);
-  font-weight: 500;
+.selection--active {
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
 }
-.tag[data-tone='valid'] mat-icon {
-  color: var(--status-valid);
+.selection__warn {
+  color: var(--tone-danger);
+  font-weight: 600;
 }
-.tag[data-tone='due'] mat-icon {
-  color: var(--status-due);
-}
-.tag[data-tone='missing'] mat-icon {
-  color: var(--status-missing);
+.left-pill {
+  margin-left: 8px;
 }
 .data-table td.actions-col {
   width: 48px;
   text-align: right;
+}
+.register-filters__group mat-checkbox {
+  white-space: nowrap;
 }
