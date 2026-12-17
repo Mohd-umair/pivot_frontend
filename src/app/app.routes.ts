@@ -19,6 +19,7 @@ export const routes: Routes = [
   {
     path: 'scan',
     title: 'Scan helmet · Induction Records',
+    data: { help: 'scan' },
     // authGuard first: a signed-out user goes to login (and comes back), not to 'no access'.
     canActivate: [authGuard, permissionGuard('qr.scan')],
     loadComponent: () => import('./features/qr/scanner.page').then((m) => m.ScannerPage),
@@ -32,6 +33,7 @@ export const routes: Routes = [
       {
         path: 'dashboard',
         title: 'Dashboard · Induction Records',
+        data: { help: 'dashboard' },
         canMatch: [permissionGuard('employees.view')],
         loadComponent: () =>
           import('./features/dashboard/dashboard.page').then((m) => m.DashboardPage),
@@ -39,6 +41,7 @@ export const routes: Routes = [
       {
         path: 'change-password',
         title: 'Change password · Induction Records',
+        data: { help: 'account' },
         loadComponent: () =>
           import('./features/auth/change-password.page').then((m) => m.ChangePasswordPage),
       },
@@ -51,6 +54,7 @@ export const routes: Routes = [
       {
         path: 'import',
         title: 'Import HR list · Induction Records',
+        data: { help: 'import' },
         canMatch: [companyWideGuard('import.run')],
         loadComponent: () =>
           import('./features/imports/import-wizard.page').then((m) => m.ImportWizardPage),
@@ -58,6 +62,7 @@ export const routes: Routes = [
       {
         path: 'inductions',
         title: 'Induction register · Induction Records',
+        data: { help: 'inductions' },
         canMatch: [permissionGuard('hse.view')],
         loadComponent: () =>
           import('./features/hse/inductions/induction-register.page').then(
@@ -67,12 +72,14 @@ export const routes: Routes = [
       {
         path: 'certificates',
         title: 'Certificates · Induction Records',
+        data: { help: 'certificates' },
         canMatch: [permissionGuard('hse.view')],
         loadComponent: () =>
           import('./features/hse/certificates/certificates.page').then((m) => m.CertificatesPage),
       },
       {
         path: 'incidents',
+        data: { help: 'incidents' },
         canMatch: [permissionGuard('hse.view')],
         children: [
           {
@@ -99,12 +106,14 @@ export const routes: Routes = [
       {
         path: 'qr',
         title: 'QR & stickers · Induction Records',
+        data: { help: 'qr' },
         canMatch: [permissionGuard('qr.manage')],
         loadComponent: () => import('./features/qr/qr-stickers.page').then((m) => m.QrStickersPage),
       },
       {
         path: 'medical',
         title: 'Medical worklist · Induction Records',
+        data: { help: 'medical' },
         canMatch: [permissionGuard('medical.view')],
         loadComponent: () =>
           import('./features/medical/worklist.page').then((m) => m.MedicalWorklistPage),
@@ -112,6 +121,7 @@ export const routes: Routes = [
       {
         path: 'reports',
         title: 'Reports · Induction Records',
+        data: { help: 'reports' },
         canMatch: [permissionGuard('reports.export')],
         loadComponent: () => import('./features/reports/reports.page').then((m) => m.ReportsPage),
       },
