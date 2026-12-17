@@ -141,6 +141,7 @@ const REVEAL_SECONDS = 30;
                       }"
                       [canView]="employee().abilities.view_sensitive"
                       [canEdit]="employee().abilities.update"
+                      [removable]="!twoSided(d.doc_type)"
                       [what]="
                         labels[d.doc_type].toLowerCase() +
                         (twoSided(d.doc_type) ? ' front' : ' copy')
@@ -158,6 +159,7 @@ const REVEAL_SECONDS = 30;
                         }"
                         [canView]="employee().abilities.view_sensitive"
                         [canEdit]="employee().abilities.update"
+                        [removable]="false"
                         [what]="labels[d.doc_type].toLowerCase() + ' back'"
                         (changed)="afterChange()"
                       />

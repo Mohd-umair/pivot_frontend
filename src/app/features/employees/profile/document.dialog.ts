@@ -101,7 +101,7 @@ export const DOC_NUMBER_ERRORS: FieldErrorMessages = {
             category="identity_document"
             [imagesOnly]="sided"
             [file]="copy()"
-            [required]="!data.document"
+            [required]="needsSide(sided ? 'front' : null)"
             [showError]="copyMissing()"
             [disabled]="saving()"
             [label]="copyLabel(sided ? 'front' : null)"
@@ -120,7 +120,7 @@ export const DOC_NUMBER_ERRORS: FieldErrorMessages = {
               category="identity_document"
               [imagesOnly]="true"
               [file]="backCopy()"
-              [required]="!data.document"
+              [required]="needsSide('back')"
               [showError]="backMissing()"
               [disabled]="saving()"
               [label]="copyLabel('back')"
@@ -190,18 +190,39 @@ export class DocumentDialog {
     return isTwoSided(this.form.controls.doc_type.value);
   }
 
+  /** Whether this side is already stored on the document being edited. */
+  private hasSide(side: FileSide | null): boolean {
+    const doc = this.data.document;
+    if (!doc) return false;
+    if (side === 'back') return !!doc.has_back_file;
+    if (side === 'front') return doc.has_front_file ?? !!doc.file;
+    return doc.has_file;
+  }
+
+  /**
+   * A new document always needs its copy. Passport front and back are mandatory:
+   * when editing, a side that is not on file yet must be chosen too.
+   */
+  protected needsSide(side: FileSide | null): boolean {
+    if (!this.data.document) return true;
+    return side !== null && !this.hasSide(side);
+  }
+
   protected copyLabel(side: FileSide | null): string {
     const what = side ? `${side[0].toUpperCase()}${side.slice(1)} side` : 'Copy';
-    const doc = this.data.document;
-    if (!doc) return what;
-    const has = side === 'back' ? doc.has_back_file : doc.has_file;
-    return has ? `Replace ${what.toLowerCase()} (optional)` : `${what} (optional)`;
+    if (!this.data.document) return what;
+    if (this.hasSide(side)) {
+      // Passport sides stay mandatory: they can be replaced, never left out.
+      return side ? `Replace ${what.toLowerCase()}` : `Replace ${what.toLowerCase()} (optional)`;
+    }
+    return side ? what : `${what} (optional)`;
   }
 
   protected submit(): void {
     this.form.markAllAsTouched();
-    const needsCopy = !this.data.document && !this.copy();
-    const needsBack = !this.data.document && this.twoSided() && !this.backCopy();
+    const sided = this.twoSided();
+    const needsCopy = this.needsSide(sided ? 'front' : null) && !this.copy();
+    const needsBack = sided && this.needsSide('back') && !this.backCopy();
     this.copyMissing.set(needsCopy);
     this.backMissing.set(needsBack);
     if (this.form.invalid || needsCopy || needsBack) return;

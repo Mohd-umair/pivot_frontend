@@ -112,9 +112,11 @@ export interface IdentityDocument {
   readonly expiry_date: string | null;
   readonly expiry_status: ComplianceStatus | null;
   readonly has_file: boolean;
+  /** The front side (or only copy) is on file. Older APIs leave it out. */
+  readonly has_front_file?: boolean;
   /** Scanned copy; opening it needs sensitive.view (logged). */
   readonly file?: StoredFileMeta | null;
-  /** Back side of a two-sided document (passport); `file` is then the front. */
+  /** Back side of a two-sided document (passport); `file` is then the front. Both are mandatory. */
   readonly has_back_file?: boolean;
   readonly back_file?: StoredFileMeta | null;
   readonly updated_at: string | null;
