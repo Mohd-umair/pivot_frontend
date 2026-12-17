@@ -39,15 +39,15 @@ export const NAVIGATION: readonly NavSection[] = [
         label: 'Inductions',
         icon: 'school',
         route: '/inductions',
-        permissions: ['employees.view'],
+        permissions: ['hse.view'],
       },
       {
         label: 'Certificates',
         icon: 'workspace_premium',
         route: '/certificates',
-        permissions: ['employees.view'],
+        permissions: ['hse.view'],
       },
-      { label: 'Incidents', icon: 'report', route: '/incidents', permissions: ['employees.view'] },
+      { label: 'Incidents', icon: 'report', route: '/incidents', permissions: ['hse.view'] },
       {
         label: 'Medical',
         icon: 'medical_services',

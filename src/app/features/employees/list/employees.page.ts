@@ -160,6 +160,8 @@ export class EmployeesPage {
   );
   protected readonly canCreate = computed(() => this.options().projects.some((p) => p.can_edit));
   protected readonly canTransfer = computed(() => this.auth.can('hr.edit'));
+  /** Induction filter and column: only for users who may see the HSE part. */
+  protected readonly canSeeHse = computed(() => this.auth.can('hse.view'));
 
   // ---------------------------------------------------------------- filters
   protected readonly searchText = signal('');
@@ -239,7 +241,7 @@ export class EmployeesPage {
     wrapperBorder: false,
   });
 
-  protected readonly columns: ColDef<EmployeeRow>[] = [
+  private readonly allColumns: ColDef<EmployeeRow>[] = [
     ...withServerSort([
       {
         colId: 'employee_no',
@@ -332,6 +334,10 @@ export class EmployeesPage {
       } satisfies RowActionsParams,
     },
   ];
+  // The Induction column only for users who may see the HSE part (not the medical team).
+  protected readonly columns = this.allColumns.filter(
+    (c) => c.colId !== 'induction' || this.canSeeHse(),
+  );
 
   /** Columns the user can show or hide (employee no and name always stay). */
   protected readonly choosable = this.columns

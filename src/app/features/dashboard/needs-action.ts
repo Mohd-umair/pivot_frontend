@@ -15,6 +15,8 @@ interface ActionList {
   readonly query: Record<string, string>;
   /** Profile section the worker link scrolls to. */
   readonly section: string;
+  /** Induction / certificate lists: only for users who may see the HSE part. */
+  readonly hse: boolean;
 }
 
 const ACTION_LISTS: readonly ActionList[] = [
@@ -25,6 +27,7 @@ const ACTION_LISTS: readonly ActionList[] = [
     link: '/inductions',
     query: { status: 'overdue' },
     section: 'training',
+    hse: true,
   },
   {
     key: 'refresher_due_soon',
@@ -33,6 +36,7 @@ const ACTION_LISTS: readonly ActionList[] = [
     link: '/inductions',
     query: { status: 'due_soon' },
     section: 'training',
+    hse: true,
   },
   {
     key: 'certificates',
@@ -41,6 +45,7 @@ const ACTION_LISTS: readonly ActionList[] = [
     link: '/certificates',
     query: {},
     section: 'training',
+    hse: true,
   },
   {
     key: 'ids',
@@ -49,6 +54,7 @@ const ACTION_LISTS: readonly ActionList[] = [
     link: '/employees',
     query: {},
     section: 'documents',
+    hse: false,
   },
 ];
 
@@ -78,7 +84,7 @@ const ACTION_LISTS: readonly ActionList[] = [
         </p>
       }
       @if (alerts(); as a) {
-        @for (l of lists; track l.key) {
+        @for (l of lists(); track l.key) {
           @if (a[l.key]; as g) {
             @if (g.total > 0) {
               <div class="group">
@@ -202,11 +208,13 @@ const ACTION_LISTS: readonly ActionList[] = [
 export class NeedsAction {
   /** null while loading. */
   readonly alerts = input<DashboardAlerts | null>(null);
+  /** False for users without hse.view: only the ID documents list stays. */
+  readonly showHse = input(true);
 
-  protected readonly lists = ACTION_LISTS;
+  protected readonly lists = computed(() => ACTION_LISTS.filter((l) => this.showHse() || !l.hse));
   protected readonly date = displayDate;
   protected readonly total = computed(() => {
     const a = this.alerts();
-    return a ? ACTION_LISTS.reduce((sum, l) => sum + a[l.key].total, 0) : null;
+    return a ? this.lists().reduce((sum, l) => sum + a[l.key].total, 0) : null;
   });
 }

@@ -156,8 +156,12 @@ export class EmployeeProfilePage {
     });
   }
 
-  protected missingParts(c: ComplianceSummary): string {
-    return missingPartsLabel(c);
+  /** Only the parts this user can see (the medical team never hears about training). */
+  protected missingParts(c: ComplianceSummary, e: Employee): string {
+    return missingPartsLabel(c, {
+      training: e.abilities.hse_view,
+      health: e.abilities.medical_view || e.abilities.medical_summary,
+    });
   }
 
   protected isOpen(section: FoldingSection): boolean {

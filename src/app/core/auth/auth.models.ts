@@ -4,6 +4,7 @@ export type Permission =
   | 'hr.edit'
   | 'sensitive.view'
   | 'import.run'
+  | 'hse.view'
   | 'hse.edit'
   | 'qr.manage'
   | 'qr.scan'
