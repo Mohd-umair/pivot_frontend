@@ -27,10 +27,14 @@ import { Permission } from '../../../core/auth/auth.models';
 import { AuthService } from '../../../core/auth/auth.service';
 import { apiErrorMessage, apiFieldErrors } from '../../../shared/http/api-error';
 import { confirmAction } from '../../../shared/ui/confirm.dialog';
-import { PageHeader } from '../../../shared/ui/page-header';
+import { AlertBanner } from '../../../shared/ui/alert-banner';
+import { Breadcrumb, Crumb } from '../../../shared/ui/breadcrumb';
+import { Card } from '../../../shared/ui/card';
+import { EntityHeader } from '../../../shared/ui/entity-header';
+import { HelpButton } from '../../../shared/ui/help/help-button';
+import { Pill } from '../../../shared/ui/pill';
 import { RolesGateway } from '../admin.gateways';
 import { CatalogPermission, PermissionModule, Role } from '../admin.models';
-import { Badge } from '../ui/admin-badges';
 import { CloneRoleData, CloneRoleDialog } from './clone-role.dialog';
 import { filterCatalog, previewRole } from './role-preview';
 import { RolePreviewData, RolePreviewDialog } from './role-preview.dialog';
@@ -70,8 +74,12 @@ const ROLE_COLOURS = [
     MatProgressBarModule,
     MatSlideToggleModule,
     MatTooltipModule,
-    PageHeader,
-    Badge,
+    AlertBanner,
+    Breadcrumb,
+    Card,
+    EntityHeader,
+    HelpButton,
+    Pill,
   ],
   templateUrl: './role-editor.page.html',
   styleUrls: ['../admin.scss', './role-editor.page.scss'],
@@ -106,6 +114,10 @@ export class RoleEditorPage {
   });
 
   protected readonly isNew = computed(() => !this.id());
+  protected readonly crumbs = computed<Crumb[]>(() => [
+    { label: 'Roles', link: '/admin/roles' },
+    { label: this.isNew() ? 'New role' : (this.role()?.name ?? 'Role') },
+  ]);
   protected readonly canManageUsers = computed(() => this.auth.can('users.manage'));
   protected readonly readOnly = computed(() => this.role()?.is_system ?? false);
   private readonly held = computed(() => new Set(this.auth.user()?.permissions.company_wide ?? []));

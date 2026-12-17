@@ -38,8 +38,8 @@
   align-items: flex-start;
   gap: 6px;
   padding: 12px 16px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 8px;
+  border: 1px solid var(--app-rule);
+  border-radius: var(--app-card-radius);
 }
 .fitness__type {
   font: 500 13px/18px var(--app-font);
@@ -61,7 +61,9 @@
   font-size: 16px;
 }
 .block + .block {
-  margin-top: 28px;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--app-rule);
 }
 .notes {
   max-width: 320px;

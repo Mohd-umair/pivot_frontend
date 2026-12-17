@@ -19,13 +19,16 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { RouterLink } from '@angular/router';
 import { Observable, filter, switchMap } from 'rxjs';
 import { projectLabel } from '../../../shared/util/project-label';
 
 import { apiErrorMessage, apiFieldErrors } from '../../../shared/http/api-error';
 import { confirmAction } from '../../../shared/ui/confirm.dialog';
-import { PageHeader } from '../../../shared/ui/page-header';
+import { AlertBanner } from '../../../shared/ui/alert-banner';
+import { Breadcrumb, Crumb } from '../../../shared/ui/breadcrumb';
+import { Card } from '../../../shared/ui/card';
+import { EntityHeader, HeaderStat } from '../../../shared/ui/entity-header';
+import { HelpButton } from '../../../shared/ui/help/help-button';
 import { UsersGateway } from '../admin.gateways';
 import { AccessOptions, AdminUser, RoleAssignment } from '../admin.models';
 import { Badge, UserStatus } from '../ui/admin-badges';
@@ -62,15 +65,19 @@ function localToday(): string {
     FieldError,
     DatePipe,
     ReactiveFormsModule,
-    RouterLink,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
     MatProgressBarModule,
     MatTooltipModule,
-    PageHeader,
+    AlertBanner,
     Badge,
+    Breadcrumb,
+    Card,
+    EntityHeader,
+    HeaderStat,
+    HelpButton,
     UserStatus,
   ],
   templateUrl: './user-detail.page.html',
@@ -99,6 +106,13 @@ export class UserDetailPage {
 
   protected readonly isSelf = computed(() => this.user()?.is_self ?? false);
 
+  protected readonly crumbs = computed<Crumb[]>(() => [
+    { label: 'Users', link: '/admin/users' },
+    { label: this.user()?.name ?? 'User' },
+  ]);
+  protected readonly rolesInForce = computed(
+    () => (this.user()?.assignments ?? []).filter((a) => a.is_current && a.role.is_active).length,
+  );
   /** Current first, then scheduled, then expired; stable by role name. */
   protected readonly assignments = computed(() => {
     const rank = (a: RoleAssignment) => (a.is_current ? 0 : this.isScheduled(a) ? 1 : 2);

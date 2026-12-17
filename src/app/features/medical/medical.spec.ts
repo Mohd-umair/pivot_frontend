@@ -48,14 +48,13 @@ describe('medical labels', () => {
 });
 
 describe('ScreeningResultPill', () => {
-  it('shows an icon and a label, never colour alone', async () => {
+  it('shows the result in words, with the danger tone for unfit', async () => {
     const fixture = TestBed.createComponent(ScreeningResultPill);
     fixture.componentRef.setInput('result', 'unfit');
     await fixture.whenStable();
 
-    const pill = (fixture.nativeElement as HTMLElement).querySelector('.pill');
-    expect(pill?.getAttribute('data-tone')).toBe('overdue');
+    const pill = (fixture.nativeElement as HTMLElement).querySelector('app-pill');
+    expect(pill?.getAttribute('data-tone')).toBe('danger');
     expect(pill?.textContent).toContain('Unfit');
-    expect(pill?.querySelector('mat-icon')?.textContent?.trim()).toBe('block');
   });
 });

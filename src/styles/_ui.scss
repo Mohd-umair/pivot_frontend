@@ -61,8 +61,31 @@ html {
   margin-bottom: 16px;
 }
 .panel__title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   margin: 0;
   font: 600 16px/24px var(--app-font);
+}
+/* The card pattern: a thin line runs from the title to the header's action. */
+.panel__title::after {
+  content: '';
+  flex: 1 1 24px;
+  min-width: 24px;
+  height: 1px;
+  background: var(--app-rule);
+}
+.panel__header > .panel__title,
+.panel__header > :first-child:has(> .panel__title),
+.panel__header > :first-child:has(.panel__title) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.panel__header {
+  align-items: center;
+}
+.panel__header:has(.panel__subtitle) {
+  align-items: flex-start;
 }
 .panel__subtitle {
   margin: 2px 0 0;
@@ -143,6 +166,13 @@ html {
 }
 .data-table a.row-link:hover {
   text-decoration: underline;
+}
+
+/* AG Grid headers read like .data-table headings. */
+.ag-header-cell-text {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 /* --- small helpers --- */

@@ -13,6 +13,8 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 
 import { businessToday, displayDate } from '../../../shared/util/dates';
 import { Violation, WARNING_LABELS, WarningLevel } from '../hse.models';
+import { Card } from '../../../shared/ui/card';
+import { Pill } from '../../../shared/ui/pill';
 import { HseRecordDialog, HseSection, textOrNull } from './hse-base';
 import { FieldError } from '../../../shared/forms/field-error';
 
@@ -149,89 +151,92 @@ export class ViolationDialog extends HseRecordDialog<'violations'> {
 @Component({
   selector: 'app-violations-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule],
+  imports: [Card, Pill, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule],
   template: `
-    <div class="section-header">
-      <div>
-        <h3 class="section-title">Violations</h3>
-        <p class="section-subtitle">Safety violations and the warning given.</p>
-      </div>
+    <app-card
+      nested
+      title="Violations"
+      [subtitle]="isEmpty() ? null : 'Safety violations and the warning given.'"
+    >
+      @if (isEmpty()) {
+        <app-pill cardStatus>Nothing recorded yet</app-pill>
+      }
       @if (canEdit()) {
-        <button mat-stroked-button type="button" (click)="add()">
+        <button cardActions mat-stroked-button type="button" (click)="add()">
           <mat-icon>add</mat-icon>
           Record violation
         </button>
       }
-    </div>
 
-    @if (error(); as message) {
-      <div class="error-banner" role="alert">
-        <mat-icon aria-hidden="true">error</mat-icon>{{ message }}
-      </div>
-    }
-    @if (loading()) {
-      <mat-progress-bar mode="indeterminate" aria-label="Loading violations" />
-    } @else if (rows().length === 0) {
-      <p class="empty">No violations recorded.</p>
-    } @else {
-      <div class="table-wrap">
-        <table class="data-table">
-          <caption class="sr-only">
-            Violations
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Date</th>
-              <th scope="col">Violation</th>
-              <th scope="col">Warning</th>
-              <th scope="col">What happened</th>
-              <th scope="col">Reported by</th>
-              <th scope="col" class="actions"><span class="sr-only">Actions</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (v of rows(); track v.id) {
+      @if (error(); as message) {
+        <div class="error-banner" role="alert">
+          <mat-icon aria-hidden="true">error</mat-icon>{{ message }}
+        </div>
+      }
+      @if (loading()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Loading violations" />
+      } @else if (rows().length > 0) {
+        <div class="table-wrap">
+          <table class="data-table">
+            <caption class="sr-only">
+              Violations
+            </caption>
+            <thead>
               <tr>
-                <td>{{ date(v.occurred_on) }}</td>
-                <td>{{ v.violation_type.name }}</td>
-                <td>
-                  <span class="tag" [attr.data-level]="v.warning_level">
-                    <mat-icon aria-hidden="true">{{ levelIcons[v.warning_level] }}</mat-icon>
-                    {{ levelLabels[v.warning_level] }}
-                  </span>
-                </td>
-                <td>
-                  <div class="clamp" [title]="v.description ?? ''">{{ v.description ?? '—' }}</div>
-                </td>
-                <td>{{ v.reported_by ?? '—' }}</td>
-                <td class="actions">
-                  @if (canEdit()) {
-                    <button
-                      mat-icon-button
-                      type="button"
-                      (click)="edit(v)"
-                      aria-label="Edit violation"
-                      matTooltip="Edit"
-                    >
-                      <mat-icon>edit</mat-icon>
-                    </button>
-                    <button
-                      mat-icon-button
-                      type="button"
-                      (click)="remove(v, describe(v))"
-                      aria-label="Delete violation"
-                      matTooltip="Delete"
-                    >
-                      <mat-icon>delete</mat-icon>
-                    </button>
-                  }
-                </td>
+                <th scope="col">Date</th>
+                <th scope="col">Violation</th>
+                <th scope="col">Warning</th>
+                <th scope="col">What happened</th>
+                <th scope="col">Reported by</th>
+                <th scope="col" class="actions"><span class="sr-only">Actions</span></th>
               </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    }
+            </thead>
+            <tbody>
+              @for (v of rows(); track v.id) {
+                <tr>
+                  <td>{{ date(v.occurred_on) }}</td>
+                  <td>{{ v.violation_type.name }}</td>
+                  <td>
+                    <span class="tag" [attr.data-level]="v.warning_level">
+                      <mat-icon aria-hidden="true">{{ levelIcons[v.warning_level] }}</mat-icon>
+                      {{ levelLabels[v.warning_level] }}
+                    </span>
+                  </td>
+                  <td>
+                    <div class="clamp" [title]="v.description ?? ''">
+                      {{ v.description ?? '—' }}
+                    </div>
+                  </td>
+                  <td>{{ v.reported_by ?? '—' }}</td>
+                  <td class="actions">
+                    @if (canEdit()) {
+                      <button
+                        mat-icon-button
+                        type="button"
+                        (click)="edit(v)"
+                        aria-label="Edit violation"
+                        matTooltip="Edit"
+                      >
+                        <mat-icon>edit</mat-icon>
+                      </button>
+                      <button
+                        mat-icon-button
+                        type="button"
+                        (click)="remove(v, describe(v))"
+                        aria-label="Delete violation"
+                        matTooltip="Delete"
+                      >
+                        <mat-icon>delete</mat-icon>
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </app-card>
   `,
   styleUrls: ['../../admin/admin.scss', './hse-section.scss'],
 })

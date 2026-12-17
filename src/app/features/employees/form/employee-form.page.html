@@ -1,20 +1,10 @@
-@if (mode() === 'edit') {
-  <a class="back-link" [routerLink]="['/employees', id()]">
-    <mat-icon aria-hidden="true">arrow_back</mat-icon>
-    Back to profile
-  </a>
-} @else {
-  <a class="back-link" routerLink="/employees">
-    <mat-icon aria-hidden="true">arrow_back</mat-icon>
-    Employees
-  </a>
-}
+<app-breadcrumb [items]="crumbs()" />
 
 <app-page-header
   [title]="mode() === 'edit' ? 'Edit ' + (employee()?.full_name ?? 'employee') : 'Add employee'"
   [subtitle]="
     mode() === 'edit'
-      ? 'HR details. Documents and emergency contacts are edited on the profile tabs.'
+      ? 'HR details. Documents and emergency contacts are edited on the profile.'
       : 'A helmet tag and the project assignment are created automatically.'
   "
 />

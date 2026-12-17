@@ -1,11 +1,22 @@
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--app-card-gap);
+}
+app-breadcrumb {
+  margin-bottom: 0;
+}
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
 .editor {
   display: grid;
-  gap: 16px;
+  gap: var(--app-card-gap);
   grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr);
   align-items: start;
-}
-.editor .panel + .panel {
-  margin-top: 0;
 }
 @media (max-width: 1099.98px) {
   .editor {
@@ -143,9 +154,9 @@
   align-items: center;
   gap: 8px;
   padding: 12px 16px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 8px;
-  background: var(--mat-sys-surface);
+  border: 1px solid var(--app-card-border);
+  border-radius: var(--app-card-radius);
+  background: var(--app-card-bg);
 }
 .danger {
   --mat-button-text-label-text-color: var(--mat-sys-error);

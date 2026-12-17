@@ -1,7 +1,4 @@
-<a class="back-link" routerLink="/admin/users">
-  <mat-icon fontSet="material-symbols-rounded" aria-hidden="true">arrow_back</mat-icon>
-  All users
-</a>
+<app-breadcrumb [items]="crumbs()" />
 
 @if (loading() && !user()) {
   <mat-progress-bar mode="indeterminate" aria-label="Loading user" />
@@ -15,43 +12,51 @@
 }
 
 @if (user(); as u) {
-  <app-page-header [title]="u.name" [subtitle]="u.email">
-    <app-user-status [user]="u" />
-  </app-page-header>
+  <app-entity-header [title]="u.name">
+    <app-user-status headerBadges [user]="u" />
+    <span headerMeta>{{ u.email }}</span>
+    <div headerActions>
+      <app-help-button />
+    </div>
+    <app-header-stat label="Roles in force">{{ rolesInForce() }}</app-header-stat>
+    <app-header-stat label="Last sign-in">
+      @if (u.last_login_at) {
+        {{ u.last_login_at | date: 'dd-MMM-yyyy HH:mm' }}
+      } @else {
+        <span class="empty-value">Never</span>
+      }
+    </app-header-stat>
+    <app-header-stat label="Created">
+      {{ u.created_at ? (u.created_at | date: 'dd-MMM-yyyy') : '—' }}
+    </app-header-stat>
+  </app-entity-header>
 
   @if (isSelf()) {
-    <div class="info-banner" role="note">
-      <mat-icon fontSet="material-symbols-rounded" aria-hidden="true">info</mat-icon>
-      <span
-        >This is your own account. Another administrator must change your status, password or roles,
-        so nobody can lock themselves out or raise their own access.</span
-      >
-    </div>
+    <app-alert-banner
+      tone="info"
+      message="This is your own account. Another administrator must change your status, password or roles, so nobody can lock themselves out or raise their own access."
+    />
   }
 
   <div class="detail-grid">
-    <!-- Roles & projects -->
-    <section class="panel panel--flush" aria-labelledby="roles-title">
-      <header class="panel__header px-6 pt-5 !mb-3">
-        <div>
-          <h2 id="roles-title" class="panel__title">Roles &amp; projects</h2>
-          <p class="panel__subtitle">
-            A role applies on one project or on all projects, optionally between two dates.
-          </p>
-        </div>
-        <button
-          mat-stroked-button
-          type="button"
-          (click)="grantRole()"
-          [disabled]="isSelf() || !u.is_active || busy()"
-          [matTooltip]="
-            isSelf() ? 'You cannot change your own roles' : !u.is_active ? 'Reactivate first' : ''
-          "
-        >
-          <mat-icon fontSet="material-symbols-rounded">add</mat-icon>
-          Grant role
-        </button>
-      </header>
+    <app-card
+      title="Roles &amp; projects"
+      subtitle="A role applies on one project or on all projects, optionally between two dates."
+      flush
+    >
+      <button
+        cardActions
+        mat-stroked-button
+        type="button"
+        (click)="grantRole()"
+        [disabled]="isSelf() || !u.is_active || busy()"
+        [matTooltip]="
+          isSelf() ? 'You cannot change your own roles' : !u.is_active ? 'Reactivate first' : ''
+        "
+      >
+        <mat-icon fontSet="material-symbols-rounded">add</mat-icon>
+        Grant role
+      </button>
 
       @if (assignments().length === 0) {
         <p class="empty">No roles yet, so this user can sign in but sees nothing.</p>
@@ -134,14 +139,10 @@
           </table>
         </div>
       }
-    </section>
+    </app-card>
 
     <div class="side">
-      <!-- Profile -->
-      <section class="panel" aria-labelledby="profile-title">
-        <header class="panel__header">
-          <h2 id="profile-title" class="panel__title">Profile</h2>
-        </header>
+      <app-card title="Profile">
         <form [formGroup]="profile" (ngSubmit)="saveProfile()" novalidate>
           @if (profileError()) {
             <p role="alert" class="m-0 mb-3 text-sm" style="color: var(--mat-sys-error)">
@@ -179,24 +180,9 @@
             </button>
           </div>
         </form>
-      </section>
+      </app-card>
 
-      <!-- Account security -->
-      <section class="panel" aria-labelledby="security-title">
-        <header class="panel__header">
-          <h2 id="security-title" class="panel__title">Sign-in &amp; security</h2>
-        </header>
-        <dl class="facts">
-          <div>
-            <dt>Last sign-in</dt>
-            <dd>{{ u.last_login_at ? (u.last_login_at | date: 'dd-MMM-yyyy HH:mm') : 'Never' }}</dd>
-          </div>
-          <div>
-            <dt>Created</dt>
-            <dd>{{ u.created_at ? (u.created_at | date: 'dd-MMM-yyyy') : '—' }}</dd>
-          </div>
-        </dl>
-
+      <app-card title="Sign-in &amp; security">
         <div class="security-actions">
           @if (u.is_locked) {
             <div class="security-row">
@@ -245,7 +231,7 @@
             </button>
           </div>
         </div>
-      </section>
+      </app-card>
     </div>
   </div>
 }

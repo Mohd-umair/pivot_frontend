@@ -1,59 +1,29 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
 
+import { Pill, Tone } from '../../../shared/ui/pill';
 import { SCREENING_RESULT_LABELS, ScreeningResult } from '../medical.models';
 
-const META: Record<ScreeningResult, { icon: string; tone: string }> = {
-  fit: { icon: 'check_circle', tone: 'valid' },
-  fit_with_restrictions: { icon: 'warning', tone: 'due' },
-  unfit: { icon: 'block', tone: 'overdue' },
+const TONES: Record<ScreeningResult, Tone> = {
+  fit: 'success',
+  fit_with_restrictions: 'warning',
+  unfit: 'danger',
 };
 
-/** Fitness result: ALWAYS icon + label, using the status colours. */
+/** Fitness result as an <app-pill>: the label says it, colour only helps. */
 @Component({
   selector: 'app-screening-result',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatIconModule],
-  template: `
-    <span class="pill" [attr.data-tone]="meta().tone">
-      <mat-icon aria-hidden="true">{{ meta().icon }}</mat-icon>
-      {{ label() }}
-    </span>
-  `,
+  imports: [Pill],
+  template: `<app-pill [tone]="tone()">{{ label() }}</app-pill>`,
   styles: `
     :host {
       display: inline-flex;
       vertical-align: middle;
     }
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 2px 10px 2px 6px;
-      border-radius: 999px;
-      font: 500 12px/20px var(--app-font);
-      white-space: nowrap;
-      color: var(--c);
-      background: color-mix(in srgb, var(--c) 12%, transparent);
-    }
-    mat-icon {
-      width: 16px;
-      height: 16px;
-      font-size: 16px;
-    }
-    [data-tone='valid'] {
-      --c: var(--status-valid);
-    }
-    [data-tone='due'] {
-      --c: var(--status-due);
-    }
-    [data-tone='overdue'] {
-      --c: var(--status-overdue);
-    }
   `,
 })
 export class ScreeningResultPill {
   readonly result = input.required<ScreeningResult>();
-  protected readonly meta = computed(() => META[this.result()]);
+  protected readonly tone = computed(() => TONES[this.result()]);
   protected readonly label = computed(() => SCREENING_RESULT_LABELS[this.result()]);
 }

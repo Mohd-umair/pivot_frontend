@@ -1,3 +1,4 @@
+import { Breadcrumb, Crumb } from '../../../shared/ui/breadcrumb';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -22,7 +23,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { SelectSearch } from '../../../shared/ui/select-search.directive';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatStepper, MatStepperModule } from '@angular/material/stepper';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { Observable, catchError, concatMap, from, last, map, of, switchMap, toArray } from 'rxjs';
 
 import { ProjectContextService } from '../../../core/project/project-context.service';
@@ -72,10 +73,10 @@ const MAX_CONTACTS = 5;
   selector: 'app-employee-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    Breadcrumb,
     FieldError,
     ProjectLabelPipe,
     ReactiveFormsModule,
-    RouterLink,
     MatButtonModule,
     MatCheckboxModule,
     MatFormFieldModule,
@@ -137,6 +138,15 @@ export class EmployeeFormPage implements HasUnsavedChanges {
   protected readonly docNumberErrors = DOC_NUMBER_ERRORS;
 
   protected readonly employee = signal<Employee | null>(null);
+  protected readonly crumbs = computed<Crumb[]>(() =>
+    this.mode() === 'edit'
+      ? [
+          { label: 'Employees', link: '/employees' },
+          { label: this.employee()?.full_name ?? 'Employee', link: ['/employees', this.id()] },
+          { label: 'Edit' },
+        ]
+      : [{ label: 'Employees', link: '/employees' }, { label: 'Add employee' }],
+  );
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   /** Set while the document copies are uploaded after the employee was created. */

@@ -1,55 +1,37 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
+import { Pill, Tone as PillTone } from '../../../shared/ui/pill';
 import { projectLabel } from '../../../shared/util/project-label';
 
 import { AdminUser, RoleAssignment } from '../admin.models';
 
 type Tone = 'valid' | 'due' | 'overdue' | 'missing';
 
-/** Small status label: ALWAYS icon + text, colour only reinforces it. */
+const PILL_TONES: Record<Tone, PillTone> = {
+  valid: 'success',
+  due: 'warning',
+  overdue: 'danger',
+  missing: 'neutral',
+};
+
+/** Small status label, drawn as the shared <app-pill> (the words say it). */
 @Component({
   selector: 'app-badge',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatIconModule],
-  template: `<span class="badge" [attr.data-tone]="tone()"
-    ><mat-icon fontSet="material-symbols-rounded" aria-hidden="true">{{ icon() }}</mat-icon
-    >{{ label() }}</span
-  >`,
+  imports: [Pill],
+  template: `<app-pill [tone]="pillTone()" [attr.data-tone]="tone()">{{ label() }}</app-pill>`,
   styles: `
-    .badge {
+    :host {
       display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 1px 8px 1px 5px;
-      border-radius: 999px;
-      font: 500 12px/20px var(--app-font);
-      white-space: nowrap;
-      color: var(--c);
-      background: color-mix(in srgb, var(--c) 12%, transparent);
-    }
-    mat-icon {
-      width: 16px;
-      height: 16px;
-      font-size: 16px;
-    }
-    [data-tone='valid'] {
-      --c: var(--status-valid);
-    }
-    [data-tone='due'] {
-      --c: var(--status-due);
-    }
-    [data-tone='overdue'] {
-      --c: var(--status-overdue);
-    }
-    [data-tone='missing'] {
-      --c: var(--status-missing);
+      vertical-align: middle;
     }
   `,
 })
 export class Badge {
   readonly label = input.required<string>();
-  readonly icon = input.required<string>();
+  /** Kept for callers; pills show words only. */
+  readonly icon = input<string>('');
   readonly tone = input<Tone>('missing');
+  protected readonly pillTone = computed(() => PILL_TONES[this.tone()]);
 }
 
 /** Account status, in priority order: Inactive > Locked > Active. */

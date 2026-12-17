@@ -17,7 +17,9 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
 import { apiErrorMessage } from '../../../shared/http/api-error';
+import { Card } from '../../../shared/ui/card';
 import { confirmAction } from '../../../shared/ui/confirm.dialog';
+import { Pill } from '../../../shared/ui/pill';
 import { displayDate } from '../../../shared/util/dates';
 import { EmployeesGateway } from '../employees.gateway';
 import {
@@ -44,6 +46,8 @@ const REVEAL_SECONDS = 30;
   selector: 'app-documents-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    Card,
+    Pill,
     MatButtonModule,
     MatIconModule,
     MatProgressBarModule,
@@ -55,144 +59,137 @@ const REVEAL_SECONDS = 30;
   template: `
     <app-photo-panel [employee]="employee()" (changed)="changed.emit()" />
 
-    <div class="panel__header">
-      <div>
-        <h2 class="panel__title">Identity documents</h2>
-        <p class="panel__subtitle">
-          Numbers are masked.
-          @if (employee().abilities.view_sensitive) {
-            Showing a full number is recorded in the access log.
-          }
-        </p>
-      </div>
+    <app-card nested title="Identity documents" [subtitle]="subtitle()">
+      @if (!loading() && !error() && documents().length === 0) {
+        <app-pill cardStatus>Nothing recorded yet</app-pill>
+      }
       @if (employee().abilities.update && availableTypes().length > 0) {
-        <button mat-stroked-button type="button" (click)="add()">
+        <button cardActions mat-stroked-button type="button" (click)="add()">
           <mat-icon>add</mat-icon>
           Add document
         </button>
       }
-    </div>
 
-    @if (error(); as message) {
-      <div class="error-banner" role="alert">
-        <mat-icon aria-hidden="true">error</mat-icon>
-        {{ message }}
-      </div>
-    }
-    @if (loading()) {
-      <mat-progress-bar mode="indeterminate" aria-label="Loading documents" />
-    } @else if (documents().length === 0) {
-      <p class="empty">No identity documents recorded.</p>
-    } @else {
-      <div class="table-wrap">
-        <table class="data-table">
-          <caption class="sr-only">
-            Identity documents
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Document</th>
-              <th scope="col">Number</th>
-              <th scope="col">Issuer</th>
-              <th scope="col">Issued</th>
-              <th scope="col">Expires</th>
-              <th scope="col">Status</th>
-              <th scope="col">Copy</th>
-              <th scope="col" class="actions"><span class="sr-only">Actions</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (d of documents(); track d.id) {
+      @if (error(); as message) {
+        <div class="error-banner" role="alert">
+          <mat-icon aria-hidden="true">error</mat-icon>
+          {{ message }}
+        </div>
+      }
+      @if (loading()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Loading documents" />
+      } @else if (documents().length > 0) {
+        <div class="table-wrap">
+          <table class="data-table">
+            <caption class="sr-only">
+              Identity documents
+            </caption>
+            <thead>
               <tr>
-                <td>{{ labels[d.doc_type] }}</td>
-                <td class="mono">
-                  {{ revealed()[d.id] ?? d.number_masked }}
-                  @if (employee().abilities.view_sensitive) {
-                    @if (revealed()[d.id]) {
-                      <button
-                        mat-icon-button
-                        type="button"
-                        (click)="hide(d)"
-                        aria-label="Hide number"
-                        matTooltip="Hide"
-                      >
-                        <mat-icon>visibility_off</mat-icon>
-                      </button>
-                    } @else {
-                      <button
-                        mat-icon-button
-                        type="button"
-                        (click)="reveal(d)"
-                        [disabled]="revealing() === d.id"
-                        [attr.aria-label]="'Show full ' + labels[d.doc_type] + ' number'"
-                        matTooltip="Show full number (logged)"
-                      >
-                        <mat-icon>visibility</mat-icon>
-                      </button>
+                <th scope="col">Document</th>
+                <th scope="col">Number</th>
+                <th scope="col">Issuer</th>
+                <th scope="col">Issued</th>
+                <th scope="col">Expires</th>
+                <th scope="col">Status</th>
+                <th scope="col">Copy</th>
+                <th scope="col" class="actions"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (d of documents(); track d.id) {
+                <tr>
+                  <td>{{ labels[d.doc_type] }}</td>
+                  <td class="mono">
+                    {{ revealed()[d.id] ?? d.number_masked }}
+                    @if (employee().abilities.view_sensitive) {
+                      @if (revealed()[d.id]) {
+                        <button
+                          mat-icon-button
+                          type="button"
+                          (click)="hide(d)"
+                          aria-label="Hide number"
+                          matTooltip="Hide"
+                        >
+                          <mat-icon>visibility_off</mat-icon>
+                        </button>
+                      } @else {
+                        <button
+                          mat-icon-button
+                          type="button"
+                          (click)="reveal(d)"
+                          [disabled]="revealing() === d.id"
+                          [attr.aria-label]="'Show full ' + labels[d.doc_type] + ' number'"
+                          matTooltip="Show full number (logged)"
+                        >
+                          <mat-icon>visibility</mat-icon>
+                        </button>
+                      }
                     }
-                  }
-                </td>
-                <td>{{ d.provider ?? '—' }}</td>
-                <td>{{ date(d.issue_date) || '—' }}</td>
-                <td>{{ date(d.expiry_date) || '—' }}</td>
-                <td><app-compliance [status]="d.expiry_status ?? 'missing'" /></td>
-                <td>
-                  <app-file-cell
-                    [file]="d.file"
-                    [target]="{
-                      category: 'identity_document',
-                      employee: employee().id,
-                      record: d.id,
-                    }"
-                    [canView]="employee().abilities.view_sensitive"
-                    [canEdit]="employee().abilities.update"
-                    [what]="
-                      labels[d.doc_type].toLowerCase() + (twoSided(d.doc_type) ? ' front' : ' copy')
-                    "
-                    (changed)="afterChange()"
-                  />
-                  @if (twoSided(d.doc_type)) {
+                  </td>
+                  <td>{{ d.provider ?? '—' }}</td>
+                  <td>{{ date(d.issue_date) || '—' }}</td>
+                  <td>{{ date(d.expiry_date) || '—' }}</td>
+                  <td><app-compliance [status]="d.expiry_status ?? 'missing'" /></td>
+                  <td>
                     <app-file-cell
-                      [file]="d.back_file"
+                      [file]="d.file"
                       [target]="{
                         category: 'identity_document',
                         employee: employee().id,
                         record: d.id,
-                        side: 'back',
                       }"
                       [canView]="employee().abilities.view_sensitive"
                       [canEdit]="employee().abilities.update"
-                      [what]="labels[d.doc_type].toLowerCase() + ' back'"
+                      [what]="
+                        labels[d.doc_type].toLowerCase() +
+                        (twoSided(d.doc_type) ? ' front' : ' copy')
+                      "
                       (changed)="afterChange()"
                     />
-                  }
-                </td>
-                <td class="actions">
-                  @if (employee().abilities.update) {
-                    <button
-                      mat-icon-button
-                      type="button"
-                      (click)="edit(d)"
-                      [attr.aria-label]="'Edit ' + labels[d.doc_type]"
-                    >
-                      <mat-icon>edit</mat-icon>
-                    </button>
-                    <button
-                      mat-icon-button
-                      type="button"
-                      (click)="remove(d)"
-                      [attr.aria-label]="'Delete ' + labels[d.doc_type]"
-                    >
-                      <mat-icon>delete</mat-icon>
-                    </button>
-                  }
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    }
+                    @if (twoSided(d.doc_type)) {
+                      <app-file-cell
+                        [file]="d.back_file"
+                        [target]="{
+                          category: 'identity_document',
+                          employee: employee().id,
+                          record: d.id,
+                          side: 'back',
+                        }"
+                        [canView]="employee().abilities.view_sensitive"
+                        [canEdit]="employee().abilities.update"
+                        [what]="labels[d.doc_type].toLowerCase() + ' back'"
+                        (changed)="afterChange()"
+                      />
+                    }
+                  </td>
+                  <td class="actions">
+                    @if (employee().abilities.update) {
+                      <button
+                        mat-icon-button
+                        type="button"
+                        (click)="edit(d)"
+                        [attr.aria-label]="'Edit ' + labels[d.doc_type]"
+                      >
+                        <mat-icon>edit</mat-icon>
+                      </button>
+                      <button
+                        mat-icon-button
+                        type="button"
+                        (click)="remove(d)"
+                        [attr.aria-label]="'Delete ' + labels[d.doc_type]"
+                      >
+                        <mat-icon>delete</mat-icon>
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </app-card>
   `,
   styleUrl: '../../admin/admin.scss',
 })
@@ -214,6 +211,11 @@ export class DocumentsTab {
   protected readonly revealing = signal<string | null>(null);
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
 
+  protected readonly subtitle = computed(() =>
+    this.employee().abilities.view_sensitive
+      ? 'Numbers are masked. Showing a full number is recorded in the access log.'
+      : 'Numbers are masked.',
+  );
   protected readonly availableTypes = computed<DocumentType[]>(() => {
     const taken = new Set(this.documents().map((d) => d.doc_type));
     return (Object.keys(DOCUMENT_LABELS) as DocumentType[]).filter((t) => !taken.has(t));
