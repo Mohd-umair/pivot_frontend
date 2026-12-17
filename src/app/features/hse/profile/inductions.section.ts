@@ -15,11 +15,13 @@ import { addMonthsNoOverflow, businessToday, displayDate } from '../../../shared
 import { ComplianceBadge } from '../../employees/ui/employee-badges';
 import { INDUCTION_TYPE_LABELS, Induction, InductionType } from '../hse.models';
 import { HseRecordDialog, HseSection, textOrNull } from './hse-base';
+import { FieldError } from '../../../shared/forms/field-error';
 
 @Component({
   selector: 'app-induction-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    FieldError,
     ReactiveFormsModule,
     MatButtonModule,
     MatDialogModule,
@@ -52,11 +54,7 @@ import { HseRecordDialog, HseSection, textOrNull } from './hse-base';
                 Next refresher due {{ due }} (every {{ options().refresher_months }} months)
               }
             </mat-hint>
-            @if (form.controls.conducted_on.hasError('server')) {
-              <mat-error>{{ form.controls.conducted_on.getError('server') }}</mat-error>
-            } @else if (form.controls.conducted_on.invalid) {
-              <mat-error>Enter the date of the induction.</mat-error>
-            }
+            <mat-error appFieldError="Enter the date of the induction." />
           </mat-form-field>
           <mat-form-field>
             <mat-label>Conducted by (optional)</mat-label>

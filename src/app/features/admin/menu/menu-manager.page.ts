@@ -48,6 +48,7 @@ import {
   subtreeIds,
   toMoves,
 } from './menu-tree';
+import { FieldError } from '../../../shared/forms/field-error';
 
 type Target = 'route' | 'url';
 
@@ -66,6 +67,7 @@ const listId = (parentId: number | null) =>
   selector: 'app-menu-manager-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    FieldError,
     CdkDrag,
     CdkDragHandle,
     CdkDragPlaceholder,

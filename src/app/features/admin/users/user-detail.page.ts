@@ -36,6 +36,7 @@ import {
   GrantRoleDialog,
 } from './assignment.dialogs';
 import { TemporaryPasswordData, TemporaryPasswordDialog } from './temporary-password.dialog';
+import { FieldError } from '../../../shared/forms/field-error';
 
 interface AssignmentState {
   readonly label: string;
@@ -58,6 +59,7 @@ function localToday(): string {
   selector: 'app-user-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    FieldError,
     DatePipe,
     ReactiveFormsModule,
     RouterLink,

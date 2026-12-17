@@ -14,6 +14,7 @@ import { businessToday } from '../../../shared/util/dates';
 import { projectLabel } from '../../../shared/util/project-label';
 import { HseGateway } from '../hse.gateway';
 import { EmployeeRef, INDUCTION_TYPE_LABELS, InductionType } from '../hse.models';
+import { FieldError } from '../../../shared/forms/field-error';
 
 export interface SessionDialogData {
   /** Projects the user may record HSE data on. */
@@ -27,6 +28,7 @@ export interface SessionDialogData {
   selector: 'app-session-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    FieldError,
     ReactiveFormsModule,
     MatButtonModule,
     MatDialogModule,
@@ -55,11 +57,7 @@ export interface SessionDialogData {
               }
             </mat-select>
             <mat-hint>Every worker must be on this project.</mat-hint>
-            @if (form.controls.project.hasError('server')) {
-              <mat-error>{{ form.controls.project.getError('server') }}</mat-error>
-            } @else if (form.controls.project.invalid) {
-              <mat-error>Choose the project.</mat-error>
-            }
+            <mat-error appFieldError="Choose the project." />
           </mat-form-field>
           <div class="dialog-fields__row">
             <mat-form-field>
@@ -73,9 +71,7 @@ export interface SessionDialogData {
             <mat-form-field>
               <mat-label>Date</mat-label>
               <input matInput type="date" formControlName="conducted_on" [max]="today" />
-              @if (form.controls.conducted_on.hasError('server')) {
-                <mat-error>{{ form.controls.conducted_on.getError('server') }}</mat-error>
-              }
+              <mat-error appFieldError />
             </mat-form-field>
           </div>
           <mat-form-field>

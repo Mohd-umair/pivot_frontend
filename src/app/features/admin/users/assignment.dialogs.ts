@@ -22,6 +22,7 @@ import { apiErrorMessage } from '../../../shared/http/api-error';
 import { UsersGateway } from '../admin.gateways';
 import { AccessOptions, RoleAssignment } from '../admin.models';
 import { ProjectLabelPipe } from '../../../shared/util/project-label';
+import { FieldError } from '../../../shared/forms/field-error';
 
 /** End date must not be before the start date (both optional, yyyy-mm-dd compare lexically). */
 function datesInOrder(group: AbstractControl): ValidationErrors | null {
@@ -69,6 +70,7 @@ export interface GrantRoleData {
   selector: 'app-grant-role-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    FieldError,
     ProjectLabelPipe,
     ReactiveFormsModule,
     DateRangeFields,
@@ -101,9 +103,7 @@ export interface GrantRoleData {
               </mat-option>
             }
           </mat-select>
-          @if (form.controls.role.invalid) {
-            <mat-error>Choose a role.</mat-error>
-          }
+          <mat-error appFieldError="Choose a role." />
         </mat-form-field>
 
         <fieldset class="scope">
@@ -127,9 +127,7 @@ export interface GrantRoleData {
                 <mat-option [value]="p.id">{{ p | projectLabel }}</mat-option>
               }
             </mat-select>
-            @if (form.controls.project.invalid) {
-              <mat-error>Choose a project.</mat-error>
-            }
+            <mat-error appFieldError="Choose a project." />
           </mat-form-field>
         }
 

@@ -13,6 +13,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { businessToday, displayDate } from '../../../shared/util/dates';
 import { PPE_ISSUE_LABELS, PpeIssue, PpeIssueType, PpeLine } from '../hse.models';
 import { HseRecordDialog, HseSection, textOrNull } from './hse-base';
+import { FieldError } from '../../../shared/forms/field-error';
 
 const MAX_LINES = 30;
 
@@ -20,6 +21,7 @@ const MAX_LINES = 30;
   selector: 'app-ppe-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    FieldError,
     ReactiveFormsModule,
     MatButtonModule,
     MatDialogModule,
@@ -49,11 +51,7 @@ const MAX_LINES = 30;
             <mat-form-field>
               <mat-label>Issued on</mat-label>
               <input matInput type="date" formControlName="issued_on" [max]="today" />
-              @if (form.controls.issued_on.hasError('server')) {
-                <mat-error>{{ form.controls.issued_on.getError('server') }}</mat-error>
-              } @else if (form.controls.issued_on.invalid) {
-                <mat-error>Enter the issue date.</mat-error>
-              }
+              <mat-error appFieldError="Enter the issue date." />
             </mat-form-field>
           </div>
 
@@ -68,9 +66,7 @@ const MAX_LINES = 30;
                       <mat-option [value]="p.id">{{ p.name }}</mat-option>
                     }
                   </mat-select>
-                  @if (line.controls.item.hasError('server')) {
-                    <mat-error>{{ line.controls.item.getError('server') }}</mat-error>
-                  }
+                  <mat-error appFieldError />
                 </mat-form-field>
                 <mat-form-field class="line__qty">
                   <mat-label>Qty</mat-label>

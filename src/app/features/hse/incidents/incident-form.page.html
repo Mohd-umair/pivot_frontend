@@ -67,11 +67,7 @@
               disabled
             />
           }
-          @if (form.controls.project.hasError('server')) {
-            <mat-error>{{ form.controls.project.getError('server') }}</mat-error>
-          } @else if (form.controls.project.invalid) {
-            <mat-error>Choose the project.</mat-error>
-          }
+          <mat-error appFieldError="Choose the project." />
         </mat-form-field>
         <mat-form-field>
           <mat-label>Incident type</mat-label>
@@ -85,20 +81,12 @@
               >
             }
           </mat-select>
-          @if (form.controls.incident_type.hasError('server')) {
-            <mat-error>{{ form.controls.incident_type.getError('server') }}</mat-error>
-          } @else if (form.controls.incident_type.invalid) {
-            <mat-error>Choose the incident type.</mat-error>
-          }
+          <mat-error appFieldError="Choose the incident type." />
         </mat-form-field>
         <mat-form-field>
           <mat-label>Date and time (Dubai)</mat-label>
           <input matInput type="datetime-local" formControlName="occurred_at" />
-          @if (form.controls.occurred_at.hasError('server')) {
-            <mat-error>{{ form.controls.occurred_at.getError('server') }}</mat-error>
-          } @else if (form.controls.occurred_at.invalid) {
-            <mat-error>Enter when it happened.</mat-error>
-          }
+          <mat-error appFieldError="Enter when it happened." />
         </mat-form-field>
         <mat-form-field>
           <mat-label>Report no</mat-label>
@@ -106,9 +94,7 @@
           @if (isNew()) {
             <mat-hint>Leave empty to number it automatically</mat-hint>
           }
-          @if (form.controls.report_no.hasError('server')) {
-            <mat-error>{{ form.controls.report_no.getError('server') }}</mat-error>
-          }
+          <mat-error appFieldError />
         </mat-form-field>
         <mat-form-field class="span-2">
           <mat-label>Description</mat-label>

@@ -11,11 +11,13 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { safeReturnUrl } from '../../core/auth/auth.guards';
 import { AuthService } from '../../core/auth/auth.service';
 import { EnvRibbon } from '../../layout/env-ribbon';
+import { FieldError } from '../../shared/forms/field-error';
 
 @Component({
   selector: 'app-login-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    FieldError,
     ReactiveFormsModule,
     MatFormFieldModule,
     MatInputModule,
@@ -82,11 +84,10 @@ import { EnvRibbon } from '../../layout/env-ribbon';
                 maxlength="255"
                 required
               />
-              @if (form.controls.email.hasError('email')) {
-                <mat-error>Enter a valid email address</mat-error>
-              } @else if (form.controls.email.hasError('required')) {
-                <mat-error>Email is required</mat-error>
-              }
+              <mat-error
+                appFieldError
+                [messages]="{ email: 'Enter a valid email address', required: 'Email is required' }"
+              />
             </mat-form-field>
 
             <mat-form-field appearance="outline" class="w-full">
@@ -110,9 +111,7 @@ import { EnvRibbon } from '../../layout/env-ribbon';
                   showPassword() ? 'visibility_off' : 'visibility'
                 }}</mat-icon>
               </button>
-              @if (form.controls.password.hasError('required')) {
-                <mat-error>Password is required</mat-error>
-              }
+              <mat-error appFieldError="Password is required" />
             </mat-form-field>
 
             <button mat-flat-button type="submit" class="w-full !h-11 mt-2" [disabled]="loading()">

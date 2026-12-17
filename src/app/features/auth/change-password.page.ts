@@ -14,6 +14,7 @@ import { Router } from '@angular/router';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { PageHeader } from '../../shared/ui/page-header';
+import { FieldError } from '../../shared/forms/field-error';
 
 /** Mirrors the server policy (min 12, upper, lower, number, symbol); the server is authoritative. */
 function strongPassword(control: AbstractControl<string>): ValidationErrors | null {
@@ -32,7 +33,14 @@ function matchesPassword(group: AbstractControl): ValidationErrors | null {
 @Component({
   selector: 'app-change-password-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatButtonModule, PageHeader],
+  imports: [
+    FieldError,
+    ReactiveFormsModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatButtonModule,
+    PageHeader,
+  ],
   template: `
     <app-page-header
       title="Change password"
@@ -71,12 +79,12 @@ function matchesPassword(group: AbstractControl): ValidationErrors | null {
         <mat-hint
           >At least 12 characters with upper and lower case, a number and a symbol.</mat-hint
         >
-        @if (form.controls.password.hasError('weak')) {
-          <mat-error
-            >Too weak: at least 12 characters with upper and lower case, a number and a
-            symbol.</mat-error
-          >
-        }
+        <mat-error
+          appFieldError
+          [messages]="{
+            weak: 'Too weak: at least 12 characters with upper and lower case, a number and a symbol.',
+          }"
+        />
       </mat-form-field>
       <mat-form-field appearance="outline" class="w-full mt-4">
         <mat-label>Confirm new password</mat-label>

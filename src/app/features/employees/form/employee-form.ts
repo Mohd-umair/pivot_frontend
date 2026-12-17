@@ -14,9 +14,15 @@ import {
   isTwoSided,
 } from '../employees.models';
 import { FileSide } from '../../../shared/files/files.models';
+import { FieldErrorMessages } from '../../../shared/forms/field-error';
 
 /** Same rule as the API (StoreEmployeeRequest). */
 export const EMPLOYEE_NO_PATTERN = /^[A-Za-z0-9\-/]+$/;
+
+/** Field messages for the employee number (see FieldError). */
+export const EMPLOYEE_NO_ERRORS: FieldErrorMessages = {
+  pattern: 'Use letters, digits, "-" or "/" only.',
+};
 
 /** API field -> form path, for mapping 422 errors onto the stepper's controls. */
 export const SERVER_FIELD_PATHS: Readonly<Record<string, string>> = {

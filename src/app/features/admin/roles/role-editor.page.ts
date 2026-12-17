@@ -34,6 +34,7 @@ import { Badge } from '../ui/admin-badges';
 import { CloneRoleData, CloneRoleDialog } from './clone-role.dialog';
 import { filterCatalog, previewRole } from './role-preview';
 import { RolePreviewData, RolePreviewDialog } from './role-preview.dialog';
+import { FieldError } from '../../../shared/forms/field-error';
 
 /** Identity colours offered for roles (any #rrggbb is accepted). */
 const ROLE_COLOURS = [
@@ -58,6 +59,7 @@ const ROLE_COLOURS = [
   selector: 'app-role-editor-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    FieldError,
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
