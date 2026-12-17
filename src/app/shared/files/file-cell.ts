@@ -70,9 +70,11 @@ import { StoredFileMeta, UploadTarget, fileIcon, fileSize } from './files.models
             <button mat-menu-item type="button" (click)="upload(f)">
               <mat-icon>upload_file</mat-icon><span>Replace copy</span>
             </button>
-            <button mat-menu-item type="button" (click)="remove(f)">
-              <mat-icon>delete</mat-icon><span>Remove copy</span>
-            </button>
+            @if (removable()) {
+              <button mat-menu-item type="button" (click)="remove(f)">
+                <mat-icon>delete</mat-icon><span>Remove copy</span>
+              </button>
+            }
           }
         </mat-menu>
       }
@@ -122,6 +124,8 @@ export class FileCell {
   readonly target = input.required<UploadTarget>();
   readonly canView = input(false);
   readonly canEdit = input(false);
+  /** False for a mandatory copy (passport sides): it can be replaced, not removed. */
+  readonly removable = input(true);
   /** e.g. "passport copy", for labels and confirmations. */
   readonly what = input('copy');
   readonly changed = output();
