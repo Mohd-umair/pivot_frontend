@@ -115,6 +115,13 @@ const MAX_CONTACTS = 5;
   `,
   styleUrl: '../../admin/admin.scss',
   styles: `
+    .panel__header {
+      flex-wrap: wrap;
+    }
+    .panel__header > button {
+      flex: none;
+      white-space: nowrap;
+    }
     .primary {
       display: inline-flex;
       align-items: center;

@@ -69,17 +69,29 @@
   gap: 4px;
 }
 
-/* One page, sections stacked; no tabs. */
+/* Summary cards, then foldable sections with a one-line status; no tabs. */
 .profile-section {
   margin-top: 24px;
   scroll-margin-top: 16px;
 }
-.section-heading {
-  margin: 0 0 12px;
-  font: 600 17px/24px var(--app-font);
-}
-.history-body {
+.folds {
+  display: grid;
+  gap: 12px;
   margin-top: 16px;
+}
+/* Personal details: About and Emergency contacts side by side on wide screens. */
+.personal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.personal-grid .span-all {
+  grid-column: 1 / -1;
+}
+.personal-grid > .panel,
+.personal-grid > * {
+  margin-top: 0;
 }
 
 .cards {

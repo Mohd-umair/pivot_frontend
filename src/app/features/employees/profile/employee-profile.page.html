@@ -170,81 +170,110 @@
     </div>
   </section>
 
-  <section id="personal" class="profile-section" aria-labelledby="personal-title">
-    <h2 id="personal-title" class="section-heading">Personal details</h2>
-    <section class="panel">
-      <div class="panel__header">
-        <h2 class="panel__title">About</h2>
-        @if (e.abilities.update) {
-          <a mat-stroked-button [routerLink]="['/employees', e.id, 'edit']">
-            <mat-icon>edit</mat-icon>
-            Edit
-          </a>
-        }
-      </div>
-      <dl class="details details--wide">
-        <dt>Full name</dt>
-        <dd>{{ e.full_name }}</dd>
-        <dt>Employee no</dt>
-        <dd class="mono">{{ e.employee_no }}</dd>
-        <dt>Date of birth</dt>
-        <dd>{{ date(e.date_of_birth) || '—' }}</dd>
-        <dt>Nationality</dt>
-        <dd>{{ e.nationality?.name ?? '—' }}</dd>
-        <dt>Blood group</dt>
-        <dd>{{ e.blood_group ?? '—' }}</dd>
-        <dt>Previous engagement</dt>
-        <dd class="pre">{{ e.previous_engagement_note ?? '—' }}</dd>
-        <dt>Other information</dt>
-        <dd class="pre">{{ e.other_info ?? '—' }}</dd>
-      </dl>
-    </section>
-    <app-contacts-panel [employee]="e" (changed)="load()" />
-    <app-assignments-panel [employeeId]="e.id" [version]="assignmentsVersion()" />
-  </section>
-
-  <section id="training" class="profile-section" aria-labelledby="training-title">
-    <h2 id="training-title" class="section-heading">Induction &amp; training</h2>
-    <section class="panel">
-      <app-hse-tab [employee]="e" (changed)="load()" />
-    </section>
-  </section>
-
-  @if (canMedical()) {
-    <section id="health" class="profile-section" aria-labelledby="health-title">
-      <h2 id="health-title" class="section-heading">Health</h2>
-      <section class="panel">
-        <app-medical-tab [employee]="e" (changed)="load()" />
-      </section>
-    </section>
-  }
-
-  <section id="documents" class="profile-section" aria-label="ID documents">
-    <section class="panel">
-      <app-documents-tab [employee]="e" (changed)="load()" />
-    </section>
-  </section>
-
-  <section id="history" class="profile-section" aria-labelledby="history-title">
-    <section class="panel">
-      <div class="panel__header">
-        <h2 id="history-title" class="panel__title">Change history</h2>
-        <button
-          mat-button
-          type="button"
-          (click)="showHistory.set(!showHistory())"
-          [attr.aria-expanded]="showHistory()"
-          aria-controls="history-body"
-        >
-          <mat-icon>{{ showHistory() ? 'expand_less' : 'expand_more' }}</mat-icon>
-          {{ showHistory() ? 'Hide' : 'Show' }}
-        </button>
-      </div>
-      @if (showHistory()) {
-        <div id="history-body" class="history-body">
-          <app-history-tab [employeeId]="e.id" />
+  <div class="folds">
+    <app-profile-section
+      id="personal"
+      sectionId="personal"
+      title="Personal details"
+      [status]="personal()?.text ?? null"
+      [warn]="!!personal()?.warn"
+      [open]="isOpen('personal')"
+      (toggled)="toggle('personal')"
+    >
+      @if (isOpen('personal')) {
+        <div class="personal-grid">
+          <section class="panel">
+            <div class="panel__header">
+              <h3 class="panel__title">About</h3>
+              @if (e.abilities.update) {
+                <a mat-stroked-button [routerLink]="['/employees', e.id, 'edit']">
+                  <mat-icon>edit</mat-icon>
+                  Edit
+                </a>
+              }
+            </div>
+            <dl class="details">
+              <dt>Full name</dt>
+              <dd>{{ e.full_name }}</dd>
+              <dt>Employee no</dt>
+              <dd class="mono">{{ e.employee_no }}</dd>
+              <dt>Date of birth</dt>
+              <dd>{{ date(e.date_of_birth) || '—' }}</dd>
+              <dt>Nationality</dt>
+              <dd>{{ e.nationality?.name ?? '—' }}</dd>
+              <dt>Blood group</dt>
+              <dd>{{ e.blood_group ?? '—' }}</dd>
+              <dt>Previous engagement</dt>
+              <dd class="pre">{{ e.previous_engagement_note ?? '—' }}</dd>
+              <dt>Other information</dt>
+              <dd class="pre">{{ e.other_info ?? '—' }}</dd>
+            </dl>
+          </section>
+          <app-contacts-panel [employee]="e" (changed)="load()" />
+          <app-assignments-panel
+            class="span-all"
+            [employeeId]="e.id"
+            [version]="assignmentsVersion()"
+          />
         </div>
       }
-    </section>
-  </section>
+    </app-profile-section>
+
+    <app-profile-section
+      id="training"
+      sectionId="training"
+      title="Induction & training"
+      [status]="training()?.text ?? null"
+      [warn]="!!training()?.warn"
+      [open]="isOpen('training')"
+      (toggled)="toggle('training')"
+    >
+      @if (isOpen('training')) {
+        <app-hse-tab [employee]="e" (changed)="load()" />
+      }
+    </app-profile-section>
+
+    @if (canMedical()) {
+      <app-profile-section
+        id="health"
+        sectionId="health"
+        title="Health"
+        [status]="health()?.text ?? null"
+        [warn]="!!health()?.warn"
+        [open]="isOpen('health')"
+        (toggled)="toggle('health')"
+      >
+        @if (isOpen('health')) {
+          <app-medical-tab [employee]="e" (changed)="load()" />
+        }
+      </app-profile-section>
+    }
+
+    <app-profile-section
+      id="documents"
+      sectionId="documents"
+      title="ID documents"
+      [status]="documents()?.text ?? null"
+      [warn]="!!documents()?.warn"
+      [open]="isOpen('documents')"
+      (toggled)="toggle('documents')"
+    >
+      @if (isOpen('documents')) {
+        <app-documents-tab [employee]="e" (changed)="load()" />
+      }
+    </app-profile-section>
+
+    <app-profile-section
+      id="history"
+      sectionId="history"
+      title="Change history"
+      status="Who changed what, and when"
+      [open]="isOpen('history')"
+      (toggled)="toggle('history')"
+    >
+      @if (isOpen('history')) {
+        <app-history-tab [employeeId]="e.id" />
+      }
+    </app-profile-section>
+  </div>
 }

@@ -25,6 +25,7 @@ import { confirmAction } from '../../../shared/ui/confirm.dialog';
 import { displayDate, displayDateTime } from '../../../shared/util/dates';
 import { EmployeesGateway } from '../employees.gateway';
 import { CONTRACT_LABELS, ComplianceSummary, EMPTY_OPTIONS, Employee } from '../employees.models';
+import { AuthService } from '../../../core/auth/auth.service';
 import { ComplianceBadge, EmployeeStatusChip } from '../ui/employee-badges';
 import { TransferDialog, TransferDialogData, TransferDialogResult } from '../ui/transfer.dialog';
 import { AssignmentsPanel } from './assignments-panel';
@@ -35,42 +36,24 @@ import { HseTab } from '../../hse/profile/hse-tab';
 import { HelmetTagField } from '../../qr/helmet-tag-field';
 import { MedicalTab } from '../../medical/profile/medical-tab';
 import { ProjectLabelPipe } from '../../../shared/util/project-label';
-
-/** The profile's sections, top to bottom. Each is an element id on the page. */
-export const PROFILE_SECTIONS = [
-  'summary',
-  'personal',
-  'training',
-  'health',
-  'documents',
-  'history',
-] as const;
-export type ProfileSection = (typeof PROFILE_SECTIONS)[number];
-
-/** Old `?tab=` values (from when the profile had tabs), so saved links still work. */
-const LEGACY_TABS: Readonly<Record<string, ProfileSection>> = {
-  overview: 'summary',
-  hr: 'personal',
-  hse: 'training',
-  medical: 'health',
-  documents: 'documents',
-  history: 'history',
-};
-
-/** Reads `?section=` (or a legacy `?tab=`) into a known section, else null. */
-export function sectionFromQuery(
-  section: string | null,
-  tab: string | null,
-): ProfileSection | null {
-  if (section && (PROFILE_SECTIONS as readonly string[]).includes(section)) {
-    return section as ProfileSection;
-  }
-  return (tab && LEGACY_TABS[tab]) || null;
-}
+import { ProfileSectionCard } from './profile-section';
+import {
+  FoldingSection,
+  OpenSectionsStore,
+  documentsStatus,
+  healthStatus,
+  missingPartsLabel,
+  personalStatus,
+  sectionFromQuery,
+  sectionsNeedingAction,
+  trainingStatus,
+} from './profile-sections';
 
 /**
- * Employee profile: header card, then every section on one page (no tabs, no
- * department names). Buttons follow the API's `abilities`.
+ * Employee profile: header card, the summary cards, then foldable sections
+ * with a one-line status each (no tabs, no department names). Sections open
+ * when this user has something to do there, when the link names them, or
+ * when the user opened them before. Buttons follow the API's `abilities`.
  */
 @Component({
   selector: 'app-employee-profile-page',
@@ -91,6 +74,7 @@ export function sectionFromQuery(
     HseTab,
     HelmetTagField,
     MedicalTab,
+    ProfileSectionCard,
   ],
   templateUrl: './employee-profile.page.html',
   styleUrls: ['../../admin/admin.scss', './employee-profile.page.scss'],
@@ -121,15 +105,27 @@ export class EmployeeProfilePage {
     const a = this.employee()?.abilities;
     return !!a && (a.medical_view || a.medical_summary);
   });
-  /** Change history loads only when opened. */
-  protected readonly showHistory = signal(false);
+  private readonly auth = inject(AuthService);
+  private readonly remembered = new OpenSectionsStore(
+    localStorage,
+    this.auth.user()?.id ?? 'anonymous',
+  );
+
+  /** Open sections. A folded section renders (and loads) nothing. */
+  private readonly openSections = signal<ReadonlySet<FoldingSection>>(new Set());
+  /** The employee the open set was worked out for; a reload after a save keeps it. */
+  private openFor: string | null = null;
+
+  protected readonly personal = computed(() => this.withEmployee(personalStatus));
+  protected readonly training = computed(() => this.withEmployee(trainingStatus));
+  protected readonly health = computed(() => this.withEmployee(healthStatus));
+  protected readonly documents = computed(() => this.withEmployee(documentsStatus));
 
   /** Section asked for in the link (`?section=` or a legacy `?tab=`), scrolled to once. */
   private readonly target = toSignal(
     this.route.queryParamMap.pipe(map((q) => sectionFromQuery(q.get('section'), q.get('tab')))),
     { initialValue: null },
   );
-  private scrolledFor: string | null = null;
 
   private readonly options = toSignal(
     this.gateway.options().pipe(catchError(() => of(EMPTY_OPTIONS))),
@@ -151,7 +147,7 @@ export class EmployeeProfilePage {
         this.employee.set(e);
         this.error.set(null);
         this.loading.set(false);
-        this.scrollToTarget(id);
+        this.initSections(e);
       },
       error: (err: unknown) => {
         this.error.set(apiErrorMessage(err, 'Could not load this employee.'));
@@ -164,13 +160,42 @@ export class EmployeeProfilePage {
     return missingPartsLabel(c);
   }
 
-  /** On the first load of an employee, jump to the section the link named. */
-  private scrollToTarget(id: string): void {
-    const section = this.target();
-    if (!section || this.scrolledFor === id) return;
-    this.scrolledFor = id;
-    if (section === 'history') this.showHistory.set(true);
-    afterNextRender(() => document.getElementById(section)?.scrollIntoView({ block: 'start' }), {
+  protected isOpen(section: FoldingSection): boolean {
+    return this.openSections().has(section);
+  }
+
+  /** Open or fold a section, and remember the choice for this user's next profiles. */
+  protected toggle(section: FoldingSection): void {
+    const next = new Set(this.openSections());
+    if (next.has(section)) next.delete(section);
+    else next.add(section);
+    this.openSections.set(next);
+    const kept = new Set(this.remembered.read());
+    if (next.has(section)) kept.add(section);
+    else kept.delete(section);
+    this.remembered.write([...kept]);
+  }
+
+  private withEmployee<T>(fn: (e: Employee) => T): T | null {
+    const e = this.employee();
+    return e ? fn(e) : null;
+  }
+
+  /**
+   * First load of an employee: open what the user opened before, the first
+   * section that needs their action, and the section the link names (scrolled to).
+   */
+  private initSections(e: Employee): void {
+    if (this.openFor === e.id) return;
+    this.openFor = e.id;
+    const target = this.target();
+    const open = new Set<FoldingSection>(this.remembered.read());
+    const first = sectionsNeedingAction(e)[0];
+    if (first) open.add(first);
+    if (target && target !== 'summary') open.add(target);
+    this.openSections.set(open);
+    if (!target) return;
+    afterNextRender(() => document.getElementById(target)?.scrollIntoView({ block: 'start' }), {
       injector: this.injector,
     });
   }
@@ -217,14 +242,4 @@ export class EmployeeProfilePage {
         });
       });
   }
-}
-
-/** Plain names of the parts of the record still to fill in, or 'None'. */
-export function missingPartsLabel(c: ComplianceSummary): string {
-  const parts = [
-    c.missing_hr && 'Personal details',
-    c.missing_hse && 'Induction & training',
-    c.missing_medical && 'Health',
-  ];
-  return parts.filter((p): p is string => !!p).join(', ') || 'None';
 }

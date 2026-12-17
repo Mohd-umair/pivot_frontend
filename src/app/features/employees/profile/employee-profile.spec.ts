@@ -1,23 +1,69 @@
 import { describe, expect, it } from 'vitest';
 
-import { ComplianceSummary } from '../employees.models';
-import { missingPartsLabel, sectionFromQuery } from './employee-profile.page';
+import { ComplianceSummary, Employee } from '../employees.models';
+import {
+  OpenSectionsStore,
+  documentsStatus,
+  missingPartsLabel,
+  personalStatus,
+  sectionFromQuery,
+  sectionsNeedingAction,
+  trainingStatus,
+} from './profile-sections';
 
-const compliance = (missing: Partial<ComplianceSummary>): ComplianceSummary => ({
-  induction_status: 'missing',
-  last_induction_on: null,
-  next_refresher_due: null,
+const compliance = (over: Partial<ComplianceSummary> = {}): ComplianceSummary => ({
+  induction_status: 'valid',
+  last_induction_on: '2026-12-01',
+  next_refresher_due: '2027-12-01',
   certificate_status: null,
   nearest_certificate_expiry: null,
-  id_status: 'missing',
+  id_status: 'valid',
   nearest_id_expiry: null,
   missing_hr: false,
   missing_hse: false,
   missing_medical: false,
-  ...missing,
+  ...over,
 });
 
-describe('profile sections', () => {
+const NONE = {
+  update: false,
+  delete: false,
+  view_sensitive: false,
+  hse_edit: false,
+  qr_manage: false,
+  medical_view: false,
+  medical_edit: false,
+  medical_summary: false,
+};
+
+const employee = (over: Partial<Employee> = {}): Employee =>
+  ({
+    id: '01J',
+    employee_no: '10017',
+    full_name: 'Test Worker',
+    contract_type: 'LABOUR',
+    status: 'active',
+    blood_group: null,
+    joining_date: null,
+    position: null,
+    project: null,
+    compliance: compliance(),
+    date_of_birth: null,
+    nationality: null,
+    department: null,
+    previous_engagement_note: null,
+    other_info: null,
+    photo: null,
+    helmet_tag: null,
+    primary_contact: { contact_name: 'Ram', relationship: null, phone: '050' },
+    counts: { documents: 2, contacts: 1 },
+    created_at: null,
+    updated_at: null,
+    abilities: NONE,
+    ...over,
+  }) as Employee;
+
+describe('sectionFromQuery', () => {
   it('reads ?section= first', () => {
     expect(sectionFromQuery('health', 'hse')).toBe('health');
   });
@@ -35,16 +81,84 @@ describe('profile sections', () => {
   });
 });
 
-describe('missingPartsLabel', () => {
-  it('uses plain names, never department names', () => {
-    const label = missingPartsLabel(
-      compliance({ missing_hr: true, missing_hse: true, missing_medical: true }),
-    );
-    expect(label).toBe('Personal details, Induction & training, Health');
-    expect(label).not.toMatch(/\bHR\b|\bHSE\b|Medical/);
+describe('section status lines', () => {
+  it('never uses department names', () => {
+    const c = compliance({ missing_hr: true, missing_hse: true, missing_medical: true });
+    const e = employee({ compliance: c });
+    for (const text of [
+      missingPartsLabel(c),
+      personalStatus(e).text,
+      trainingStatus(e).text,
+      documentsStatus(e).text,
+    ]) {
+      expect(text).not.toMatch(/\bHR\b|\bHSE\b|Medical/);
+    }
+    expect(missingPartsLabel(c)).toBe('Personal details, Induction & training, Health');
   });
 
-  it('says None when nothing is missing', () => {
-    expect(missingPartsLabel(compliance({}))).toBe('None');
+  it('flags a missing induction and no emergency contact', () => {
+    const e = employee({
+      primary_contact: null,
+      compliance: compliance({ induction_status: 'missing' }),
+    });
+    expect(trainingStatus(e)).toEqual({
+      text: 'Induction missing · No certificates',
+      warn: true,
+    });
+    expect(personalStatus(e).text).toContain('No emergency contact');
+    expect(personalStatus(e).warn).toBe(true);
+  });
+
+  it('is calm when everything is in date', () => {
+    const e = employee();
+    expect(trainingStatus(e).warn).toBe(false);
+    expect(documentsStatus(e)).toEqual({ text: '2 documents · ID in date', warn: false });
+  });
+});
+
+describe('sectionsNeedingAction', () => {
+  const pending = employee({
+    primary_contact: null,
+    compliance: compliance({ induction_status: 'missing', missing_medical: true }),
+  });
+
+  it('opens only sections this user can act on', () => {
+    expect(sectionsNeedingAction(pending)).toEqual([]);
+    expect(sectionsNeedingAction({ ...pending, abilities: { ...NONE, hse_edit: true } })).toEqual([
+      'training',
+    ]);
+    expect(
+      sectionsNeedingAction({ ...pending, abilities: { ...NONE, medical_edit: true } }),
+    ).toEqual(['health']);
+  });
+
+  it('opens nothing when nothing is pending', () => {
+    const all = { ...NONE, update: true, hse_edit: true, medical_edit: true };
+    expect(sectionsNeedingAction(employee({ abilities: all }))).toEqual([]);
+  });
+});
+
+describe('OpenSectionsStore', () => {
+  const memory = () => {
+    const data = new Map<string, string>();
+    return {
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => void data.set(k, v),
+    };
+  };
+
+  it('remembers per user and drops unknown values', () => {
+    const storage = memory();
+    new OpenSectionsStore(storage, 'u1').write(['training', 'history']);
+    expect(new OpenSectionsStore(storage, 'u1').read()).toEqual(['training', 'history']);
+    expect(new OpenSectionsStore(storage, 'u2').read()).toEqual([]);
+    storage.setItem('ir.profile.open.u3', '["summary","nope","health"]');
+    expect(new OpenSectionsStore(storage, 'u3').read()).toEqual(['health']);
+  });
+
+  it('survives broken storage', () => {
+    const storage = memory();
+    storage.setItem('ir.profile.open.u1', '{not json');
+    expect(new OpenSectionsStore(storage, 'u1').read()).toEqual([]);
   });
 });
