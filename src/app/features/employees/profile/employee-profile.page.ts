@@ -259,7 +259,7 @@ export class EmployeeProfilePage {
         width: '480px',
         data: {
           options: this.options(),
-          employees: [{ id: e.id, label: e.full_name, projectId: e.project?.id ?? null }],
+          employees: [{ id: e.id, label: e.full_name, project: e.project ?? null }],
         },
       })
       .afterClosed()

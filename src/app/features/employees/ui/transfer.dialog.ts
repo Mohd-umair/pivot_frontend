@@ -13,12 +13,17 @@ import { apiErrorMessage } from '../../../shared/http/api-error';
 import { businessToday } from '../../../shared/util/dates';
 import { EmployeesGateway } from '../employees.gateway';
 import { EmployeeOptions, ProjectRef, TransferPayload } from '../employees.models';
-import { ProjectLabelPipe } from '../../../shared/util/project-label';
+import { ProjectLabelPipe, projectLabel, projectShort } from '../../../shared/util/project-label';
 
 export interface TransferDialogData {
   readonly options: EmployeeOptions;
   /** One employee (profile) or several (bulk action on the list). */
-  readonly employees: readonly { id: string; label: string; projectId: string | null }[];
+  readonly employees: readonly {
+    id: string;
+    label: string;
+    /** Current project, shown read-only as "From project". */
+    project: ProjectRef | null;
+  }[];
 }
 
 export interface TransferDialogResult {
@@ -62,6 +67,13 @@ export interface TransferDialogResult {
             <p class="dialog-error" role="alert">{{ message }}</p>
           }
           <mat-form-field>
+            <mat-label>From project</mat-label>
+            <input matInput [value]="from().label" disabled />
+            @if (from().hint; as hint) {
+              <mat-hint>{{ hint }}</mat-hint>
+            }
+          </mat-form-field>
+          <mat-form-field>
             <mat-label>New project</mat-label>
             <mat-select formControlName="project" required>
               @for (p of projects(); track p.id) {
@@ -97,9 +109,29 @@ export class TransferDialog {
   private readonly gateway = inject(EmployeesGateway);
 
   protected readonly count = computed(() => this.data.employees.length);
-  protected readonly projects = computed<readonly ProjectRef[]>(() =>
-    this.data.options.projects.filter((p) => p.can_edit),
-  );
+  /** Distinct current projects of the employees being moved (null = no project). */
+  private readonly currentProjects = computed(() => {
+    const byId = new Map<string | null, ProjectRef | null>();
+    for (const e of this.data.employees) byId.set(e.project?.id ?? null, e.project);
+    return [...byId.values()];
+  });
+
+  /** "From project": one project, or "Multiple projects (n)" with a short list. */
+  protected readonly from = computed<{ label: string; hint: string | null }>(() => {
+    const list = this.currentProjects();
+    if (list.length === 1) return { label: projectLabel(list[0]) || 'No project', hint: null };
+    const names = list.map((p) => (p ? projectShort(p) : 'No project'));
+    const shown = names.slice(0, 3).join(', ');
+    const more = names.length > 3 ? ` and ${names.length - 3} more` : '';
+    return { label: `Multiple projects (${list.length})`, hint: shown + more };
+  });
+
+  /** Projects the user may move people to, minus the one they are all on now. */
+  protected readonly projects = computed<readonly ProjectRef[]>(() => {
+    const list = this.currentProjects();
+    const sameId = list.length === 1 ? (list[0]?.id ?? null) : null;
+    return this.data.options.projects.filter((p) => p.can_edit && p.id !== sameId);
+  });
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
 

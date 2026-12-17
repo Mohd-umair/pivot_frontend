@@ -575,7 +575,7 @@ export class EmployeesPage {
           employees: rows.map((r) => ({
             id: r.id,
             label: `${r.full_name} (${r.employee_no})`,
-            projectId: r.project?.id ?? null,
+            project: r.project ?? null,
           })),
         },
       })
