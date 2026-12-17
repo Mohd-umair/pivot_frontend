@@ -1,3 +1,4 @@
+import { Breadcrumb, Crumb } from '../../../shared/ui/breadcrumb';
 import { formatDate } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -95,6 +96,7 @@ function toDubaiLocal(iso: string): string {
   selector: 'app-incident-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    Breadcrumb,
     HelpButton,
     FieldError,
     ReactiveFormsModule,
@@ -139,6 +141,14 @@ export class IncidentFormPage {
   );
 
   protected readonly isNew = computed(() => !this.id());
+  protected readonly crumbs = computed<Crumb[]>(() => [
+    { label: 'Incidents', link: '/incidents' },
+    {
+      label: this.isNew()
+        ? 'Report incident'
+        : `Incident ${this.incident()?.report_no ?? ''}`.trim(),
+    },
+  ]);
   protected readonly editable = computed(() =>
     this.isNew() ? true : (this.incident()?.abilities.update ?? false),
   );
