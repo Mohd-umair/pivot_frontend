@@ -1,4 +1,23 @@
-<app-page-header title="Dashboard" [subtitle]="subtitle()" />
+<p class="crumbs">Induction records · Overview</p>
+<app-page-header title="Dashboard" [subtitle]="subtitle()">
+  @if (canExport()) {
+    <button
+      mat-stroked-button
+      type="button"
+      (click)="exportReport()"
+      [disabled]="reports.isBusy('compliance')"
+    >
+      <mat-icon fontSet="material-symbols-rounded">download</mat-icon>
+      {{ reports.isBusy('compliance') ? 'Preparing…' : 'Export report' }}
+    </button>
+  }
+  @if (showHse() && canRecord()) {
+    <a mat-flat-button routerLink="/inductions" [queryParams]="{ status: 'missing' }">
+      <mat-icon fontSet="material-symbols-rounded">add</mat-icon>
+      Record induction
+    </a>
+  }
+</app-page-header>
 
 @if (loading() && !summary()) {
   <mat-progress-bar mode="indeterminate" aria-label="Loading dashboard" />
@@ -14,99 +33,215 @@
 }
 
 @if (summary(); as s) {
-  <section aria-label="Key figures" class="kpi-grid">
-    <app-kpi-card
-      label="Active employees"
-      icon="groups"
-      [value]="s.active_employees"
-      [hint]="s.projects + (s.projects === 1 ? ' project' : ' projects')"
-    />
+  @if (showHse() && s.compliance.induction_missing > 0) {
+    <section class="banner" role="status" aria-labelledby="banner-title">
+      <span class="banner__icon" aria-hidden="true">
+        <mat-icon fontSet="material-symbols-rounded">warning</mat-icon>
+      </span>
+      <div class="banner__text">
+        <h2 id="banner-title" class="banner__title">
+          {{ s.compliance.induction_missing | number }} of {{ s.active_employees | number }} active
+          employees have no induction recorded
+        </h2>
+        <p class="banner__body">
+          Compliance can't be tracked until induction records are added for these workers.
+        </p>
+      </div>
+      <div class="banner__actions">
+        @if (canImport()) {
+          <a mat-stroked-button class="banner__secondary" routerLink="/import">Import records</a>
+        }
+        <a
+          mat-flat-button
+          class="banner__primary"
+          routerLink="/inductions"
+          [queryParams]="{ status: 'missing' }"
+          >View employees</a
+        >
+      </div>
+    </section>
+  }
+
+  <div class="top-grid" [class.top-grid--single]="!showHse()">
     @if (showHse()) {
-      <app-kpi-card
-        label="Induction in date"
-        icon="verified_user"
-        tone="valid"
-        [value]="s.compliance.induction_valid_percent"
-        suffix="%"
-        hint="Valid or due soon"
-        unavailableHint="No active employees"
-      />
-      <app-kpi-card
-        label="Refresher due soon"
-        icon="schedule"
+      @if (compliance(); as c) {
+        <section class="card compliance" aria-labelledby="compliance-title">
+          <header class="card__header">
+            <div>
+              <h2 id="compliance-title" class="card__title">Induction compliance</h2>
+              <p class="card__subtitle">Valid or due soon, across active employees</p>
+            </div>
+            @if (c.badge; as b) {
+              <span class="badge" [attr.data-tone]="b.tone">{{ b.label }}</span>
+            }
+          </header>
+
+          <p class="compliance__figure">
+            <span class="compliance__percent">{{ formatPercent(c.percent) }}</span>
+            <span class="compliance__of"
+              >{{ c.inDate | number }} of {{ s.active_employees | number }} employees</span
+            >
+          </p>
+
+          <div
+            class="stack stack--lg"
+            role="img"
+            [attr.aria-label]="'Induction status: ' + rowLabel(c)"
+          >
+            @for (seg of c.segments; track seg.status) {
+              <span
+                class="stack__seg"
+                [attr.data-status]="seg.status"
+                [style.flex-grow]="seg.count"
+              ></span>
+            } @empty {
+              <span class="stack__seg stack__seg--empty"></span>
+            }
+          </div>
+
+          <ul class="status-boxes" role="list">
+            @for (st of statusOrder; track st) {
+              <li class="status-box">
+                <span class="legend__swatch" [attr.data-status]="st" aria-hidden="true"></span>
+                <span class="status-box__name">{{ statusMeta[st].label }}</span>
+                <span class="status-box__value">{{ c.counts[st] | number }}</span>
+              </li>
+            }
+          </ul>
+
+          <footer class="card__footer">
+            <span
+              >{{ s.active_employees | number }} active employees · {{ s.projects | number }}
+              {{ s.projects === 1 ? 'project' : 'projects' }}</span
+            >
+            @if (c.counts.missing > 0) {
+              <a class="link" routerLink="/inductions" [queryParams]="{ status: 'missing' }"
+                >See who's missing →</a
+              >
+            }
+          </footer>
+        </section>
+      }
+
+      @if (tiles(); as t) {
+        <app-stat-tile
+          label="Refresher due soon"
+          icon="schedule"
+          tone="due"
+          [value]="s.compliance.refresher_due_soon"
+          [badge]="t.refresherDue"
+          [hint]="
+            s.compliance.refresher_due_soon ? 'Book a refresher session' : 'No refreshers coming up'
+          "
+        />
+        <app-stat-tile
+          label="Refresher overdue"
+          icon="error"
+          tone="overdue"
+          [value]="s.compliance.refresher_overdue"
+          [badge]="t.refresherOverdue"
+          [hint]="s.compliance.refresher_overdue ? 'Past the refresher date' : 'Nobody is overdue'"
+        />
+        <app-stat-tile
+          label="Certificates expiring"
+          icon="workspace_premium"
+          tone="info"
+          [value]="s.compliance.certificates_expiring"
+          [badge]="t.certificates"
+          [hint]="(s.compliance.certificates_expired | number) + ' expired'"
+        />
+      }
+    }
+    @if (tiles(); as t) {
+      <app-stat-tile
+        label="IDs expiring"
+        icon="badge"
         tone="due"
-        [value]="s.compliance.refresher_due_soon"
-      />
-      <app-kpi-card
-        label="Refresher overdue"
-        icon="error"
-        tone="overdue"
-        [value]="s.compliance.refresher_overdue"
-      />
-      <app-kpi-card
-        label="No induction recorded"
-        icon="help"
-        tone="missing"
-        [value]="s.compliance.induction_missing"
-      />
-      <app-kpi-card
-        label="Certificates expiring"
-        icon="workspace_premium"
-        tone="due"
-        [value]="s.compliance.certificates_expiring"
-        [hint]="s.compliance.certificates_expired + ' expired'"
+        [value]="s.compliance.ids_expiring"
+        [badge]="t.ids"
+        [hint]="(s.compliance.ids_expired | number) + ' expired'"
       />
     }
-    <app-kpi-card
-      label="IDs expiring"
-      icon="badge"
-      tone="due"
-      [value]="s.compliance.ids_expiring"
-      [hint]="s.compliance.ids_expired + ' expired'"
-    />
-  </section>
+  </div>
 
-  <div class="chart-grid" [class.chart-grid--single]="!showHse()">
+  <div class="bottom-grid" [class.bottom-grid--single]="!showHse()">
     @if (showHse()) {
       <!-- Induction status by project: part-to-whole per category -> 100% stacked bars, status colours -->
-      <section class="panel viz-root" aria-labelledby="by-project-title">
-        <header class="panel__header">
+      <section class="card card--flush viz-root" aria-labelledby="by-project-title">
+        <header class="card__header card__header--pad">
           <div>
-            <h2 id="by-project-title" class="panel__title">Induction compliance by project</h2>
-            <p class="panel__subtitle">
+            <h2 id="by-project-title" class="card__title">Compliance by project</h2>
+            <p class="card__subtitle">
               Share of active workers per status · largest projects first
             </p>
-          </div>
-          <mat-button-toggle-group
-            hideSingleSelectionIndicator
-            [value]="projectView()"
-            (change)="projectView.set($event.value)"
-            aria-label="Chart or table view"
-          >
-            <mat-button-toggle value="chart">Chart</mat-button-toggle>
-            <mat-button-toggle value="table">Table</mat-button-toggle>
-          </mat-button-toggle-group>
-        </header>
-
-        @if (projectRows().length === 0) {
-          <p class="empty">No active employees to show.</p>
-        } @else if (projectView() === 'chart') {
-          @if (inductionTotals(); as t) {
             <ul class="legend legend--inline" role="list" aria-label="Legend">
               @for (st of statusOrder; track st) {
                 <li>
                   <span class="legend__swatch" [attr.data-status]="st" aria-hidden="true"></span>
-                  <mat-icon class="legend__icon" [attr.data-status]="st" aria-hidden="true">{{
-                    statusMeta[st].icon
-                  }}</mat-icon>
                   <span class="legend__name">{{ statusMeta[st].label }}</span>
-                  <span class="legend__value">{{ t[st] | number }}</span>
                 </li>
               }
             </ul>
-          }
-          <ul class="bars" role="list">
-            @for (r of projectRows(); track r.project_public_id) {
+          </div>
+          <mat-button-toggle-group
+            hideSingleSelectionIndicator
+            class="view-toggle"
+            [value]="projectView()"
+            (change)="projectView.set($event.value)"
+            aria-label="Table or chart view"
+          >
+            <mat-button-toggle value="table">Table</mat-button-toggle>
+            <mat-button-toggle value="chart">Chart</mat-button-toggle>
+          </mat-button-toggle-group>
+        </header>
+
+        @if (projectRows().length === 0) {
+          <p class="empty card__header--pad">No active employees to show.</p>
+        } @else if (projectView() === 'table') {
+          <div class="table-scroll">
+            <table class="project-table">
+              <caption class="sr-only">
+                Induction compliance by project
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Project</th>
+                  <th scope="col" class="num">Workers</th>
+                  <th scope="col" class="mix-col">Status mix</th>
+                  <th scope="col" class="num">In date</th>
+                  <th scope="col" class="num">Missing</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (r of visibleProjectRows(); track r.project_public_id) {
+                  <tr>
+                    <th scope="row" class="project-name" [title]="r | projectLabel">
+                      {{ r | projectLabel }}
+                    </th>
+                    <td class="num">{{ r.employees | number }}</td>
+                    <td class="mix-col">
+                      <span class="stack" role="img" [attr.aria-label]="rowLabel(r)">
+                        @for (seg of r.segments; track seg.status) {
+                          <span
+                            class="stack__seg"
+                            [attr.data-status]="seg.status"
+                            [style.flex-grow]="seg.count"
+                          ></span>
+                        }
+                      </span>
+                    </td>
+                    <td class="num" [class.num--good]="(r.inDate ?? 0) > 0">
+                      {{ formatPercent(r.inDate) }}
+                    </td>
+                    <td class="num">{{ r.induction.missing | number }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <ul class="bars card__header--pad" role="list">
+            @for (r of visibleProjectRows(); track r.project_public_id) {
               <li
                 class="bar-row"
                 tabindex="0"
@@ -147,45 +282,38 @@
               </li>
             }
           </ul>
-        } @else {
-          <div class="table-scroll">
-            <table class="data-table">
-              <caption class="sr-only">
-                Induction compliance by project
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Project</th>
-                  <th scope="col" class="num">Workers</th>
-                  @for (st of statusOrder; track st) {
-                    <th scope="col" class="num">{{ statusMeta[st].label }}</th>
-                  }
-                </tr>
-              </thead>
-              <tbody>
-                @for (r of projectRows(); track r.project_public_id) {
-                  <tr>
-                    <td>{{ r | projectLabel }}</td>
-                    <td class="num">{{ r.employees | number }}</td>
-                    @for (st of statusOrder; track st) {
-                      <td class="num">{{ r.induction[st] | number }}</td>
-                    }
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
+        }
+
+        @if (projectRows().length > 0) {
+          <footer class="card__footer card__footer--pad">
+            <span
+              >Showing {{ visibleProjectRows().length | number }} of
+              {{ projectRows().length | number }}
+              {{ projectRows().length === 1 ? 'project' : 'projects' }}</span
+            >
+            @if (projectRows().length > visibleProjectRows().length) {
+              <button type="button" class="link" (click)="showAllProjects.set(true)">
+                View all projects →
+              </button>
+            } @else if (showAllProjects()) {
+              <button type="button" class="link" (click)="showAllProjects.set(false)">
+                Show fewer
+              </button>
+            }
+          </footer>
         }
       </section>
     }
 
     <div class="side-col">
+      <app-needs-action [alerts]="alerts()" [showHse]="showHse()" />
+
       <!-- Labour vs Staff: 2-part share of a whole -> donut with legend + direct values -->
-      <section class="panel viz-root" aria-labelledby="split-title">
-        <header class="panel__header">
+      <section class="card viz-root" aria-labelledby="split-title">
+        <header class="card__header">
           <div>
-            <h2 id="split-title" class="panel__title">Labour vs Staff</h2>
-            <p class="panel__subtitle">Active employees by contract</p>
+            <h2 id="split-title" class="card__title">Workforce mix</h2>
+            <p class="card__subtitle">Active employees by contract</p>
           </div>
         </header>
 
@@ -213,31 +341,30 @@
                   />
                 }
               </g>
-              <text x="60" y="58" class="donut__total">{{ split().total | number }}</text>
+              <text x="60" y="60" class="donut__total">{{ split().total | number }}</text>
               <text x="60" y="74" class="donut__caption">employees</text>
             </svg>
-            <ul class="legend" role="list">
+            <ul class="mix-legend" role="list">
               <li>
                 <span class="legend__swatch legend__swatch--s1" aria-hidden="true"></span>
-                <span class="legend__name">Labour</span>
-                <span class="legend__value"
-                  >{{ split().labour | number }} ·
-                  {{ split().labourShare | percent: '1.0-0' }}</span
+                <span class="mix-legend__name">Labour</span>
+                <span class="mix-legend__value">{{ split().labour | number }}</span>
+                <span class="mix-legend__share"
+                  >{{ split().labourShare | percent: '1.0-0' }} of workforce</span
                 >
               </li>
               <li>
                 <span class="legend__swatch legend__swatch--s2" aria-hidden="true"></span>
-                <span class="legend__name">Staff</span>
-                <span class="legend__value"
-                  >{{ split().staff | number }} · {{ split().staffShare | percent: '1.0-0' }}</span
+                <span class="mix-legend__name">Staff</span>
+                <span class="mix-legend__value">{{ split().staff | number }}</span>
+                <span class="mix-legend__share"
+                  >{{ split().staffShare | percent: '1.0-0' }} of workforce</span
                 >
               </li>
             </ul>
           </div>
         }
       </section>
-
-      <app-needs-action [alerts]="alerts()" [showHse]="showHse()" />
     </div>
   </div>
 }

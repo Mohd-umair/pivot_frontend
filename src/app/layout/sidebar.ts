@@ -152,12 +152,30 @@ import { MenuNode, containsUrl, flattenGroups } from '../core/menu/menu.models';
     </ng-template>
   `,
   styles: `
+    /* Light text on the navy sidebar (shell). */
+    :host {
+      display: block;
+      --mat-list-list-item-label-text-color: var(--app-nav-fg);
+      --mat-list-list-item-leading-icon-color: var(--app-nav-fg);
+      --mat-list-list-item-trailing-icon-color: var(--app-nav-fg);
+      --mat-list-list-item-hover-label-text-color: #fff;
+      --mat-list-list-item-hover-leading-icon-color: #fff;
+      --mat-list-list-item-hover-state-layer-color: #fff;
+      --mat-list-list-item-focus-state-layer-color: #fff;
+      --mat-list-list-item-label-text-weight: 500;
+      --mat-divider-color: var(--app-nav-divider);
+    }
+    mat-nav-list a[mat-list-item] {
+      margin: 0 12px;
+      width: auto;
+      border-radius: 8px;
+    }
     .nav-section-title {
-      padding: 12px 24px 4px;
+      padding: 16px 24px 6px;
       font: 600 11px/16px var(--app-font);
-      letter-spacing: 0.06em;
+      letter-spacing: 0.08em;
       text-transform: uppercase;
-      color: var(--mat-sys-on-surface-variant);
+      color: var(--app-nav-muted);
     }
     .nav-nested {
       padding-inline-start: 16px;
@@ -170,13 +188,14 @@ import { MenuNode, containsUrl, flattenGroups } from '../core/menu/menu.models';
       height: 20px;
     }
     .nav-active {
-      background: var(--mat-sys-secondary-container);
-      --mat-list-list-item-label-text-color: var(--mat-sys-on-secondary-container);
-      --mat-list-list-item-leading-icon-color: var(--mat-sys-on-secondary-container);
+      background: var(--app-nav-active-bg);
+      --mat-list-list-item-label-text-color: #fff;
+      --mat-list-list-item-leading-icon-color: #fff;
+      --mat-list-list-item-label-text-weight: 600;
     }
     .nav-group-active {
-      --mat-list-list-item-label-text-color: var(--mat-sys-on-secondary-container);
-      --mat-list-list-item-leading-icon-color: var(--mat-sys-on-secondary-container);
+      --mat-list-list-item-label-text-color: #fff;
+      --mat-list-list-item-leading-icon-color: #fff;
     }
   `,
 })

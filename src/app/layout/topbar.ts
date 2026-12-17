@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { MatBadgeModule } from '@angular/material/badge';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
@@ -45,11 +45,15 @@ import { ProjectLabelPipe } from '../shared/util/project-label';
         <mat-icon fontSet="material-symbols-rounded">menu</mat-icon>
       </button>
 
-      <img
-        src="brand/pivot-logo.png"
-        alt="Pivot Engineering & General Contracting"
-        class="h-7 ml-2 mr-6 hidden sm:block"
-      />
+      @if (showLogo()) {
+        <img
+          src="brand/pivot-logo.png"
+          alt="Pivot Engineering & General Contracting"
+          class="h-7 ml-2 mr-6 hidden sm:block"
+        />
+      } @else {
+        <span class="w-2"></span>
+      }
 
       @if (auth.can('employees.view')) {
         <form class="search hidden md:flex" role="search" (submit)="search($event, query)">
@@ -179,6 +183,8 @@ export class Topbar {
   private readonly router = inject(Router);
 
   readonly toggleMenu = output();
+  /** The logo lives in the sidebar on desktop; on mobile the drawer is hidden, so show it here. */
+  readonly showLogo = input(true);
 
   protected initials(): string {
     const name = this.auth.user()?.name ?? '';

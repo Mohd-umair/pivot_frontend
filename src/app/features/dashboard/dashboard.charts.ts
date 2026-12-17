@@ -72,3 +72,46 @@ export function donutArcs(
     return arc;
   });
 }
+
+/** A small coloured badge: tone picks the status colour. */
+export interface Badge {
+  readonly label: string;
+  readonly tone: 'valid' | 'due' | 'overdue';
+}
+
+/**
+ * Induction compliance thresholds (share of active workers whose induction is
+ * valid or due soon). Change them here; the badge and banner follow.
+ */
+export const COMPLIANCE_THRESHOLDS = { onTrack: 90, attention: 60 } as const;
+
+export function complianceBadge(percent: number | null): Badge | null {
+  if (percent === null) return null;
+  if (percent >= COMPLIANCE_THRESHOLDS.onTrack) return { label: 'On track', tone: 'valid' };
+  if (percent >= COMPLIANCE_THRESHOLDS.attention) return { label: 'Needs attention', tone: 'due' };
+  return { label: 'Critical', tone: 'overdue' };
+}
+
+/** Badge for a "something is expiring" tile: expired beats due soon beats on track. */
+export function expiryBadge(dueSoon: number, overdue = 0, overdueWord = 'expired'): Badge {
+  if (overdue > 0) return { label: `${overdue} ${overdueWord}`, tone: 'overdue' };
+  if (dueSoon > 0) return { label: `${dueSoon} due soon`, tone: 'due' };
+  return { label: 'On track', tone: 'valid' };
+}
+
+/** Share in percent; keeps small but non-zero shares visible (0.01%, not 0%). */
+export function percentOf(part: number, total: number): number | null {
+  if (total <= 0) return null;
+  return (part * 100) / total;
+}
+
+export function formatPercent(percent: number | null): string {
+  if (percent === null) return '—';
+  if (percent === 0 || percent === 100) return `${percent}%`;
+  const digits = percent < 1 ? 2 : percent < 10 ? 1 : 0;
+  const rounded = Number(percent.toFixed(digits));
+  // Never round a non-zero share down to 0% or a partial share up to 100%.
+  if (rounded === 0) return `<${(1 / 10 ** digits).toFixed(digits)}%`;
+  if (rounded === 100) return '>99%';
+  return `${rounded.toLocaleString('en-US', { maximumFractionDigits: digits })}%`;
+}

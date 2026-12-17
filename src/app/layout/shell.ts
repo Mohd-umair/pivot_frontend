@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatSidenavModule } from '@angular/material/sidenav';
-import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 
 import { IdleTimeoutService } from '../core/auth/idle-timeout.service';
@@ -18,15 +18,15 @@ import { Sidebar } from './sidebar';
 import { Topbar } from './topbar';
 
 /**
- * Authenticated app frame: top bar + collapsible sidebar + content.
+ * Authenticated app frame: full-height navy sidebar (brand + menu) beside
+ * the top bar and content.
  * Under 1024 px the sidebar becomes an overlay drawer.
  */
 @Component({
   selector: 'app-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatSidenavModule, RouterOutlet, Sidebar, Topbar],
+  imports: [MatSidenavModule, RouterLink, RouterOutlet, Sidebar, Topbar],
   template: `
-    <app-topbar (toggleMenu)="toggle()" />
     <mat-sidenav-container class="shell-container">
       <mat-sidenav
         [mode]="isMobile() ? 'over' : 'side'"
@@ -35,9 +35,20 @@ import { Topbar } from './topbar';
         [class.collapsed]="!isMobile() && collapsed()"
         class="shell-sidenav"
       >
+        <a
+          routerLink="/dashboard"
+          class="brand"
+          [class.brand--collapsed]="!isMobile() && collapsed()"
+        >
+          <span class="brand__name">{{ !isMobile() && collapsed() ? 'P' : 'PIVOT' }}</span>
+          @if (isMobile() || !collapsed()) {
+            <span class="brand__tagline">Engineering &amp; General Contracting</span>
+          }
+        </a>
         <app-sidebar [collapsed]="!isMobile() && collapsed()" />
       </mat-sidenav>
       <mat-sidenav-content>
+        <app-topbar [showLogo]="isMobile()" (toggleMenu)="toggle()" />
         <main id="main-content" class="mx-auto max-w-[1600px] p-4 md:p-6">
           <router-outlet />
         </main>
@@ -58,11 +69,42 @@ import { Topbar } from './topbar';
       min-height: 0;
       background: var(--mat-sys-surface-container-low);
     }
+    /* Dark navy sidebar in both themes; the brand sits on top of it. */
     .shell-sidenav {
       width: 248px;
-      border-right: 1px solid var(--mat-sys-outline-variant);
-      background: var(--mat-sys-surface);
+      border-right: 0;
+      border-radius: 0;
+      background: var(--app-nav-bg);
+      color: var(--app-nav-fg);
       transition: width 150ms ease;
+    }
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin: 0 16px;
+      padding: 24px 8px 16px;
+      border-bottom: 1px solid var(--app-nav-divider);
+      color: #fff;
+      text-decoration: none;
+    }
+    .brand--collapsed {
+      align-items: center;
+      margin: 0 8px;
+      padding-inline: 0;
+    }
+    .brand__name {
+      font: 700 26px/1 var(--app-font);
+      letter-spacing: 0.18em;
+    }
+    .brand--collapsed .brand__name {
+      letter-spacing: 0;
+    }
+    .brand__tagline {
+      font: 600 10px/14px var(--app-font);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--app-nav-muted);
     }
     .shell-sidenav.collapsed {
       width: 72px;
