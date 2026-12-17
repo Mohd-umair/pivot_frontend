@@ -89,7 +89,7 @@ export abstract class HseSection<K extends RecordKind> {
   protected remove(record: EmployeeRecordKinds[K]['row'], what: string): void {
     confirmAction(this.dialog, {
       title: `Delete this ${this.noun}?`,
-      message: `${what} will be removed from this worker's HSE record. It is kept in the audit log.`,
+      message: `${what} will be removed from this worker's record. It is kept in the audit log.`,
       confirmLabel: 'Delete',
       destructive: true,
     })

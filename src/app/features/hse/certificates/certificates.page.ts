@@ -128,7 +128,7 @@ const VALUES = ['valid', 'due_soon', 'overdue', 'no_expiry'] as const;
                       <a
                         class="row-link"
                         [routerLink]="['/employees', e.id]"
-                        [queryParams]="{ tab: 'hse' }"
+                        [queryParams]="{ section: 'training' }"
                         >{{ e.full_name }}</a
                       >
                     }

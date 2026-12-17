@@ -9,7 +9,6 @@ import {
   signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { RouterLink } from '@angular/router';
@@ -128,21 +127,14 @@ export class EmployeeIncidents {
   }
 }
 
-export const HSE_SECTIONS = [
-  { key: 'induction', label: 'Induction', icon: 'school' },
-  { key: 'training', label: 'Training', icon: 'workspace_premium' },
-  { key: 'ppe', label: 'PPE', icon: 'hard_hat' },
-  { key: 'violations', label: 'Violations', icon: 'gpp_maybe' },
-  { key: 'incidents', label: 'Incidents', icon: 'emergency' },
-] as const;
-export type HseSectionKey = (typeof HSE_SECTIONS)[number]['key'];
-
-/** The profile's HSE tab: one sub-section at a time. */
+/**
+ * The profile's induction & training part: every list stacked on one page
+ * (induction, certificates, PPE, violations, incidents), no sub-tabs.
+ */
 @Component({
   selector: 'app-hse-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    MatButtonToggleModule,
     MatIconModule,
     CertificatesSection,
     EmployeeIncidents,
@@ -151,69 +143,35 @@ export type HseSectionKey = (typeof HSE_SECTIONS)[number]['key'];
     ViolationsSection,
   ],
   template: `
-    <div class="hse-nav">
-      <mat-button-toggle-group
-        hideSingleSelectionIndicator
-        [value]="section()"
-        (change)="section.set($event.value)"
-        aria-label="HSE section"
-      >
-        @for (s of sections; track s.key) {
-          <mat-button-toggle [value]="s.key">
-            <mat-icon aria-hidden="true">{{ s.icon }}</mat-icon>
-            {{ s.label }}
-          </mat-button-toggle>
-        }
-      </mat-button-toggle-group>
-      @if (!employee().abilities.hse_edit) {
-        <span class="read-only"><mat-icon aria-hidden="true">visibility</mat-icon>Read only</span>
-      }
-    </div>
-
-    @switch (section()) {
-      @case ('induction') {
-        <app-inductions-section [employee]="employee()" (changed)="changed.emit()" />
-      }
-      @case ('training') {
-        <app-certificates-section [employee]="employee()" (changed)="changed.emit()" />
-      }
-      @case ('ppe') {
-        <app-ppe-section [employee]="employee()" (changed)="changed.emit()" />
-      }
-      @case ('violations') {
-        <app-violations-section [employee]="employee()" (changed)="changed.emit()" />
-      }
-      @case ('incidents') {
-        <app-employee-incidents [employee]="employee()" />
-      }
+    @if (!employee().abilities.hse_edit) {
+      <p class="read-only"><mat-icon aria-hidden="true">visibility</mat-icon>Read only</p>
     }
+    <div class="stack">
+      <app-inductions-section [employee]="employee()" (changed)="changed.emit()" />
+      <app-certificates-section [employee]="employee()" (changed)="changed.emit()" />
+      <app-ppe-section [employee]="employee()" (changed)="changed.emit()" />
+      <app-violations-section [employee]="employee()" (changed)="changed.emit()" />
+      <app-employee-incidents [employee]="employee()" />
+    </div>
   `,
   styles: `
     :host {
       display: block;
     }
-    .hse-nav {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 20px;
+    .stack > * {
+      display: block;
     }
-    mat-button-toggle-group {
-      flex-wrap: wrap;
-    }
-    mat-button-toggle mat-icon {
-      width: 18px;
-      height: 18px;
-      font-size: 18px;
-      margin-right: 6px;
-      vertical-align: -4px;
+    .stack > * + * {
+      margin-top: 20px;
+      padding-top: 20px;
+      border-top: 1px solid var(--mat-sys-outline-variant);
     }
     .read-only {
-      display: inline-flex;
+      display: flex;
       align-items: center;
+      justify-content: flex-end;
       gap: 4px;
+      margin: 0 0 8px;
       font-size: 12px;
       color: var(--mat-sys-on-surface-variant);
     }
@@ -227,7 +185,4 @@ export type HseSectionKey = (typeof HSE_SECTIONS)[number]['key'];
 export class HseTab {
   readonly employee = input.required<Employee>();
   readonly changed = output();
-
-  protected readonly sections = HSE_SECTIONS;
-  protected readonly section = signal<HseSectionKey>('induction');
 }

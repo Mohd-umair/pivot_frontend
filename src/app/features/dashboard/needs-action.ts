@@ -13,8 +13,8 @@ interface ActionList {
   readonly icon: string;
   readonly link: string;
   readonly query: Record<string, string>;
-  /** Profile tab the worker link opens. */
-  readonly tab: string;
+  /** Profile section the worker link scrolls to. */
+  readonly section: string;
 }
 
 const ACTION_LISTS: readonly ActionList[] = [
@@ -24,7 +24,7 @@ const ACTION_LISTS: readonly ActionList[] = [
     icon: 'error',
     link: '/inductions',
     query: { status: 'overdue' },
-    tab: 'hse',
+    section: 'training',
   },
   {
     key: 'refresher_due_soon',
@@ -32,7 +32,7 @@ const ACTION_LISTS: readonly ActionList[] = [
     icon: 'schedule',
     link: '/inductions',
     query: { status: 'due_soon' },
-    tab: 'hse',
+    section: 'training',
   },
   {
     key: 'certificates',
@@ -40,7 +40,7 @@ const ACTION_LISTS: readonly ActionList[] = [
     icon: 'workspace_premium',
     link: '/certificates',
     query: {},
-    tab: 'hse',
+    section: 'training',
   },
   {
     key: 'ids',
@@ -48,7 +48,7 @@ const ACTION_LISTS: readonly ActionList[] = [
     icon: 'badge',
     link: '/employees',
     query: {},
-    tab: 'documents',
+    section: 'documents',
   },
 ];
 
@@ -94,7 +94,7 @@ const ACTION_LISTS: readonly ActionList[] = [
                         <a
                           class="items__who"
                           [routerLink]="['/employees', e.id]"
-                          [queryParams]="{ tab: l.tab }"
+                          [queryParams]="{ section: l.section }"
                           >{{ e.full_name }}</a
                         >
                       }

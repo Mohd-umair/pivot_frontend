@@ -47,7 +47,6 @@ export function historyValue(field: string, value: HistoryValue): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatButtonModule, MatIconModule, MatProgressBarModule],
   template: `
-    <h2 class="panel__title history-title">Change history</h2>
     @if (error(); as message) {
       <div class="error-banner" role="alert">{{ message }}</div>
     }
@@ -97,9 +96,6 @@ export function historyValue(field: string, value: HistoryValue): string {
   `,
   styleUrl: '../../admin/admin.scss',
   styles: `
-    .panel__title.history-title {
-      margin-bottom: 16px;
-    }
     .timeline {
       margin: 0;
       padding: 0;

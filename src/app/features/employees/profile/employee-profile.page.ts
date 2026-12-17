@@ -2,6 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -15,7 +17,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { MatTabsModule } from '@angular/material/tabs';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, map, of } from 'rxjs';
 
@@ -35,10 +36,42 @@ import { HelmetTagField } from '../../qr/helmet-tag-field';
 import { MedicalTab } from '../../medical/profile/medical-tab';
 import { ProjectLabelPipe } from '../../../shared/util/project-label';
 
-export const PROFILE_TABS = ['overview', 'hr', 'hse', 'medical', 'documents', 'history'] as const;
-export type ProfileTab = (typeof PROFILE_TABS)[number];
+/** The profile's sections, top to bottom. Each is an element id on the page. */
+export const PROFILE_SECTIONS = [
+  'summary',
+  'personal',
+  'training',
+  'health',
+  'documents',
+  'history',
+] as const;
+export type ProfileSection = (typeof PROFILE_SECTIONS)[number];
 
-/** Employee profile: header card + tabs. Buttons follow the API's `abilities`. */
+/** Old `?tab=` values (from when the profile had tabs), so saved links still work. */
+const LEGACY_TABS: Readonly<Record<string, ProfileSection>> = {
+  overview: 'summary',
+  hr: 'personal',
+  hse: 'training',
+  medical: 'health',
+  documents: 'documents',
+  history: 'history',
+};
+
+/** Reads `?section=` (or a legacy `?tab=`) into a known section, else null. */
+export function sectionFromQuery(
+  section: string | null,
+  tab: string | null,
+): ProfileSection | null {
+  if (section && (PROFILE_SECTIONS as readonly string[]).includes(section)) {
+    return section as ProfileSection;
+  }
+  return (tab && LEGACY_TABS[tab]) || null;
+}
+
+/**
+ * Employee profile: header card, then every section on one page (no tabs, no
+ * department names). Buttons follow the API's `abilities`.
+ */
 @Component({
   selector: 'app-employee-profile-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -49,7 +82,6 @@ export type ProfileTab = (typeof PROFILE_TABS)[number];
     MatIconModule,
     MatMenuModule,
     MatProgressBarModule,
-    MatTabsModule,
     AssignmentsPanel,
     ComplianceBadge,
     ContactsPanel,
@@ -70,6 +102,7 @@ export class EmployeeProfilePage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
 
   /** Route param (ULID). */
   readonly id = input.required<string>();
@@ -88,17 +121,15 @@ export class EmployeeProfilePage {
     const a = this.employee()?.abilities;
     return !!a && (a.medical_view || a.medical_summary);
   });
-  protected readonly tabs = computed<ProfileTab[]>(() =>
-    PROFILE_TABS.filter((t) => t !== 'medical' || this.canMedical()),
-  );
+  /** Change history loads only when opened. */
+  protected readonly showHistory = signal(false);
 
-  private readonly tabParam = toSignal(
-    this.route.queryParamMap.pipe(map((q) => q.get('tab') as ProfileTab | null)),
+  /** Section asked for in the link (`?section=` or a legacy `?tab=`), scrolled to once. */
+  private readonly target = toSignal(
+    this.route.queryParamMap.pipe(map((q) => sectionFromQuery(q.get('section'), q.get('tab')))),
     { initialValue: null },
   );
-  protected readonly tabIndex = computed(() =>
-    Math.max(0, this.tabs().indexOf(this.tabParam() ?? 'overview')),
-  );
+  private scrolledFor: string | null = null;
 
   private readonly options = toSignal(
     this.gateway.options().pipe(catchError(() => of(EMPTY_OPTIONS))),
@@ -120,6 +151,7 @@ export class EmployeeProfilePage {
         this.employee.set(e);
         this.error.set(null);
         this.loading.set(false);
+        this.scrollToTarget(id);
       },
       error: (err: unknown) => {
         this.error.set(apiErrorMessage(err, 'Could not load this employee.'));
@@ -129,17 +161,17 @@ export class EmployeeProfilePage {
   }
 
   protected missingParts(c: ComplianceSummary): string {
-    const parts = [c.missing_hr && 'HR', c.missing_hse && 'HSE', c.missing_medical && 'Medical'];
-    return parts.filter((p): p is string => !!p).join(', ') || 'None';
+    return missingPartsLabel(c);
   }
 
-  protected selectTab(index: number): void {
-    const tab = this.tabs()[index] ?? 'overview';
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { tab: tab === 'overview' ? null : tab },
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
+  /** On the first load of an employee, jump to the section the link named. */
+  private scrollToTarget(id: string): void {
+    const section = this.target();
+    if (!section || this.scrolledFor === id) return;
+    this.scrolledFor = id;
+    if (section === 'history') this.showHistory.set(true);
+    afterNextRender(() => document.getElementById(section)?.scrollIntoView({ block: 'start' }), {
+      injector: this.injector,
     });
   }
 
@@ -185,4 +217,14 @@ export class EmployeeProfilePage {
         });
       });
   }
+}
+
+/** Plain names of the parts of the record still to fill in, or 'None'. */
+export function missingPartsLabel(c: ComplianceSummary): string {
+  const parts = [
+    c.missing_hr && 'Personal details',
+    c.missing_hse && 'Induction & training',
+    c.missing_medical && 'Health',
+  ];
+  return parts.filter((p): p is string => !!p).join(', ') || 'None';
 }

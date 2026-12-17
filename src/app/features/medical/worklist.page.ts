@@ -127,7 +127,7 @@ const LISTS: readonly (Omit<StatusFilterOption, 'count' | 'value'> & {
                     <a
                       class="row-link"
                       [routerLink]="['/employees', r.id]"
-                      [queryParams]="{ tab: 'medical' }"
+                      [queryParams]="{ section: 'health' }"
                       >{{ r.full_name }}</a
                     >
                   </td>
