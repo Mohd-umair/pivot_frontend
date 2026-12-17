@@ -7,30 +7,48 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { RouterLink } from '@angular/router';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { ProjectContextService } from '../../core/project/project-context.service';
-import { KpiCard } from '../../shared/ui/kpi-card';
 import { PageHeader } from '../../shared/ui/page-header';
 import { ProjectLabelPipe, projectLabel } from '../../shared/util/project-label';
-import { STATUS_META, STATUS_ORDER, donutArcs, stackSegments } from './dashboard.charts';
+import { ReportDownloads } from '../reports/report-downloads';
+import {
+  STATUS_META,
+  STATUS_ORDER,
+  complianceBadge,
+  donutArcs,
+  expiryBadge,
+  formatPercent,
+  percentOf,
+  stackSegments,
+} from './dashboard.charts';
 import { DashboardGateway } from './dashboard.gateway';
 import { DashboardAlerts, DashboardSummary } from './dashboard.models';
 import { NeedsAction } from './needs-action';
+import { StatTile } from './stat-tile';
 
 const DONUT_RADIUS = 48;
 const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;
+/** Projects shown before "View all projects". */
+const PROJECT_PREVIEW = 8;
 
 /**
  * Dashboard. Every figure comes from the API already limited to the user's
  * projects; the project switcher narrows it to one project.
  *
- * Charts follow the data-viz rules: status colours only for status (with an
- * icon + label legend), 2px spacers between fills, hover/focus tooltips, a
- * table view, and a 2-part donut with legend and direct values.
+ * Who sees what: induction, refresher and certificate figures only with
+ * hse.view (the medical team does not see them); buttons only with the
+ * permission behind them. No department labels are shown.
+ *
+ * Charts follow the data-viz rules: status colours only for status (with a
+ * label legend), 2px spacers between fills, a table view, and a 2-part donut
+ * with legend and direct values.
  */
 @Component({
   selector: 'app-dashboard-page',
@@ -38,8 +56,10 @@ const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;
   imports: [
     PageHeader,
     ProjectLabelPipe,
-    KpiCard,
+    StatTile,
     NeedsAction,
+    RouterLink,
+    MatButtonModule,
     MatIconModule,
     MatProgressBarModule,
     MatButtonToggleModule,
@@ -47,28 +67,74 @@ const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;
     PercentPipe,
   ],
   templateUrl: './dashboard.page.html',
-  styleUrls: ['../admin/admin.scss', './dashboard.page.scss'],
+  styleUrls: ['../admin/admin.scss', './dashboard-badges.scss', './dashboard.page.scss'],
 })
 export class DashboardPage {
   private readonly gateway = inject(DashboardGateway);
   private readonly auth = inject(AuthService);
-  /** Induction and certificate figures only for users who may see the HSE part (not the medical team). */
-  protected readonly showHse = computed(() => this.auth.can('hse.view'));
+  protected readonly reports = inject(ReportDownloads);
   protected readonly projectContext = inject(ProjectContextService);
+
+  /** Induction and certificate figures only for users who may see them (not the medical team). */
+  protected readonly showHse = computed(() => this.auth.can('hse.view'));
+  protected readonly canExport = computed(() => this.auth.can('reports.export'));
+  protected readonly canImport = computed(() => this.auth.canCompanyWide('import.run'));
+  protected readonly canRecord = computed(() =>
+    this.projectContext.projects().some((p) => this.auth.can('hse.edit', p.id)),
+  );
+  protected readonly canViewEmployees = computed(() => this.auth.can('employees.view'));
 
   protected readonly summary = signal<DashboardSummary | null>(null);
   protected readonly alerts = signal<DashboardAlerts | null>(null);
   protected readonly loading = signal(true);
   protected readonly failed = signal(false);
-  protected readonly projectView = signal<'chart' | 'table'>('chart');
+  protected readonly projectView = signal<'chart' | 'table'>('table');
+  protected readonly showAllProjects = signal(false);
 
   protected readonly statusOrder = STATUS_ORDER;
   protected readonly statusMeta = STATUS_META;
   protected readonly donutRadius = DONUT_RADIUS;
+  protected readonly formatPercent = formatPercent;
 
   protected readonly subtitle = computed(() => {
     const p = this.projectContext.selected();
-    return p ? projectLabel(p) : 'All projects you have access to';
+    const s = this.summary();
+    const parts = [p ? projectLabel(p) : 'All projects you have access to'];
+    if (s) {
+      if (!p)
+        parts.push(
+          `${s.projects.toLocaleString('en-US')} ${s.projects === 1 ? 'project' : 'projects'}`,
+        );
+      parts.push(`${s.active_employees.toLocaleString('en-US')} active employees`);
+    }
+    return parts.join(' · ');
+  });
+
+  /** Induction compliance: share of active workers whose induction is valid or due soon. */
+  protected readonly compliance = computed(() => {
+    const s = this.summary();
+    if (!s) return null;
+    const c = s.compliance.induction;
+    const inDate = c.valid + c.due_soon;
+    const percent = percentOf(inDate, s.active_employees);
+    return {
+      counts: c,
+      inDate,
+      percent,
+      badge: complianceBadge(percent),
+      segments: stackSegments(c),
+    };
+  });
+
+  protected readonly tiles = computed(() => {
+    const c = this.summary()?.compliance;
+    if (!c) return null;
+    return {
+      refresherDue: expiryBadge(c.refresher_due_soon),
+      refresherOverdue: expiryBadge(0, c.refresher_overdue, 'overdue'),
+      certificates: expiryBadge(c.certificates_expiring, c.certificates_expired),
+      ids: expiryBadge(c.ids_expiring, c.ids_expired),
+    };
   });
 
   /** Induction status per project, largest headcount first. */
@@ -76,11 +142,15 @@ export class DashboardPage {
     [...(this.summary()?.by_project ?? [])]
       .filter((r) => r.employees > 0)
       .sort((a, b) => b.employees - a.employees)
-      .map((r) => ({ ...r, segments: stackSegments(r.induction) })),
+      .map((r) => ({
+        ...r,
+        segments: stackSegments(r.induction),
+        inDate: percentOf(r.induction.valid + r.induction.due_soon, r.employees),
+      })),
   );
-
-  /** Company (or project) totals for the legend. */
-  protected readonly inductionTotals = computed(() => this.summary()?.compliance.induction ?? null);
+  protected readonly visibleProjectRows = computed(() =>
+    this.showAllProjects() ? this.projectRows() : this.projectRows().slice(0, PROJECT_PREVIEW),
+  );
 
   protected readonly split = computed(() => {
     const s = this.summary();
@@ -109,6 +179,7 @@ export class DashboardPage {
       const projectId = this.projectContext.selectedId();
       this.loading.set(true);
       this.failed.set(false);
+      this.showAllProjects.set(false);
       const summary = this.gateway.summary(projectId).subscribe({
         next: (s) => {
           this.summary.set(s);
@@ -128,6 +199,12 @@ export class DashboardPage {
         alerts.unsubscribe();
       });
     });
+  }
+
+  /** Excel compliance report for the selected project (or all the user's projects). */
+  protected exportReport(): void {
+    const projectId = this.projectContext.selectedId();
+    this.reports.download('compliance', projectId ? { project: [projectId] } : {});
   }
 
   protected rowLabel(r: { segments: readonly { status: string; count: number }[] }): string {

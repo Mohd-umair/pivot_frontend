@@ -1,0 +1,21 @@
+/* Small status badge used across the dashboard (text + colour, never colour alone). */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font: 600 12px/1 var(--app-font);
+  white-space: nowrap;
+  color: var(--badge);
+  background: color-mix(in srgb, var(--badge) 13%, transparent);
+}
+.badge[data-tone='valid'] {
+  --badge: var(--status-valid);
+}
+.badge[data-tone='due'] {
+  --badge: var(--status-due);
+}
+.badge[data-tone='overdue'] {
+  --badge: var(--status-overdue);
+}

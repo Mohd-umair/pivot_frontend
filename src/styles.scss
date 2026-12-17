@@ -49,6 +49,13 @@ html {
   --status-due: light-dark(#b06f00, #f29900);
   --status-overdue: light-dark(#d93025, #ff6b5e);
   --status-missing: light-dark(#80868b, #9aa0a6);
+
+  /* Navy sidebar (same in light and dark; a touch deeper in dark). */
+  --app-nav-bg: light-dark(#0f2747, #0b1b33);
+  --app-nav-fg: rgb(255 255 255 / 0.86);
+  --app-nav-muted: rgb(255 255 255 / 0.55);
+  --app-nav-divider: rgb(255 255 255 / 0.12);
+  --app-nav-active-bg: rgb(255 255 255 / 0.1);
   --brand-amber: #f5a400;
 }
 
