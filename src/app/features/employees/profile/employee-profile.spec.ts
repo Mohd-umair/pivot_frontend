@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import { ComplianceSummary, Employee } from '../employees.models';
+import { initialsOf } from '../../../shared/ui/entity-header';
 import {
   OpenSectionsStore,
+  ageInYears,
   documentsStatus,
+  missingParts,
   missingPartsLabel,
+  overallCompliance,
   personalStatus,
   sectionFromQuery,
   sectionsNeedingAction,
@@ -171,5 +175,52 @@ describe('OpenSectionsStore', () => {
     const storage = memory();
     storage.setItem('ir.profile.open.u1', '{not json');
     expect(new OpenSectionsStore(storage, 'u1').read()).toEqual([]);
+  });
+});
+
+describe('missingParts', () => {
+  it('names each part with the section that holds it, only parts the user can see', () => {
+    const c = compliance({ missing_hr: true, missing_hse: true, missing_medical: true });
+    expect(missingParts(c)).toEqual([
+      { section: 'personal', label: 'Personal details' },
+      { section: 'training', label: 'Induction & training' },
+      { section: 'health', label: 'Health' },
+    ]);
+    expect(missingParts(c, { training: false, health: false })).toEqual([
+      { section: 'personal', label: 'Personal details' },
+    ]);
+    expect(missingParts(compliance())).toEqual([]);
+  });
+});
+
+describe('overallCompliance', () => {
+  it('is not compliant when anything visible is missing or overdue', () => {
+    expect(overallCompliance(compliance({ induction_status: 'missing' }), true)).toEqual({
+      label: 'Not compliant',
+      tone: 'danger',
+    });
+    // The medical team does not see training, so a missing induction does not count for them.
+    expect(overallCompliance(compliance({ induction_status: 'missing' }), false).label).toBe(
+      'Compliant',
+    );
+    expect(overallCompliance(compliance({ id_status: 'due_soon' }), false).label).toBe('Due soon');
+  });
+});
+
+describe('ageInYears', () => {
+  const today = new Date(2026, 11, 17);
+  it('counts whole years and handles birthdays later in the year', () => {
+    expect(ageInYears('1962-12-14', today)).toBe(64);
+    expect(ageInYears('1962-12-18', today)).toBe(63);
+    expect(ageInYears(null, today)).toBeNull();
+    expect(ageInYears('nonsense', today)).toBeNull();
+  });
+});
+
+describe('initialsOf', () => {
+  it('takes the first and last word', () => {
+    expect(initialsOf('Mukh Lal Ram Singh')).toBe('MS');
+    expect(initialsOf('admin')).toBe('AD');
+    expect(initialsOf('  ')).toBe('?');
   });
 });

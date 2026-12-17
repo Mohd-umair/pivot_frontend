@@ -13,8 +13,11 @@ export const PROFILE_SECTIONS = [
 ] as const;
 export type ProfileSection = (typeof PROFILE_SECTIONS)[number];
 
-/** Sections that fold; Summary is always open. */
-export type FoldingSection = Exclude<ProfileSection, 'summary'>;
+/** Sections that fold; Summary (employment) and Personal details are always open. */
+export type FoldingSection = Exclude<ProfileSection, 'summary' | 'personal'>;
+const FOLDING: readonly FoldingSection[] = ['training', 'health', 'documents', 'history'];
+export const isFolding = (s: ProfileSection): s is FoldingSection =>
+  (FOLDING as readonly string[]).includes(s);
 
 /** Old `?tab=` values (from when the profile had tabs), so saved links still work. */
 const LEGACY_TABS: Readonly<Record<string, ProfileSection>> = {
@@ -115,30 +118,82 @@ export function documentsStatus(e: Employee): SectionStatus {
 export function sectionsNeedingAction(e: Employee): FoldingSection[] {
   const a = e.abilities;
   const out: FoldingSection[] = [];
-  if (a.update && personalStatus(e).warn) out.push('personal');
   if (a.hse_edit && trainingStatus(e).warn) out.push('training');
   if (a.medical_edit && healthStatus(e).warn) out.push('health');
   if (a.update && documentsStatus(e).warn) out.push('documents');
   return out;
 }
 
+export interface MissingPart {
+  readonly section: ProfileSection;
+  readonly label: string;
+}
+
 /**
- * Plain names of the parts of the record still to fill in, or 'None'. Parts
- * the user cannot see (`visible`) are left out.
+ * Parts of the record still to fill in, top to bottom, each with the section
+ * that holds it. Parts the user cannot see (`visible`) are left out.
  */
-export function missingPartsLabel(
+export function missingParts(
   c: NonNullable<Employee['compliance']>,
   visible: { readonly training: boolean; readonly health: boolean } = {
     training: true,
     health: true,
   },
+): MissingPart[] {
+  const out: MissingPart[] = [];
+  if (c.missing_hr) out.push({ section: 'personal', label: 'Personal details' });
+  if (visible.training && c.missing_hse) {
+    out.push({ section: 'training', label: 'Induction & training' });
+  }
+  if (visible.health && c.missing_medical) out.push({ section: 'health', label: 'Health' });
+  return out;
+}
+
+/** The same parts as plain words, or 'None'. */
+export function missingPartsLabel(
+  c: NonNullable<Employee['compliance']>,
+  visible?: { readonly training: boolean; readonly health: boolean },
 ): string {
-  const parts = [
-    c.missing_hr && 'Personal details',
-    visible.training && c.missing_hse && 'Induction & training',
-    visible.health && c.missing_medical && 'Health',
-  ];
-  return parts.filter((p): p is string => !!p).join(', ') || 'None';
+  return (
+    missingParts(c, visible)
+      .map((p) => p.label)
+      .join(', ') || 'None'
+  );
+}
+
+export interface OverallCompliance {
+  readonly label: string;
+  readonly tone: 'success' | 'warning' | 'danger';
+}
+
+/**
+ * One word for the Compliance card: anything missing or overdue makes the
+ * worker not compliant; something due soon needs attention. Only the parts
+ * this user can see count (the medical team never sees training).
+ */
+export function overallCompliance(
+  c: NonNullable<Employee['compliance']>,
+  showTraining: boolean,
+): OverallCompliance {
+  const statuses: (ComplianceStatus | null)[] = [c.id_status];
+  if (showTraining) statuses.push(c.induction_status, c.certificate_status);
+  if (statuses.some((s) => s === 'missing' || s === 'overdue')) {
+    return { label: 'Not compliant', tone: 'danger' };
+  }
+  if (statuses.includes('due_soon')) return { label: 'Due soon', tone: 'warning' };
+  return { label: 'Compliant', tone: 'success' };
+}
+
+/** Whole years between a date of birth and today; null when unknown. */
+export function ageInYears(dateOfBirth: string | null, today: Date = new Date()): number | null {
+  if (!dateOfBirth) return null;
+  const [y, m, d] = dateOfBirth.slice(0, 10).split('-').map(Number);
+  if (!y || !m || !d) return null;
+  let age = today.getFullYear() - y;
+  const beforeBirthday =
+    today.getMonth() + 1 < m || (today.getMonth() + 1 === m && today.getDate() < d);
+  if (beforeBirthday) age -= 1;
+  return age >= 0 ? age : null;
 }
 
 /**
@@ -158,9 +213,7 @@ export class OpenSectionsStore {
   read(): FoldingSection[] {
     try {
       const raw: unknown = JSON.parse(this.storage.getItem(this.key) ?? '[]');
-      return Array.isArray(raw)
-        ? raw.filter((s): s is FoldingSection => PROFILE_SECTIONS.includes(s) && s !== 'summary')
-        : [];
+      return Array.isArray(raw) ? raw.filter((s): s is FoldingSection => FOLDING.includes(s)) : [];
     } catch {
       return [];
     }

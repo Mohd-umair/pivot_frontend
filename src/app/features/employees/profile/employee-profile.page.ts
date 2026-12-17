@@ -24,7 +24,7 @@ import { apiErrorMessage } from '../../../shared/http/api-error';
 import { confirmAction } from '../../../shared/ui/confirm.dialog';
 import { displayDate, displayDateTime } from '../../../shared/util/dates';
 import { EmployeesGateway } from '../employees.gateway';
-import { CONTRACT_LABELS, ComplianceSummary, EMPTY_OPTIONS, Employee } from '../employees.models';
+import { CONTRACT_LABELS, EMPTY_OPTIONS, Employee } from '../employees.models';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ComplianceBadge, EmployeeStatusChip } from '../ui/employee-badges';
 import { TransferDialog, TransferDialogData, TransferDialogResult } from '../ui/transfer.dialog';
@@ -33,53 +33,72 @@ import { ContactsPanel } from './contacts-panel';
 import { DocumentsTab } from './documents-tab';
 import { HistoryTab } from './history-tab';
 import { HseTab } from '../../hse/profile/hse-tab';
-import { HelmetTagField } from '../../qr/helmet-tag-field';
+import { HelmetTagCard } from '../../qr/helmet-tag-card';
 import { MedicalTab } from '../../medical/profile/medical-tab';
 import { ProjectLabelPipe } from '../../../shared/util/project-label';
-import { ProfileSectionCard } from './profile-section';
 import {
   FoldingSection,
   OpenSectionsStore,
+  ProfileSection,
+  ageInYears,
   documentsStatus,
   healthStatus,
-  missingPartsLabel,
-  personalStatus,
+  isFolding,
+  missingParts,
+  overallCompliance,
   sectionFromQuery,
   sectionsNeedingAction,
   trainingStatus,
 } from './profile-sections';
+import { AlertBanner } from '../../../shared/ui/alert-banner';
+import { Breadcrumb, Crumb } from '../../../shared/ui/breadcrumb';
+import { Card } from '../../../shared/ui/card';
+import { Chip } from '../../../shared/ui/chip';
+import { EntityHeader, HeaderStat } from '../../../shared/ui/entity-header';
+import { Field, FieldGrid } from '../../../shared/ui/field';
 import { HelpButton } from '../../../shared/ui/help/help-button';
+import { Pill } from '../../../shared/ui/pill';
 
 /**
- * Employee profile: header card, the summary cards, then foldable sections
- * with a one-line status each (no tabs, no department names). Sections open
- * when this user has something to do there, when the link names them, or
- * when the user opened them before. Buttons follow the API's `abilities`.
+ * Employee profile, built from the shared UI pieces: header card with a stat
+ * strip, a "still to fill in" strip, then the record (left) and at-a-glance
+ * cards (right). No tabs, no department names. The lower sections fold and
+ * open when this user has something to do there, when the link names them,
+ * or when the user opened them before. Buttons follow the API's `abilities`.
  */
 @Component({
   selector: 'app-employee-profile-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    AlertBanner,
+    AssignmentsPanel,
+    Breadcrumb,
+    Card,
+    Chip,
+    ComplianceBadge,
+    ContactsPanel,
+    DocumentsTab,
+    EmployeeStatusChip,
+    EntityHeader,
+    Field,
+    FieldGrid,
+    HeaderStat,
+    HelmetTagCard,
     HelpButton,
+    HistoryTab,
+    HseTab,
+    MedicalTab,
+    Pill,
     ProjectLabelPipe,
     RouterLink,
     MatButtonModule,
     MatIconModule,
     MatMenuModule,
     MatProgressBarModule,
-    AssignmentsPanel,
-    ComplianceBadge,
-    ContactsPanel,
-    DocumentsTab,
-    EmployeeStatusChip,
-    HistoryTab,
-    HseTab,
-    HelmetTagField,
-    MedicalTab,
-    ProfileSectionCard,
   ],
+
   templateUrl: './employee-profile.page.html',
-  styleUrls: ['../../admin/admin.scss', './employee-profile.page.scss'],
+  styleUrl: './employee-profile.page.scss',
 })
 export class EmployeeProfilePage {
   private readonly gateway = inject(EmployeesGateway);
@@ -118,7 +137,24 @@ export class EmployeeProfilePage {
   /** The employee the open set was worked out for; a reload after a save keeps it. */
   private openFor: string | null = null;
 
-  protected readonly personal = computed(() => this.withEmployee(personalStatus));
+  protected readonly crumbs = computed<Crumb[]>(() => [
+    { label: 'Employees', link: '/employees' },
+    { label: this.employee()?.full_name ?? 'Employee' },
+  ]);
+  protected readonly age = computed(() => ageInYears(this.employee()?.date_of_birth ?? null));
+  /** Parts still to fill in that this user can see, with the section that holds each. */
+  protected readonly missing = computed(() => {
+    const e = this.employee();
+    if (!e?.compliance) return [];
+    return missingParts(e.compliance, {
+      training: e.abilities.hse_view,
+      health: e.abilities.medical_view || e.abilities.medical_summary,
+    });
+  });
+  protected readonly overall = computed(() => {
+    const e = this.employee();
+    return e?.compliance ? overallCompliance(e.compliance, e.abilities.hse_view) : null;
+  });
   protected readonly training = computed(() => this.withEmployee(trainingStatus));
   protected readonly health = computed(() => this.withEmployee(healthStatus));
   protected readonly documents = computed(() => this.withEmployee(documentsStatus));
@@ -136,6 +172,13 @@ export class EmployeeProfilePage {
   protected readonly canTransfer = computed(() => {
     const e = this.employee();
     return !!e && e.abilities.update && this.options().projects.some((p) => p.can_edit);
+  });
+  /** The header's ⋮ menu shows only when it has something in it. */
+  protected readonly hasMoreActions = computed(() => {
+    const e = this.employee();
+    return (
+      !!e && (this.canTransfer() || e.abilities.delete || (e.abilities.qr_manage && !!e.helmet_tag))
+    );
   });
 
   constructor() {
@@ -158,12 +201,14 @@ export class EmployeeProfilePage {
     });
   }
 
-  /** Only the parts this user can see (the medical team never hears about training). */
-  protected missingParts(c: ComplianceSummary, e: Employee): string {
-    return missingPartsLabel(c, {
-      training: e.abilities.hse_view,
-      health: e.abilities.medical_view || e.abilities.medical_summary,
-    });
+  /** From the "still to fill in" strip: open that section and scroll to it. */
+  protected goTo(section: ProfileSection): void {
+    if (isFolding(section) && !this.isOpen(section)) this.toggle(section);
+    afterNextRender(
+      () =>
+        document.getElementById(section)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+      { injector: this.injector },
+    );
   }
 
   protected isOpen(section: FoldingSection): boolean {
@@ -198,7 +243,7 @@ export class EmployeeProfilePage {
     const open = new Set<FoldingSection>(this.remembered.read());
     const first = sectionsNeedingAction(e)[0];
     if (first) open.add(first);
-    if (target && target !== 'summary') open.add(target);
+    if (target && isFolding(target)) open.add(target);
     this.openSections.set(open);
     if (!target) return;
     afterNextRender(() => document.getElementById(target)?.scrollIntoView({ block: 'start' }), {

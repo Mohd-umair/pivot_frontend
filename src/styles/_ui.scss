@@ -1,0 +1,273 @@
+/*
+ * App-wide UI pieces (the design pattern of the employee profile).
+ * Components in src/app/shared/ui/ (app-card, app-pill, app-field, app-entity-header,
+ * app-alert-banner, app-breadcrumb) use the tokens below; these global classes cover
+ * plain markup: panels, data tables, banners, empty states.
+ */
+
+html {
+  /* Cards */
+  --app-card-radius: 12px;
+  --app-card-bg: var(--mat-sys-surface);
+  --app-card-border: var(--mat-sys-outline-variant);
+  --app-card-pad-x: 20px;
+  --app-card-pad-y: 18px;
+  --app-card-gap: 16px;
+  --app-rule: var(--mat-sys-outline-variant);
+
+  /* Text */
+  --app-label: var(--mat-sys-on-surface-variant);
+  --app-empty: light-dark(#9aa0a6, #757b82);
+  --app-link: light-dark(#1a56db, #8ab4f8);
+
+  /* Tones for pills, banners and status text (always with words, never colour alone). */
+  --tone-success: var(--status-valid);
+  --tone-warning: var(--status-due);
+  --tone-danger: var(--status-overdue);
+  --tone-neutral: light-dark(#5f6368, #9aa0a6);
+  --tone-info: var(--app-link);
+
+  /* Warning banner (the "profile incomplete" strip). */
+  --app-banner-warning-bg: light-dark(#fff8e6, #33290f);
+  --app-banner-warning-border: light-dark(#f0c75e, #7a5d17);
+  --app-banner-warning-ink: light-dark(#7a4600, #f6d58b);
+  --app-banner-danger-bg: light-dark(#fdecea, #3b1714);
+  --app-banner-danger-border: light-dark(#f3b0aa, #7d2a23);
+  --app-banner-danger-ink: light-dark(#a1251b, #ffb4ab);
+  --app-banner-info-bg: light-dark(#eaf1fd, #14243b);
+  --app-banner-info-border: light-dark(#b3c9f2, #2d4a75);
+  --app-banner-info-ink: light-dark(#1a3f8f, #b9cff7);
+}
+
+/* --- panels (plain-markup cards; new screens use <app-card>) --- */
+.panel {
+  padding: var(--app-card-pad-y) var(--app-card-pad-x) 20px;
+  border-radius: var(--app-card-radius);
+  background: var(--app-card-bg);
+  border: 1px solid var(--app-card-border);
+}
+.panel + .panel {
+  margin-top: 16px;
+}
+.panel--flush {
+  padding: 0;
+  overflow: hidden;
+}
+.panel__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.panel__title {
+  margin: 0;
+  font: 600 16px/24px var(--app-font);
+}
+.panel__subtitle {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--app-label);
+}
+
+/* --- toolbars above tables --- */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 16px 0;
+}
+.toolbar mat-form-field {
+  --mat-form-field-container-height: 40px;
+}
+.toolbar__search {
+  flex: 1 1 260px;
+  max-width: 360px;
+}
+.toolbar__select {
+  flex: 0 1 180px;
+}
+
+/* --- data tables: small caps headings on a tinted row --- */
+.table-wrap {
+  overflow-x: auto;
+}
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.data-table th,
+.data-table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--app-rule);
+  text-align: left;
+  vertical-align: middle;
+}
+.data-table th {
+  padding-block: 9px;
+  font: 600 11px/16px var(--app-font);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--app-label);
+  background: var(--mat-sys-surface-container-low);
+  white-space: nowrap;
+}
+.data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.data-table tbody tr.clickable {
+  cursor: pointer;
+}
+.data-table tbody tr.clickable:hover {
+  background: var(--mat-sys-surface-container);
+}
+.data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.data-table .actions {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+.data-table a:not(.row-link):not([mat-button]):not([mat-stroked-button]) {
+  color: var(--app-link);
+  text-decoration: none;
+}
+.data-table a.row-link {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+.data-table a.row-link:hover {
+  text-decoration: underline;
+}
+
+/* --- small helpers --- */
+.muted {
+  color: var(--app-label);
+}
+.mono {
+  font-family: var(--app-mono);
+  font-size: 12px;
+}
+.empty {
+  margin: 0;
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--app-label);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* --- banners (one-line messages; the bigger strip is <app-alert-banner>) --- */
+.error-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border-radius: var(--app-card-radius);
+  color: var(--mat-sys-on-error-container);
+  background: var(--mat-sys-error-container);
+}
+.info-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border-radius: var(--app-card-radius);
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+}
+
+/* --- back link (pages without <app-breadcrumb>) --- */
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+  color: var(--app-link);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.back-link mat-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+
+/* --- label / status rows (e.g. the profile's Compliance card) --- */
+.status-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.status-list > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--app-rule);
+}
+.status-list > li:first-child {
+  padding-top: 0;
+}
+.status-list > li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.status-list__hint {
+  display: block;
+  font-size: 12px;
+  color: var(--app-label);
+}
+
+/* --- chip: rounded outline button inside a banner or toolbar ([appChip]) --- */
+.app-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+  border-radius: 999px;
+  background: var(--app-card-bg);
+  color: inherit;
+  font: 500 13px/1 var(--app-font);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.app-chip:hover {
+  background: color-mix(in srgb, currentColor 8%, var(--app-card-bg));
+}
+
+/* --- buttons: rounded rectangles with a light outline, as in the card headers --- */
+html {
+  --mat-button-filled-container-shape: 8px;
+  --mat-button-outlined-container-shape: 8px;
+  --mat-button-protected-container-shape: 8px;
+  --mat-button-tonal-container-shape: 8px;
+  --mat-button-text-container-shape: 8px;
+  --mat-button-outlined-outline-color: var(--mat-sys-outline-variant);
+  --mat-button-outlined-label-text-color: var(--mat-sys-on-surface);
+  --mat-button-outlined-label-text-weight: 600;
+  --mat-button-filled-label-text-weight: 600;
+}

@@ -1,52 +1,33 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
 import { ICellRendererAngularComp } from 'ag-grid-angular';
 import { ICellRendererParams } from 'ag-grid-community';
 
+import { Pill, Tone } from '../../../shared/ui/pill';
 import { ComplianceStatus, StatusPill } from '../../../shared/ui/status-pill';
 import { EmployeeStatus, STATUS_LABELS } from '../employees.models';
 
-const STATUS_ICONS: Record<EmployeeStatus, string> = {
-  active: 'person_check',
-  on_leave: 'beach_access',
-  left: 'person_off',
+const STATUS_TONES: Record<EmployeeStatus, Tone> = {
+  active: 'success',
+  on_leave: 'warning',
+  left: 'neutral',
 };
 
-/** Employment status: icon + label (never colour alone). */
+/** Employment status as a pill with a dot ("● Active"). */
 @Component({
   selector: 'app-employee-status',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatIconModule],
-  template: `
-    <span class="chip" [attr.data-status]="status()">
-      <mat-icon aria-hidden="true">{{ icon() }}</mat-icon>{{ label() }}
-    </span>
-  `,
+  imports: [Pill],
+  template: `<app-pill dot [tone]="tone()" [attr.data-status]="status()">{{ label() }}</app-pill>`,
   styles: `
     :host {
       display: inline-flex;
       vertical-align: middle;
     }
-    .chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font: 500 12px/20px var(--app-font);
-      color: var(--mat-sys-on-surface-variant);
-    }
-    .chip[data-status='active'] {
-      color: var(--mat-sys-primary);
-    }
-    mat-icon {
-      width: 16px;
-      height: 16px;
-      font-size: 16px;
-    }
   `,
 })
 export class EmployeeStatusChip {
   readonly status = input.required<EmployeeStatus>();
-  protected readonly icon = computed(() => STATUS_ICONS[this.status()]);
+  protected readonly tone = computed(() => STATUS_TONES[this.status()]);
   protected readonly label = computed(() => STATUS_LABELS[this.status()]);
 }
 
@@ -54,18 +35,12 @@ export class EmployeeStatusChip {
 @Component({
   selector: 'app-compliance',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [StatusPill],
+  imports: [Pill, StatusPill],
   template: `
     @if (status(); as s) {
       <app-status-pill [status]="s" />
     } @else {
-      <span class="muted">Not tracked</span>
-    }
-  `,
-  styles: `
-    .muted {
-      font-size: 12px;
-      color: var(--mat-sys-on-surface-variant);
+      <app-pill tone="neutral">Not tracked</app-pill>
     }
   `,
 })

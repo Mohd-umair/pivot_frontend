@@ -1,7 +1,4 @@
-<a class="back-link" routerLink="/employees">
-  <mat-icon aria-hidden="true">arrow_back</mat-icon>
-  Employees
-</a>
+<app-breadcrumb [items]="crumbs()" />
 
 @if (error(); as message) {
   <div class="error-banner" role="alert">
@@ -15,47 +12,20 @@
 }
 
 @if (employee(); as e) {
-  <section class="panel header-card" aria-label="Employee summary">
-    <div class="avatar" [class.avatar--photo]="!!e.photo" aria-hidden="true">
-      @if (e.photo; as src) {
-        <img [src]="src" alt="" />
-      } @else {
-        <mat-icon>{{ e.contract_type === 'STAFF' ? 'badge' : 'engineering' }}</mat-icon>
-      }
-    </div>
-    <div class="flex-1 min-w-0">
-      <h1 class="name">{{ e.full_name }}</h1>
-      <div class="facts">
-        <span class="mono">{{ e.employee_no }}</span>
-        <span>{{ contractLabels[e.contract_type] }}</span>
-        @if (e.position) {
-          <span>{{ e.position.title }}</span>
-        }
-        @if (e.project) {
-          <span
-            ><mat-icon aria-hidden="true">location_on</mat-icon>{{ e.project | projectLabel }}</span
-          >
-        }
-        <app-employee-status [status]="e.status" />
-      </div>
-      <dl class="badges">
-        @if (e.abilities.hse_view) {
-          <div>
-            <dt>Induction</dt>
-            <dd><app-compliance [status]="e.compliance?.induction_status" /></dd>
-          </div>
-        }
-        <div>
-          <dt>ID documents</dt>
-          <dd><app-compliance [status]="e.compliance?.id_status" /></dd>
-        </div>
-        <div>
-          <dt>Helmet tag</dt>
-          <dd class="mono">{{ e.helmet_tag?.code ?? 'None' }}</dd>
-        </div>
-      </dl>
-    </div>
-    <div class="actions">
+  <app-entity-header id="summary" [title]="e.full_name" [photo]="e.photo">
+    <app-employee-status headerBadges [status]="e.status" />
+    <span headerMeta class="emp-no">#{{ e.employee_no }}</span>
+    <span headerMeta>{{ contractLabels[e.contract_type] }}</span>
+    @if (e.position) {
+      <span headerMeta>{{ e.position.title }}</span>
+    }
+    @if (e.project) {
+      <span headerSub class="location">
+        <mat-icon aria-hidden="true">location_on</mat-icon>{{ e.project | projectLabel }}
+      </span>
+    }
+
+    <div headerActions class="header-actions">
       <app-help-button />
       @if (e.abilities.update) {
         <a mat-flat-button [routerLink]="['/employees', e.id, 'edit']">
@@ -63,16 +33,28 @@
           Edit
         </a>
       }
-      @if (canTransfer() || e.abilities.delete) {
-        <button mat-icon-button type="button" [matMenuTriggerFor]="more" aria-label="More actions">
+      @if (hasMoreActions()) {
+        <button
+          mat-stroked-button
+          class="more"
+          type="button"
+          [matMenuTriggerFor]="more"
+          aria-label="More actions"
+        >
           <mat-icon>more_vert</mat-icon>
         </button>
         <mat-menu #more="matMenu" xPosition="before">
           @if (canTransfer()) {
             <button mat-menu-item type="button" (click)="transfer()">
-              <mat-icon>move_down</mat-icon>
+              <mat-icon>swap_horiz</mat-icon>
               <span>Transfer to another project</span>
             </button>
+          }
+          @if (e.abilities.qr_manage && e.helmet_tag) {
+            <a mat-menu-item routerLink="/qr">
+              <mat-icon>print</mat-icon>
+              <span>Print helmet tag</span>
+            </a>
           }
           @if (e.abilities.delete) {
             <button mat-menu-item type="button" (click)="remove()">
@@ -83,204 +65,234 @@
         </mat-menu>
       }
     </div>
-  </section>
-
-  <section id="summary" class="profile-section" aria-label="Summary">
-    <div class="cards">
-      <section class="panel">
-        <h2 class="panel__title">Employment</h2>
-        <dl class="details">
-          <dt>Contract</dt>
-          <dd>{{ contractLabels[e.contract_type] }}</dd>
-          <dt>Position</dt>
-          <dd>{{ e.position?.title ?? '—' }}</dd>
-          <dt>Department</dt>
-          <dd>{{ e.department?.name ?? '—' }}</dd>
-          <dt>Project</dt>
-          <dd>{{ e.project ? (e.project | projectLabel) : '—' }}</dd>
-          <dt>Joined</dt>
-          <dd>{{ date(e.joining_date) || '—' }}</dd>
-          <dt>Status</dt>
-          <dd><app-employee-status [status]="e.status" /></dd>
-        </dl>
-      </section>
-      <section class="panel">
-        <h2 class="panel__title">Compliance</h2>
-        @if (e.compliance; as c) {
-          <dl class="details">
-            @if (e.abilities.hse_view) {
-              <dt>Induction</dt>
-              <dd>
-                <app-compliance [status]="c.induction_status" />
-                @if (c.next_refresher_due) {
-                  <span class="muted"> refresher due {{ date(c.next_refresher_due) }}</span>
-                }
-              </dd>
-              <dt>Certificates</dt>
-              <dd>
-                <app-compliance [status]="c.certificate_status" />
-                @if (c.nearest_certificate_expiry) {
-                  <span class="muted"> next expiry {{ date(c.nearest_certificate_expiry) }}</span>
-                }
-              </dd>
-            }
-            <dt>ID documents</dt>
-            <dd>
-              <app-compliance [status]="c.id_status" />
-              @if (c.nearest_id_expiry) {
-                <span class="muted"> next expiry {{ date(c.nearest_id_expiry) }}</span>
-              }
-            </dd>
-            <dt>Still to fill in</dt>
-            <dd>
-              {{ missingParts(c, e) }}
-            </dd>
-          </dl>
-        } @else {
-          <p class="muted">Compliance is tracked for active employees only.</p>
-        }
-      </section>
-      <section class="panel">
-        <h2 class="panel__title">In an emergency</h2>
-        <dl class="details">
-          <dt>Blood group</dt>
-          <dd>{{ e.blood_group ?? '—' }}</dd>
-          <dt>Primary contact</dt>
-          <dd>
-            @if (e.primary_contact; as pc) {
-              {{ pc.contact_name }}
-              @if (pc.relationship) {
-                ({{ pc.relationship }})
-              }
-              <br />
-              <a [href]="'tel:' + pc.phone">{{ pc.phone }}</a>
-            } @else {
-              <span class="warn"
-                ><mat-icon aria-hidden="true">warning</mat-icon>No emergency contact</span
-              >
-            }
-          </dd>
-          <dt>Helmet tag</dt>
-          <dd>
-            <app-helmet-tag-field
-              [employeeId]="e.id"
-              [employeeName]="e.full_name"
-              [tag]="e.helmet_tag"
-              [canManage]="e.abilities.qr_manage"
-              (changed)="load()"
-            />
-          </dd>
-        </dl>
-      </section>
-    </div>
-  </section>
-
-  <div class="folds">
-    <app-profile-section
-      id="personal"
-      sectionId="personal"
-      title="Personal details"
-      [status]="personal()?.text ?? null"
-      [warn]="!!personal()?.warn"
-      [open]="isOpen('personal')"
-      (toggled)="toggle('personal')"
-    >
-      @if (isOpen('personal')) {
-        <div class="personal-grid">
-          <section class="panel">
-            <div class="panel__header">
-              <h3 class="panel__title">About</h3>
-              @if (e.abilities.update) {
-                <a mat-stroked-button [routerLink]="['/employees', e.id, 'edit']">
-                  <mat-icon>edit</mat-icon>
-                  Edit
-                </a>
-              }
-            </div>
-            <dl class="details">
-              <dt>Full name</dt>
-              <dd>{{ e.full_name }}</dd>
-              <dt>Employee no</dt>
-              <dd class="mono">{{ e.employee_no }}</dd>
-              <dt>Date of birth</dt>
-              <dd>{{ date(e.date_of_birth) || '—' }}</dd>
-              <dt>Nationality</dt>
-              <dd>{{ e.nationality?.name ?? '—' }}</dd>
-              <dt>Blood group</dt>
-              <dd>{{ e.blood_group ?? '—' }}</dd>
-              <dt>Previous engagement</dt>
-              <dd class="pre">{{ e.previous_engagement_note ?? '—' }}</dd>
-              <dt>Other information</dt>
-              <dd class="pre">{{ e.other_info ?? '—' }}</dd>
-            </dl>
-          </section>
-          <app-contacts-panel [employee]="e" (changed)="load()" />
-          <app-assignments-panel
-            class="span-all"
-            [employeeId]="e.id"
-            [version]="assignmentsVersion()"
-          />
-        </div>
-      }
-    </app-profile-section>
 
     @if (e.abilities.hse_view) {
-      <app-profile-section
-        id="training"
-        sectionId="training"
-        title="Induction & training"
-        [status]="training()?.text ?? null"
-        [warn]="!!training()?.warn"
-        [open]="isOpen('training')"
-        (toggled)="toggle('training')"
-      >
-        @if (isOpen('training')) {
-          <app-hse-tab [employee]="e" (changed)="load()" />
-        }
-      </app-profile-section>
+      <app-header-stat label="Induction">
+        <app-compliance [status]="e.compliance?.induction_status" />
+      </app-header-stat>
     }
-
-    @if (canMedical()) {
-      <app-profile-section
-        id="health"
-        sectionId="health"
-        title="Health"
-        [status]="health()?.text ?? null"
-        [warn]="!!health()?.warn"
-        [open]="isOpen('health')"
-        (toggled)="toggle('health')"
-      >
-        @if (isOpen('health')) {
-          <app-medical-tab [employee]="e" (changed)="load()" />
-        }
-      </app-profile-section>
+    <app-header-stat label="ID documents">
+      <app-compliance [status]="e.compliance?.id_status" />
+    </app-header-stat>
+    @if (e.abilities.hse_view) {
+      <app-header-stat label="Certificates">
+        <app-compliance [status]="e.compliance?.certificate_status" />
+      </app-header-stat>
     }
-
-    <app-profile-section
-      id="documents"
-      sectionId="documents"
-      title="ID documents"
-      [status]="documents()?.text ?? null"
-      [warn]="!!documents()?.warn"
-      [open]="isOpen('documents')"
-      (toggled)="toggle('documents')"
-    >
-      @if (isOpen('documents')) {
-        <app-documents-tab [employee]="e" (changed)="load()" />
+    <app-header-stat label="Helmet tag">
+      @if (e.helmet_tag; as t) {
+        <span class="mono tag-code">{{ t.code }}</span>
+      } @else {
+        <span class="empty-value">No tag</span>
       }
-    </app-profile-section>
+    </app-header-stat>
+  </app-entity-header>
 
-    <app-profile-section
-      id="history"
-      sectionId="history"
-      title="Change history"
-      status="Who changed what, and when"
-      [open]="isOpen('history')"
-      (toggled)="toggle('history')"
-    >
-      @if (isOpen('history')) {
-        <app-history-tab [employeeId]="e.id" />
+  @if (missing().length > 0) {
+    <app-alert-banner tone="warning" message="Profile incomplete. Still to fill in:">
+      @for (m of missing(); track m.section) {
+        <button appChip type="button" (click)="goTo(m.section)">{{ m.label }}</button>
       }
-    </app-profile-section>
+    </app-alert-banner>
+  }
+
+  <div class="layout">
+    <div class="main">
+      <app-card title="Employment">
+        @if (e.abilities.update) {
+          <a cardActions mat-stroked-button [routerLink]="['/employees', e.id, 'edit']">
+            <mat-icon>edit</mat-icon>
+            Edit
+          </a>
+        }
+        <app-field-grid>
+          <app-field label="Contract" [value]="contractLabels[e.contract_type]" />
+          <app-field label="Position" [value]="e.position?.title" />
+          <app-field label="Department" [value]="e.department?.name" />
+          <app-field label="Joined" [value]="date(e.joining_date)" />
+          <app-field label="Status"><app-employee-status [status]="e.status" /></app-field>
+          <app-field label="Project" [value]="e.project ? (e.project | projectLabel) : null" />
+        </app-field-grid>
+      </app-card>
+
+      <app-card id="personal" title="Personal details">
+        @if (e.compliance?.missing_hr) {
+          <app-pill cardStatus tone="warning">Incomplete</app-pill>
+        }
+        @if (e.abilities.update) {
+          <a cardActions mat-stroked-button [routerLink]="['/employees', e.id, 'edit']">
+            <mat-icon>edit</mat-icon>
+            Edit
+          </a>
+        }
+        <app-field-grid>
+          <app-field label="Full name" [value]="e.full_name" />
+          <app-field label="Employee no." [value]="e.employee_no" mono />
+          <app-field label="Date of birth">
+            @if (e.date_of_birth) {
+              {{ date(e.date_of_birth) }}
+              @if (age(); as years) {
+                <span class="muted"> · {{ years }} yrs</span>
+              }
+            } @else {
+              <span class="empty-value">Not added</span>
+            }
+          </app-field>
+          <app-field label="Nationality" [value]="e.nationality?.name" />
+          <app-field label="Blood group" [value]="e.blood_group" />
+          <app-field label="Previous engagement" [value]="e.previous_engagement_note" pre />
+          <app-field label="Other information" [value]="e.other_info" pre wide />
+        </app-field-grid>
+      </app-card>
+
+      <app-contacts-panel [employee]="e" (changed)="load()" />
+
+      <app-assignments-panel
+        [employeeId]="e.id"
+        [version]="assignmentsVersion()"
+        [canTransfer]="canTransfer()"
+        (transfer)="transfer()"
+      />
+
+      @if (e.abilities.hse_view) {
+        <app-card
+          id="training"
+          title="Induction & training"
+          collapsible
+          [open]="isOpen('training')"
+          (toggled)="toggle('training')"
+        >
+          @if (training(); as s) {
+            <app-pill cardStatus [tone]="s.warn ? 'warning' : 'neutral'">{{ s.text }}</app-pill>
+          }
+          @if (isOpen('training')) {
+            <app-hse-tab [employee]="e" (changed)="load()" />
+          }
+        </app-card>
+      }
+
+      @if (canMedical()) {
+        <app-card
+          id="health"
+          title="Health"
+          collapsible
+          [open]="isOpen('health')"
+          (toggled)="toggle('health')"
+        >
+          @if (health(); as s) {
+            <app-pill cardStatus [tone]="s.warn ? 'warning' : 'neutral'">{{ s.text }}</app-pill>
+          }
+          @if (isOpen('health')) {
+            <app-medical-tab [employee]="e" (changed)="load()" />
+          }
+        </app-card>
+      }
+
+      <app-card
+        id="documents"
+        title="ID documents"
+        collapsible
+        [open]="isOpen('documents')"
+        (toggled)="toggle('documents')"
+      >
+        @if (documents(); as s) {
+          <app-pill cardStatus [tone]="s.warn ? 'danger' : 'neutral'">{{ s.text }}</app-pill>
+        }
+        @if (isOpen('documents')) {
+          <app-documents-tab [employee]="e" (changed)="load()" />
+        }
+      </app-card>
+
+      <app-card
+        id="history"
+        title="Change history"
+        subtitle="Who changed what, and when"
+        collapsible
+        [open]="isOpen('history')"
+        (toggled)="toggle('history')"
+      >
+        @if (isOpen('history')) {
+          <app-history-tab [employeeId]="e.id" />
+        }
+      </app-card>
+    </div>
+
+    <aside class="side" aria-label="At a glance">
+      <app-card title="Compliance">
+        @if (overall(); as o) {
+          <app-pill cardActions [tone]="o.tone">{{ o.label }}</app-pill>
+        }
+        @if (e.compliance; as c) {
+          <ul class="status-list">
+            @if (e.abilities.hse_view) {
+              <li>
+                <span>
+                  Induction
+                  @if (c.next_refresher_due) {
+                    <span class="status-list__hint"
+                      >Refresher due {{ date(c.next_refresher_due) }}</span
+                    >
+                  }
+                </span>
+                <app-compliance [status]="c.induction_status" />
+              </li>
+              <li>
+                <span>
+                  Certificates
+                  @if (c.nearest_certificate_expiry) {
+                    <span class="status-list__hint"
+                      >Next expiry {{ date(c.nearest_certificate_expiry) }}</span
+                    >
+                  }
+                </span>
+                <app-compliance [status]="c.certificate_status" />
+              </li>
+            }
+            <li>
+              <span>
+                ID documents
+                @if (c.nearest_id_expiry) {
+                  <span class="status-list__hint">Next expiry {{ date(c.nearest_id_expiry) }}</span>
+                }
+              </span>
+              <app-compliance [status]="c.id_status" />
+            </li>
+          </ul>
+        } @else {
+          <p class="muted no-margin">Compliance is tracked for active employees only.</p>
+        }
+      </app-card>
+
+      <app-card title="In an emergency" icon="favorite" iconTone="danger">
+        <app-field-grid [cols]="1">
+          <app-field label="Blood group" [value]="e.blood_group" />
+          <app-field label="Primary contact">
+            @if (e.primary_contact; as pc) {
+              <div class="contact-name">
+                {{ pc.contact_name }}
+                @if (pc.relationship) {
+                  <span class="muted">({{ pc.relationship }})</span>
+                }
+              </div>
+              <a class="phone" [href]="'tel:' + pc.phone">
+                <mat-icon aria-hidden="true">call</mat-icon>{{ pc.phone }}
+              </a>
+            } @else {
+              <span class="warn">
+                <mat-icon aria-hidden="true">warning</mat-icon>No emergency contact
+              </span>
+            }
+          </app-field>
+        </app-field-grid>
+      </app-card>
+
+      <app-helmet-tag-card
+        [employeeId]="e.id"
+        [employeeName]="e.full_name"
+        [tag]="e.helmet_tag"
+        [canManage]="e.abilities.qr_manage"
+        (changed)="load()"
+      />
+    </aside>
   </div>
 }

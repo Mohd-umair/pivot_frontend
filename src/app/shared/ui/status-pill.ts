@@ -1,57 +1,28 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
+
+import { Pill, Tone } from './pill';
 
 export type ComplianceStatus = 'valid' | 'due_soon' | 'overdue' | 'missing';
 
-const META: Record<ComplianceStatus, { label: string; icon: string }> = {
-  valid: { label: 'Valid', icon: 'check_circle' },
-  due_soon: { label: 'Due soon', icon: 'schedule' },
-  overdue: { label: 'Overdue', icon: 'error' },
-  missing: { label: 'Missing', icon: 'help' },
+const META: Record<ComplianceStatus, { label: string; tone: Tone }> = {
+  valid: { label: 'Valid', tone: 'success' },
+  due_soon: { label: 'Due soon', tone: 'warning' },
+  overdue: { label: 'Overdue', tone: 'danger' },
+  missing: { label: 'Missing', tone: 'danger' },
 };
 
-/** Compliance status: ALWAYS icon + label, never colour alone (accessibility). */
+/** Compliance status as an <app-pill>: the label says it, colour only helps. */
 @Component({
   selector: 'app-status-pill',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatIconModule],
-  template: `
-    <span class="pill" [attr.data-status]="status()">
-      <mat-icon fontSet="material-symbols-rounded" aria-hidden="true">{{ meta().icon }}</mat-icon>
-      {{ meta().label }}
-    </span>
-  `,
+  imports: [Pill],
+  template: `<app-pill [tone]="meta().tone" [attr.data-status]="status()">{{
+    meta().label
+  }}</app-pill>`,
   styles: `
     :host {
       display: inline-flex;
       vertical-align: middle;
-    }
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 2px 10px 2px 6px;
-      border-radius: 999px;
-      font: 500 12px/20px var(--app-font);
-      color: var(--c);
-      background: color-mix(in srgb, var(--c) 12%, transparent);
-    }
-    mat-icon {
-      width: 16px;
-      height: 16px;
-      font-size: 16px;
-    }
-    [data-status='valid'] {
-      --c: var(--status-valid);
-    }
-    [data-status='due_soon'] {
-      --c: var(--status-due);
-    }
-    [data-status='overdue'] {
-      --c: var(--status-overdue);
-    }
-    [data-status='missing'] {
-      --c: var(--status-missing);
     }
   `,
 })
