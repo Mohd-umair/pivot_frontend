@@ -33,7 +33,10 @@ export interface HseDialogData<K extends RecordKind> {
  * add/edit dialog. Buttons appear only with `abilities.hse_edit`, which the
  * API decides per project; the API checks it again on every write.
  */
-@Directive()
+@Directive({
+  // An empty list folds to one line ("Induction · Nothing recorded yet  [Add]"); see hse-section.scss.
+  host: { '[class.is-empty]': '!loading() && !error() && rows().length === 0' },
+})
 export abstract class HseSection<K extends RecordKind> {
   protected readonly gateway = inject(HseGateway);
   private readonly dialog = inject(MatDialog);

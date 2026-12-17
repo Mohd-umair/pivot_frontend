@@ -90,6 +90,7 @@ import { ViolationsSection } from './violations.section';
     }
   `,
   styleUrls: ['../../admin/admin.scss', './hse-section.scss'],
+  host: { '[class.is-empty]': '!loading() && !error() && rows().length === 0' },
 })
 export class EmployeeIncidents {
   private readonly gateway = inject(HseGateway);
@@ -162,9 +163,14 @@ export class EmployeeIncidents {
       display: block;
     }
     .stack > * + * {
-      margin-top: 20px;
-      padding-top: 20px;
+      margin-top: 16px;
+      padding-top: 16px;
       border-top: 1px solid var(--mat-sys-outline-variant);
+    }
+    /* Empty lists are one line each, so keep them close together. */
+    .stack > .is-empty + .is-empty {
+      margin-top: 8px;
+      padding-top: 8px;
     }
     .read-only {
       display: flex;

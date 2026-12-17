@@ -51,3 +51,31 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Empty list: one line, title + "Nothing recorded yet" + the Add button. */
+:host(.is-empty) .section-header {
+  align-items: center;
+  margin-bottom: 0;
+}
+:host(.is-empty) .section-subtitle {
+  display: none;
+}
+:host(.is-empty) .section-title::after {
+  content: ' · Nothing recorded yet' / '';
+  font-weight: 400;
+  color: var(--mat-sys-on-surface-variant);
+}
+:host(.is-empty) .empty {
+  /* Kept for screen readers; the title line says it visually. */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.section-header > button,
+.section-header > a {
+  flex: none;
+  white-space: nowrap;
+}
