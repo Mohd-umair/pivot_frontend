@@ -15,6 +15,9 @@ backend repo's **`config/help.php`**; this app only shows it.
   A spec (`src/app/core/help/help.spec.ts`) fails if a page route has no help key.
 - A new button, action or screen part, or one that is removed or needs another
   permission: change the matching line(s) of that page in `config/help.php`.
+- A button renamed or moved: fix every help `steps` line that names it. Each help
+  line opens into numbered steps written for someone who has never used the app,
+  so they must match the screen word for word.
 
 Only what a user CAN do is shown; role names come from the database, never from code.
 

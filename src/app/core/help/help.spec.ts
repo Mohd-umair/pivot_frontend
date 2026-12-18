@@ -41,6 +41,8 @@ describe('page help', () => {
     actions: [
       {
         text: 'Add a new employee.',
+        steps: ['Click Add employee at the top right.', 'Fill in the form and save.'],
+        result: 'The profile opens.',
         roles: [{ id: '1', name: 'HR Officer', colour: '#000' }],
         everyone: false,
         all_projects: false,
@@ -48,6 +50,8 @@ describe('page help', () => {
       },
       {
         text: 'Download the list as Excel.',
+        steps: ['Click Export.'],
+        result: null,
         roles: [{ id: '2', name: 'Reporter', colour: '#000' }],
         everyone: false,
         all_projects: true,
@@ -63,6 +67,10 @@ describe('page help', () => {
     expect(filterHelp([page], 'hr officer')[0].actions).toHaveLength(1);
     expect(filterHelp([page], 'workers')[0].actions).toHaveLength(2);
     expect(filterHelp([page], 'passport')).toEqual([]);
+    expect(filterHelp([page], 'top right')[0].actions.map((a) => a.text)).toEqual([
+      'Add a new employee.',
+    ]);
+    expect(filterHelp([page], 'profile opens')[0].actions).toHaveLength(1);
     expect(filterHelp([page], '  ')).toEqual([page]);
   });
 

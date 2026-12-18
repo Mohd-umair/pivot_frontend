@@ -48,7 +48,7 @@ type State =
             @if (project(); as p) {
               <p class="note">Showing project {{ p.code }} (from the top bar).</p>
             }
-            <h3>You can</h3>
+            <h3>You can <span class="tip">· click a line to see how</span></h3>
             <app-help-actions [actions]="h.page.actions" />
             <hr />
             <app-help-roles [roles]="h.roles" />
@@ -72,6 +72,10 @@ type State =
     h3 {
       margin: 16px 0 8px;
       font: var(--mat-sys-title-small);
+    }
+    .tip {
+      font: var(--mat-sys-body-small);
+      color: var(--mat-sys-on-surface-variant);
     }
     hr {
       margin: 20px 0 16px;
