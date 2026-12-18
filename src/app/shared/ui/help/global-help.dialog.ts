@@ -59,6 +59,7 @@ type State =
                 (input)="query.set($any($event.target).value)"
               />
             </mat-form-field>
+            <p class="tip">Click a line to see the steps.</p>
 
             @for (p of pages(); track p.key) {
               <section class="page" [attr.aria-label]="p.title">
@@ -69,7 +70,7 @@ type State =
                   }
                 </div>
                 <p class="intro">{{ p.intro }}</p>
-                <app-help-actions [actions]="p.actions" />
+                <app-help-actions [actions]="p.actions" [expanded]="query().trim() !== ''" />
               </section>
             } @empty {
               <p class="empty">Nothing matches "{{ query() }}".</p>
@@ -100,6 +101,11 @@ type State =
     h3 {
       margin: 0;
       font: var(--mat-sys-title-medium);
+    }
+    .tip {
+      margin: 4px 0 0;
+      font: var(--mat-sys-body-small);
+      color: var(--mat-sys-on-surface-variant);
     }
     .intro,
     .empty {

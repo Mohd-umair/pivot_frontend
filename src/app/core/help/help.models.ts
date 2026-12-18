@@ -24,7 +24,12 @@ export interface HelpRole {
 export type HelpRoleRef = Pick<HelpRole, 'id' | 'name' | 'colour'>;
 
 export interface HelpAction {
+  /** Short heading: what the user can do. */
   readonly text: string;
+  /** How to do it, one instruction per line, for someone new to the app. */
+  readonly steps: readonly string[];
+  /** What the user sees when it worked (null when there is nothing to add). */
+  readonly result: string | null;
   /** Roles that give this action (empty when every signed-in user can do it). */
   readonly roles: readonly HelpRoleRef[];
   readonly everyone: boolean;
@@ -63,7 +68,7 @@ export function scopeLabel(item: {
   return codes.length ? `Only on ${codes.join(', ')}` : '';
 }
 
-/** Pages whose title, intro or an action contains every word of `query` (case-insensitive). */
+/** Pages whose title, intro or an action (heading, steps or roles) contains every word of `query` (case-insensitive). */
 export function filterHelp(pages: readonly HelpPage[], query: string): HelpPage[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return [...pages];
@@ -72,7 +77,9 @@ export function filterHelp(pages: readonly HelpPage[], query: string): HelpPage[
   return pages.flatMap((page) => {
     if (has(`${page.title} ${page.intro}`)) return [page];
     const actions = page.actions.filter((a) =>
-      has(`${a.text} ${a.roles.map((r) => r.name).join(' ')}`),
+      has(
+        `${a.text} ${a.steps.join(' ')} ${a.result ?? ''} ${a.roles.map((r) => r.name).join(' ')}`,
+      ),
     );
     return actions.length ? [{ ...page, actions }] : [];
   });

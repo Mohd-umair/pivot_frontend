@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
 import { HelpAction, HelpRole, HelpRoleRef, scopeLabel } from '../../../core/help/help.models';
@@ -89,7 +89,14 @@ export class HelpRoles {
   protected readonly scope = scopeLabel;
 }
 
-/** "You can": one line per action, with the roles that give it. */
+/** Unique ids for aria-controls when several lists are on screen. */
+let nextId = 0;
+
+/**
+ * "You can": one line per action, with the roles that give it. Click a line
+ * to open its numbered steps and what happens; `expanded` opens them all
+ * (the global help does that while searching, so the matching steps show).
+ */
 @Component({
   selector: 'app-help-actions',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -97,11 +104,39 @@ export class HelpRoles {
   template: `
     @if (actions().length) {
       <ul>
-        @for (a of actions(); track a.text) {
-          <li>
-            <mat-icon aria-hidden="true">check_circle</mat-icon>
-            <div>
-              <div>{{ a.text }}</div>
+        @for (a of actions(); track a.text; let i = $index) {
+          @let open = expanded() || opened().has(a.text);
+          <li [class.open]="open">
+            <button
+              type="button"
+              class="head"
+              [attr.aria-expanded]="open"
+              [attr.aria-controls]="id + '-' + i"
+              (click)="toggle(a.text)"
+            >
+              <mat-icon class="tick" aria-hidden="true">check_circle</mat-icon>
+              <span class="text">{{ a.text }}</span>
+              @if (a.steps.length) {
+                <span class="hint">{{ open ? 'Hide steps' : 'How?' }}</span>
+                <mat-icon class="chevron" aria-hidden="true">expand_more</mat-icon>
+              }
+            </button>
+            <div class="body">
+              @if (open && a.steps.length) {
+                <div class="how" [id]="id + '-' + i">
+                  <ol>
+                    @for (s of a.steps; track $index) {
+                      <li>{{ s }}</li>
+                    }
+                  </ol>
+                  @if (a.result) {
+                    <p class="result">
+                      <mat-icon aria-hidden="true">east</mat-icon>
+                      <span><strong>What happens:</strong> {{ a.result }}</span>
+                    </p>
+                  }
+                </div>
+              }
               <div class="meta">
                 @if (a.everyone) {
                   <span>Everyone who can sign in</span>
@@ -128,27 +163,91 @@ export class HelpRoles {
       margin: 0;
       padding: 0;
       display: grid;
-      gap: 12px;
+      gap: 6px;
     }
     li {
-      display: flex;
-      gap: 10px;
-      align-items: flex-start;
+      border-radius: 12px;
       font: var(--mat-sys-body-medium);
     }
-    mat-icon {
+    li.open {
+      background: var(--mat-sys-surface-container-low);
+      outline: 1px solid var(--mat-sys-outline-variant);
+    }
+    .head {
+      all: unset;
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: 12px;
+      cursor: pointer;
+      color: var(--mat-sys-on-surface);
+    }
+    .head:hover {
+      background: var(--mat-sys-surface-container);
+    }
+    .head:focus-visible {
+      outline: 2px solid var(--mat-sys-primary);
+    }
+    .text {
+      flex: 1;
+    }
+    .tick {
       flex: none;
       color: var(--mat-sys-primary);
       font-size: 20px;
       width: 20px;
       height: 20px;
     }
+    .hint {
+      font: var(--mat-sys-label-medium);
+      color: var(--mat-sys-primary);
+      white-space: nowrap;
+    }
+    .chevron {
+      flex: none;
+      color: var(--mat-sys-on-surface-variant);
+      transition: transform 150ms;
+    }
+    li.open .chevron {
+      transform: rotate(180deg);
+    }
+    .body {
+      padding: 0 8px 6px 38px;
+    }
+    .how ol {
+      margin: 4px 0 8px;
+      padding-left: 20px;
+      display: grid;
+      gap: 4px;
+    }
+    .how ol li {
+      padding-left: 4px;
+    }
+    .result {
+      display: flex;
+      gap: 6px;
+      align-items: flex-start;
+      margin: 0 0 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--mat-sys-primary-container);
+      color: var(--mat-sys-on-primary-container);
+    }
+    .result mat-icon {
+      flex: none;
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+    }
     .meta {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 6px;
-      margin-top: 4px;
       font: var(--mat-sys-body-small);
       color: var(--mat-sys-on-surface-variant);
     }
@@ -159,5 +258,18 @@ export class HelpRoles {
 })
 export class HelpActions {
   readonly actions = input.required<readonly HelpAction[]>();
+  /** Open every line's steps (e.g. while searching). */
+  readonly expanded = input(false);
   protected readonly scope = scopeLabel;
+  protected readonly id = `help-steps-${nextId++}`;
+  protected readonly opened = signal<ReadonlySet<string>>(new Set());
+
+  protected toggle(text: string): void {
+    if (this.expanded()) return;
+    this.opened.update((set) => {
+      const next = new Set(set);
+      if (!next.delete(text)) next.add(text);
+      return next;
+    });
+  }
 }
