@@ -78,7 +78,7 @@ export interface AlertRuleDialogData {
               required
             />
             <mat-hint
-              >List items due within this many days from the day the email goes out.</mat-hint
+              >List items due within this many days from the day the alert goes out.</mat-hint
             >
             <mat-error appFieldError="Enter a number from 0 to 365." />
           </mat-form-field>
@@ -204,12 +204,12 @@ export class AlertRuleDialog {
         @default {
           @if (state().items.length === 0) {
             <p class="m-0">
-              Nobody would get an email today: no active rule has items for the people holding its
+              Nobody would get an alert today: no active rule has items for the people holding its
               roles.
             </p>
           } @else {
             <p class="m-0 mb-3 text-sm" style="color: var(--mat-sys-on-surface-variant)">
-              Sent every morning at 07:00 (Dubai). Counts are what today's emails would contain.
+              Sent every morning at 07:00 (Dubai). Counts are what today's alerts would contain.
             </p>
             <table class="preview">
               <thead>
@@ -220,13 +220,16 @@ export class AlertRuleDialog {
                 </tr>
               </thead>
               <tbody>
-                @for (p of state().items; track p.recipient.id + p.scope) {
+                @for (p of state().items; track p.recipient.id + p.scope + p.channel) {
                   <tr>
                     <td>
                       <strong>{{ p.recipient.name }}</strong>
                       <div class="muted">{{ p.recipient.email }}</div>
                     </td>
-                    <td>{{ p.scope }}</td>
+                    <td>
+                      {{ p.scope }}
+                      <div class="muted">{{ p.channel_label }}</div>
+                    </td>
                     <td>
                       @for (c of countsOf(p); track c.label) {
                         <div>{{ c.label }}: {{ c.count }}</div>

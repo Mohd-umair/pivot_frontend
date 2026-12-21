@@ -150,7 +150,7 @@ import { AlertRule, AlertRuleOptions, SettingItem } from './settings.models';
                       }
                     </span>
                   </td>
-                  <td class="capitalize">{{ r.channel }}</td>
+                  <td>{{ r.channel_label }}</td>
                   <td>
                     @if (r.is_active) {
                       <app-badge label="Active" icon="check_circle" tone="valid" />

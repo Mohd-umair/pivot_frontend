@@ -25,6 +25,8 @@ export interface AlertRule {
   readonly event_label: string;
   readonly days_before: number;
   readonly channel: string;
+  /** "Email" or "In the app". */
+  readonly channel_label: string;
   readonly recipients: readonly AlertRoleRef[];
   readonly is_active: boolean;
   readonly updated_at: string | null;
@@ -53,6 +55,7 @@ export interface AlertRulePayload {
 export interface AlertPreview {
   readonly recipient: { readonly id: string; readonly name: string; readonly email: string };
   readonly channel: string;
+  readonly channel_label: string;
   readonly scope: string;
   readonly counts: Partial<Record<AlertEventKey, number>>;
   readonly total: number;
