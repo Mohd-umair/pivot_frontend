@@ -127,7 +127,7 @@ export const routes: Routes = [
         canMatch: [permissionGuard('reports.export')],
         loadComponent: () => import('./features/reports/reports.page').then((m) => m.ReportsPage),
       },
-            {
+      {
         path: 'ppe',
         children: [
           {
@@ -137,6 +137,14 @@ export const routes: Routes = [
             canMatch: [companyWideGuard('ppe.settings')],
             loadComponent: () =>
               import('./features/ppe/settings/ppe-settings.page').then((m) => m.PpeSettingsPage),
+          },
+          {
+            path: 'reasons',
+            title: 'PPE reasons · Induction Records',
+            data: { help: 'ppe.reasons' },
+            canMatch: [companyWideGuard('ppe.settings')],
+            loadComponent: () =>
+              import('./features/ppe/reasons/ppe-reasons.page').then((m) => m.PpeReasonsPage),
           },
         ],
       },
