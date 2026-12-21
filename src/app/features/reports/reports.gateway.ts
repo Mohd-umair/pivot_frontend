@@ -58,7 +58,7 @@ export function fileNameFrom(disposition: string | null): string | null {
  * A blob request's error body is a Blob too; turn it back into JSON so
  * apiErrorMessage() can show the server's validation message.
  */
-async function withJsonBody(err: unknown): Promise<unknown> {
+export async function withJsonBody(err: unknown): Promise<unknown> {
   if (!(err instanceof HttpErrorResponse) || !(err.error instanceof Blob)) return err;
   try {
     const body: unknown = JSON.parse(await err.error.text());
