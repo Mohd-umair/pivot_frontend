@@ -20,6 +20,10 @@ import {
   PpeRegisterQuery,
   PpeVariantPayload,
   PpeWorkerItem,
+  SubcontractorPpeIssue,
+  SubcontractorPpePage,
+  SubcontractorPpePayload,
+  SubcontractorRef,
 } from './ppe.models';
 
 /** PPE API port; bound to HttpPpeGateway in app.config.ts. */
@@ -49,6 +53,23 @@ export abstract class PpeGateway {
   ): Observable<PpeRegisterPage>;
   /** The register as Excel, in the site form's layout (PR-029-01-F02). */
   abstract downloadRegister(query: PpeRegisterQuery): Observable<DownloadedFile>;
+  /** PPE given to subcontractor workers (all the user may read, or one project). */
+  abstract subcontractorIssues(
+    project: string | null,
+    search: string,
+    page: number,
+    perPage: number,
+  ): Observable<SubcontractorPpePage>;
+  /** Company names already used, for suggestions. */
+  abstract subcontractors(): Observable<readonly SubcontractorRef[]>;
+  abstract createSubcontractorIssue(
+    issue: SubcontractorPpePayload,
+  ): Observable<SubcontractorPpeIssue>;
+  abstract updateSubcontractorIssue(
+    id: string,
+    issue: SubcontractorPpePayload,
+  ): Observable<SubcontractorPpeIssue>;
+  abstract removeSubcontractorIssue(id: string): Observable<void>;
   /** PPE the central store sent to projects (all the user may read, or one project). */
   abstract allotments(
     project: string | null,
@@ -155,6 +176,38 @@ export class HttpPpeGateway extends PpeGateway {
         ),
       );
   }
+  subcontractorIssues(
+    project: string | null,
+    search: string,
+    page: number,
+    perPage: number,
+  ): Observable<SubcontractorPpePage> {
+    let params = new HttpParams().set('page', page).set('per_page', perPage);
+    if (project) params = params.set('project', project);
+    if (search.trim() !== '') params = params.set('search', search.trim());
+    return this.http.get<SubcontractorPpePage>(this.url.to('ppe/subcontractor-issues'), { params });
+  }
+  subcontractors(): Observable<readonly SubcontractorRef[]> {
+    return this.http
+      .get<Envelope<SubcontractorRef[]>>(this.url.to('ppe/subcontractors'))
+      .pipe(map((r) => r.data));
+  }
+  createSubcontractorIssue(issue: SubcontractorPpePayload): Observable<SubcontractorPpeIssue> {
+    return this.http
+      .post<Envelope<SubcontractorPpeIssue>>(this.url.to('ppe/subcontractor-issues'), issue)
+      .pipe(map((r) => r.data));
+  }
+  updateSubcontractorIssue(
+    id: string,
+    issue: SubcontractorPpePayload,
+  ): Observable<SubcontractorPpeIssue> {
+    return this.http
+      .patch<Envelope<SubcontractorPpeIssue>>(this.subIssuePath(id), issue)
+      .pipe(map((r) => r.data));
+  }
+  removeSubcontractorIssue(id: string): Observable<void> {
+    return this.http.delete<unknown>(this.subIssuePath(id)).pipe(map(() => undefined));
+  }
   allotments(project: string | null, page: number, perPage: number): Observable<PpeAllotmentPage> {
     let params = new HttpParams().set('page', page).set('per_page', perPage);
     if (project) params = params.set('project', project);
@@ -196,6 +249,9 @@ export class HttpPpeGateway extends PpeGateway {
       .pipe(map((r) => r.data));
   }
 
+  private subIssuePath(id: string): string {
+    return this.url.to(`ppe/subcontractor-issues/${encodeURIComponent(id)}`);
+  }
   private allotmentPath(id: string): string {
     return this.url.to(`ppe/allotments/${encodeURIComponent(id)}`);
   }
@@ -223,5 +279,6 @@ function registerParams(query: PpeRegisterQuery): HttpParams {
   const search = query.search.trim();
   if (search !== '') params = params.set('search', search);
   if (query.deductions_only) params = params.set('deductions_only', 1);
+  if (query.workers) params = params.set('workers', query.workers);
   return params;
 }

@@ -93,6 +93,14 @@ import { PpeRegisterLine, PpeRegisterQuery, PpeRegisterTotals } from '../ppe.mod
             }
           </mat-select>
         </mat-form-field>
+        <mat-form-field class="register-select register-select--small" subscriptSizing="dynamic">
+          <mat-label>Workers</mat-label>
+          <mat-select [value]="workers()" (valueChange)="workers.set($event)">
+            <mat-option [value]="null">All workers</mat-option>
+            <mat-option value="employees">Our employees</mat-option>
+            <mat-option value="subcontractors">Subcontractors</mat-option>
+          </mat-select>
+        </mat-form-field>
         <mat-form-field class="register-date" subscriptSizing="dynamic">
           <mat-label>From</mat-label>
           <input
@@ -200,11 +208,20 @@ import { PpeRegisterLine, PpeRegisterQuery, PpeRegisterTotals } from '../ppe.mod
                         >{{ e.full_name }}</a
                       >
                       <div class="mono muted">{{ e.employee_no }}</div>
+                    } @else if (l.subcontractor; as s) {
+                      <strong>{{ s.worker_name }}</strong>
+                      <div class="mono muted">{{ s.worker_id_no ?? '' }}</div>
                     } @else {
                       —
                     }
                   </td>
-                  <td class="wrap">{{ l.employee?.position ?? '—' }}</td>
+                  <td class="wrap">
+                    @if (l.subcontractor; as s) {
+                      <app-pill>Subcontractor</app-pill> {{ s.name }}
+                    } @else {
+                      {{ l.employee?.position ?? '—' }}
+                    }
+                  </td>
                   <td class="wrap">
                     {{ l.item?.name ?? '—' }}
                     @if (l.variant && l.variant !== 'Standard') {
@@ -252,6 +269,9 @@ import { PpeRegisterLine, PpeRegisterQuery, PpeRegisterTotals } from '../ppe.mod
       flex: 1 1 auto;
       flex-wrap: wrap;
     }
+    .register-select--small {
+      width: 170px;
+    }
     .register-totals {
       margin: 0 0 12px;
       color: var(--mat-sys-on-surface-variant);
@@ -292,6 +312,7 @@ export class PpeRegisterPage {
   protected readonly from = signal('');
   protected readonly to = signal('');
   protected readonly deductionsOnly = signal(false);
+  protected readonly workers = signal<PpeRegisterQuery['workers']>(null);
   protected readonly searchText = signal('');
   private readonly search = toSignal(
     toObservable(this.searchText).pipe(debounceTime(300), distinctUntilChanged()),
@@ -315,6 +336,7 @@ export class PpeRegisterPage {
     to: this.to() || null,
     search: this.search(),
     deductions_only: this.deductionsOnly(),
+    workers: this.workers(),
   }));
 
   protected readonly filtered = computed(
@@ -324,6 +346,7 @@ export class PpeRegisterPage {
       this.from() !== '' ||
       this.to() !== '' ||
       this.deductionsOnly() ||
+      this.workers() !== null ||
       this.searchText() !== '',
   );
 
@@ -372,6 +395,7 @@ export class PpeRegisterPage {
     this.from.set('');
     this.to.set('');
     this.deductionsOnly.set(false);
+    this.workers.set(null);
     this.searchText.set('');
   }
 
