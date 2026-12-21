@@ -132,3 +132,28 @@ export interface PpeReasonPayload {
   readonly deduction_amount: number | null;
   readonly is_active: boolean;
 }
+
+/** One PPE item for one worker; mirrors PpeWorkerStatusResource. */
+export type PpeStatus = 'valid' | 'due_soon' | 'overdue' | 'missing';
+
+export interface PpeWorkerItem {
+  readonly item: {
+    readonly id: string;
+    readonly name: string;
+    readonly validity_days: number | null;
+    readonly unit: PpeUnit;
+  };
+  readonly status: PpeStatus;
+  readonly times_given: number;
+  /** The latest time it was given (not returned); null = never. */
+  readonly last: {
+    readonly issue_id: string;
+    readonly issued_on: string;
+    readonly project: { readonly id: string; readonly code: string; readonly name: string } | null;
+    readonly reason: { readonly id: string; readonly name: string } | null;
+    readonly variant: string | null;
+    readonly size: string | null;
+    readonly qty: number;
+    readonly expires_on: string | null;
+  } | null;
+}
