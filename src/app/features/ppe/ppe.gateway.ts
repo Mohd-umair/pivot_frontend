@@ -1,8 +1,9 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable, catchError, from, map, switchMap, throwError } from 'rxjs';
 
 import { ApiUrl } from '../../core/http/api-url';
+import { DownloadedFile, fileNameFrom, withJsonBody } from '../reports/reports.gateway';
 import {
   PpeImport,
   PpeImportOptions,
@@ -11,6 +12,8 @@ import {
   PpeItemVariant,
   PpeReason,
   PpeReasonPayload,
+  PpeRegisterPage,
+  PpeRegisterQuery,
   PpeVariantPayload,
   PpeWorkerItem,
 } from './ppe.models';
@@ -34,6 +37,14 @@ export abstract class PpeGateway {
   abstract removeReason(id: string): Observable<void>;
   /** Each PPE item for one worker: status and when it was last given. */
   abstract workerStatus(employeeId: string): Observable<readonly PpeWorkerItem[]>;
+  /** Every item given, newest first, with totals for the same filters. */
+  abstract register(
+    query: PpeRegisterQuery,
+    page: number,
+    perPage: number,
+  ): Observable<PpeRegisterPage>;
+  /** The register as Excel, in the site form's layout (PR-029-01-F02). */
+  abstract downloadRegister(query: PpeRegisterQuery): Observable<DownloadedFile>;
   /** Excel import: upload, then preview (analyse) as often as needed, then confirm once. */
   abstract uploadImport(file: File): Observable<PpeImport>;
   abstract analyseImport(id: string, options: PpeImportOptions): Observable<PpeImport>;
@@ -108,6 +119,27 @@ export class HttpPpeGateway extends PpeGateway {
       )
       .pipe(map((r) => r.data));
   }
+  register(query: PpeRegisterQuery, page: number, perPage: number): Observable<PpeRegisterPage> {
+    const params = registerParams(query).set('page', page).set('per_page', perPage);
+    return this.http.get<PpeRegisterPage>(this.url.to('ppe/register'), { params });
+  }
+  downloadRegister(query: PpeRegisterQuery): Observable<DownloadedFile> {
+    return this.http
+      .get(this.url.to('ppe/register.xlsx'), {
+        params: registerParams(query),
+        responseType: 'blob',
+        observe: 'response',
+      })
+      .pipe(
+        map((res: HttpResponse<Blob>) => ({
+          blob: res.body ?? new Blob(),
+          fileName: fileNameFrom(res.headers.get('content-disposition')) ?? 'ppe-register.xlsx',
+        })),
+        catchError((err: unknown) =>
+          from(withJsonBody(err)).pipe(switchMap((e) => throwError(() => e))),
+        ),
+      );
+  }
   uploadImport(file: File): Observable<PpeImport> {
     const body = new FormData();
     body.append('file', file, file.name);
@@ -138,4 +170,17 @@ export class HttpPpeGateway extends PpeGateway {
   private variantPath(itemId: string, variantId: string): string {
     return `${this.itemPath(itemId)}/variants/${encodeURIComponent(variantId)}`;
   }
+}
+
+/** Only the filters that are set. */
+function registerParams(query: PpeRegisterQuery): HttpParams {
+  let params = new HttpParams();
+  for (const key of ['project', 'item', 'reason', 'from', 'to'] as const) {
+    const value = query[key];
+    if (value) params = params.set(key, value);
+  }
+  const search = query.search.trim();
+  if (search !== '') params = params.set('search', search);
+  if (query.deductions_only) params = params.set('deductions_only', 1);
+  return params;
 }

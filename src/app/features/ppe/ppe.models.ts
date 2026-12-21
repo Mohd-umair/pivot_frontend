@@ -157,3 +157,55 @@ export interface PpeWorkerItem {
     readonly expires_on: string | null;
   } | null;
 }
+
+/** One row of the PPE register (one item given to one worker); mirrors PpeRegisterLineResource. */
+export interface PpeRegisterLine {
+  readonly issue_id: string;
+  readonly issued_on: string;
+  readonly project: { readonly id: string; readonly code: string; readonly name: string } | null;
+  readonly employee: {
+    readonly id: string;
+    readonly employee_no: string;
+    readonly full_name: string;
+    readonly position: string | null;
+  } | null;
+  readonly item: { readonly id: string; readonly name: string; readonly deleted: boolean } | null;
+  readonly variant: string | null;
+  readonly erp_item_code: string | null;
+  readonly size: string | null;
+  readonly qty: number;
+  readonly expires_on: string | null;
+  readonly returned_on: string | null;
+  readonly reason: { readonly id: string; readonly name: string } | null;
+  /** AED, on the issue's first line only (one deduction per issue). */
+  readonly deduction_amount: number | null;
+  readonly remarks: string | null;
+}
+
+/** Filters of the register and its Excel file. */
+export interface PpeRegisterQuery {
+  readonly project: string | null;
+  readonly item: string | null;
+  readonly reason: string | null;
+  readonly from: string | null;
+  readonly to: string | null;
+  readonly search: string;
+  readonly deductions_only: boolean;
+}
+
+export interface PpeRegisterTotals {
+  readonly lines: number;
+  readonly qty: number;
+  /** AED */
+  readonly deductions: number;
+}
+
+export interface PpeRegisterPage {
+  readonly data: readonly PpeRegisterLine[];
+  readonly meta: {
+    readonly current_page: number;
+    readonly per_page: number;
+    readonly total: number;
+  };
+  readonly totals: PpeRegisterTotals;
+}
