@@ -85,8 +85,17 @@ export interface CertificatePayload {
 
 export interface PpeLine {
   readonly item: LookupRef;
+  /** Colour / size / labour-staff choice of the item, when it has them. */
+  readonly variant: {
+    readonly id: string;
+    readonly label: string;
+    readonly erp_item_code: string | null;
+  } | null;
   readonly qty: number;
   readonly size: string | null;
+  /** Issue date + the item's validity; null = never expires. */
+  readonly expires_on: string | null;
+  readonly returned_on: string | null;
 }
 
 export interface PpeIssue {
@@ -94,13 +103,44 @@ export interface PpeIssue {
   readonly issue_type: PpeIssueType;
   readonly issued_on: string;
   readonly project: ProjectRef | null;
+  /** Why it was given (PPE reasons). */
+  readonly reason: LookupRef | null;
+  /** AED the worker pays; null = nothing. */
+  readonly deduction_amount: number | null;
+  readonly remarks: string | null;
   readonly items: readonly PpeLine[];
 }
 
 export interface PpeIssuePayload {
   readonly issue_type: PpeIssueType;
   readonly issued_on: string;
-  readonly items: readonly { item: string; qty: number; size: string | null }[];
+  /** Required for new PPE. */
+  readonly reason?: string;
+  readonly deduction_amount?: number | null;
+  readonly remarks?: string | null;
+  /** Give items the worker still holds (the API warns about them otherwise). */
+  readonly give_anyway?: boolean;
+  readonly items: readonly {
+    item: string;
+    variant: string | null;
+    qty: number;
+    size: string | null;
+  }[];
+}
+
+export interface PpeItemOption extends HseOption {
+  readonly validity_days: number | null;
+  readonly variants: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly size: string | null;
+  }[];
+}
+
+export interface PpeReasonOption extends HseOption {
+  readonly deducts: boolean;
+  /** Usual AED amount; null = typed each time. */
+  readonly deduction_amount: number | null;
 }
 
 export interface Violation {
@@ -168,7 +208,8 @@ export interface HseOptions {
   readonly violation_types: readonly (HseOption & { readonly default_severity: WarningLevel })[];
   readonly incident_types: readonly HseOption[];
   readonly injury_types: readonly HseOption[];
-  readonly ppe_items: readonly HseOption[];
+  readonly ppe_items: readonly PpeItemOption[];
+  readonly ppe_reasons: readonly PpeReasonOption[];
   readonly refresher_months: number;
   readonly due_soon_days: number;
 }
@@ -179,6 +220,7 @@ export const EMPTY_HSE_OPTIONS: HseOptions = {
   incident_types: [],
   injury_types: [],
   ppe_items: [],
+  ppe_reasons: [],
   refresher_months: 6,
   due_soon_days: 30,
 };
