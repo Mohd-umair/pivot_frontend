@@ -42,15 +42,15 @@ import { Pill } from '../pill';
               <app-pill tone="info">New</app-pill>
             }
             <span class="meta">
-              {{ date(n.data.date ?? n.created_at) }}
-              @if (n.data.total !== undefined) {
-                · {{ n.data.total }} {{ n.data.total === 1 ? 'item' : 'items' }}
+              {{ date(n.content.date ?? n.created_at) }}
+              @if (n.content.total !== undefined) {
+                · {{ n.content.total }} {{ n.content.total === 1 ? 'item' : 'items' }}
               }
             </span>
           </button>
 
           @if (isOpen(n)) {
-            @for (s of n.data.sections ?? []; track s.event) {
+            @for (s of n.content.sections ?? []; track s.event) {
               <div class="section">
                 <h3>{{ s.title }} ({{ s.total }})</h3>
                 <p class="note">{{ s.note }}</p>

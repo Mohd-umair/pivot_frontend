@@ -38,7 +38,7 @@ export interface AppNotification {
   readonly id: string;
   readonly type: string;
   readonly title: string;
-  readonly data: Partial<AlertDigestData>;
+  readonly content: Partial<AlertDigestData>;
   readonly read_at: string | null;
   readonly created_at: string | null;
 }
