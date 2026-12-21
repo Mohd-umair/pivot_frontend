@@ -10,7 +10,7 @@ export interface SettingItem {
 }
 
 export type AlertEventKey =
-  'refresher_due' | 'refresher_overdue' | 'certificate_expiry' | 'id_expiry';
+  'refresher_due' | 'refresher_overdue' | 'certificate_expiry' | 'id_expiry' | 'ppe_expiry';
 
 export interface AlertRoleRef {
   readonly id: string;
