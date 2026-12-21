@@ -51,3 +51,65 @@ export interface PpeVariantPayload {
   readonly erp_item_code: string | null;
   readonly is_active: boolean;
 }
+/* Excel import of items and ERP codes (backend PpeImportController / PpeItemImportService). */
+
+export type PpeImportField =
+  'item' | 'erp_item_code' | 'unit' | 'validity_days' | 'colour' | 'size' | 'category';
+
+/** field -> column index in the header row (null = Not in file). */
+export type PpeImportMapping = Readonly<Partial<Record<PpeImportField, number | null>>>;
+
+export interface PpeImportCounts {
+  readonly new_items: number;
+  readonly updated_items: number;
+  readonly new_variants: number;
+  readonly updated_variants: number;
+}
+
+export interface PpeImportPreviewRow {
+  readonly row: number;
+  readonly item: string;
+  readonly erp_item_code: string | null;
+  readonly unit: PpeUnit | null;
+  readonly validity_days: number | null;
+  readonly colour: string | null;
+  readonly size: string | null;
+  readonly category: PpeCategory | null;
+}
+
+export interface PpeImportSummary {
+  readonly sheets: readonly string[];
+  readonly sheet: string;
+  readonly header_row: number;
+  readonly headers: readonly { readonly index: number; readonly name: string }[];
+  readonly mapping: PpeImportMapping;
+  readonly fields: readonly {
+    readonly key: PpeImportField;
+    readonly label: string;
+    readonly required: boolean;
+  }[];
+  readonly parse_description: boolean;
+  /** null when Item name is not matched to a column yet. */
+  readonly counts?: PpeImportCounts | null;
+  readonly preview?: readonly PpeImportPreviewRow[];
+  readonly errors?: readonly { readonly row: number; readonly message: string }[];
+  readonly ready?: boolean;
+}
+
+export interface PpeImport {
+  readonly id: string;
+  readonly status: 'uploaded' | 'previewed' | 'processing' | 'completed' | 'failed';
+  readonly file_name: string | null;
+  readonly total_rows: number;
+  readonly ok_rows: number;
+  readonly failed_rows: number;
+  readonly summary: PpeImportSummary | null;
+}
+
+export interface PpeImportOptions {
+  readonly sheet: string;
+  readonly header_row: number;
+  /** Leave out to get a fresh suggestion (after changing the sheet or header row). */
+  readonly mapping?: PpeImportMapping;
+  readonly parse_description: boolean;
+}
