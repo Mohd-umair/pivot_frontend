@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -11,7 +13,7 @@ import { SelectSearch } from '../../../shared/ui/select-search.directive';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
 import { businessToday, displayDate } from '../../../shared/util/dates';
-import { PPE_ISSUE_LABELS, PpeIssue, PpeIssueType, PpeLine } from '../hse.models';
+import { PPE_ISSUE_LABELS, PpeIssue, PpeIssueType, PpeItemOption, PpeLine } from '../hse.models';
 import { Card } from '../../../shared/ui/card';
 import { Pill } from '../../../shared/ui/pill';
 import { HseRecordDialog, HseSection, textOrNull } from './hse-base';
@@ -26,6 +28,7 @@ const MAX_LINES = 30;
     FieldError,
     ReactiveFormsModule,
     MatButtonModule,
+    MatCheckboxModule,
     MatDialogModule,
     MatFormFieldModule,
     MatIconModule,
@@ -56,6 +59,37 @@ const MAX_LINES = 30;
               <mat-error appFieldError="Enter the issue date." />
             </mat-form-field>
           </div>
+          <div class="dialog-fields__row">
+            <mat-form-field>
+              <mat-label>Reason</mat-label>
+              <mat-select formControlName="reason">
+                @for (r of reasons(); track r.id) {
+                  <mat-option [value]="r.id">{{ r.name }}</mat-option>
+                }
+              </mat-select>
+              <mat-error appFieldError="Choose why the PPE is given." />
+            </mat-form-field>
+            @if (reason()?.deducts) {
+              <mat-form-field>
+                <mat-label>Deduction amount (AED)</mat-label>
+                <input
+                  matInput
+                  type="number"
+                  min="0"
+                  max="99999.99"
+                  step="0.01"
+                  formControlName="deduction_amount"
+                  [placeholder]="reason()?.deduction_amount?.toString() ?? ''"
+                />
+                <mat-hint>{{
+                  reason()?.deduction_amount === null
+                    ? 'The worker pays for this. Type the amount.'
+                    : 'Empty = the usual ' + reason()?.deduction_amount + ' AED.'
+                }}</mat-hint>
+                <mat-error appFieldError />
+              </mat-form-field>
+            }
+          </div>
 
           <p class="lines-title">Items</p>
           <div formArrayName="items" class="lines">
@@ -70,13 +104,24 @@ const MAX_LINES = 30;
                   </mat-select>
                   <mat-error appFieldError />
                 </mat-form-field>
+                @if (variantsOf(line.controls.item.value); as variants) {
+                  <mat-form-field class="line__size">
+                    <mat-label>Colour / size</mat-label>
+                    <mat-select formControlName="variant">
+                      @for (v of variants; track v.id) {
+                        <mat-option [value]="v.id">{{ v.label }}</mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                } @else {
+                  <mat-form-field class="line__size">
+                    <mat-label>Size</mat-label>
+                    <input matInput formControlName="size" maxlength="20" />
+                  </mat-form-field>
+                }
                 <mat-form-field class="line__qty">
                   <mat-label>Qty</mat-label>
                   <input matInput type="number" min="1" max="50" formControlName="qty" />
-                </mat-form-field>
-                <mat-form-field class="line__size">
-                  <mat-label>Size</mat-label>
-                  <input matInput formControlName="size" maxlength="20" />
                 </mat-form-field>
                 <button
                   mat-icon-button
@@ -97,6 +142,15 @@ const MAX_LINES = 30;
               Add item
             </button>
           }
+          @if (stillValid()) {
+            <mat-checkbox formControlName="give_anyway">
+              Give anyway (the worker's PPE above is still valid)
+            </mat-checkbox>
+          }
+          <mat-form-field>
+            <mat-label>Remarks</mat-label>
+            <input matInput formControlName="remarks" maxlength="255" />
+          </mat-form-field>
         </div>
       </mat-dialog-content>
       <mat-dialog-actions align="end">
@@ -118,7 +172,7 @@ const MAX_LINES = 30;
     }
     .line {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 76px 88px 40px;
+      grid-template-columns: minmax(0, 1fr) 140px 76px 40px;
       gap: 8px;
       align-items: start;
     }
@@ -138,19 +192,51 @@ export class PpeDialog extends HseRecordDialog<'ppe-issues'> {
   protected readonly form = this.fb.group({
     issue_type: [this.data.record?.issue_type ?? ('new' as PpeIssueType), Validators.required],
     issued_on: [this.data.record?.issued_on ?? this.today, Validators.required],
+    // Required for new PPE; old records may have none.
+    reason: [this.data.record?.reason?.id ?? '', this.data.record ? [] : [Validators.required]],
+    deduction_amount: [
+      this.data.record?.deduction_amount ?? (null as number | null),
+      [Validators.min(0), Validators.max(99999.99)],
+    ],
+    remarks: [this.data.record?.remarks ?? ''],
+    give_anyway: [false],
     items: this.fb.array(
       (this.data.record?.items.length ? this.data.record.items : [null]).map((l) => this.line(l)),
     ),
   });
 
   protected readonly items = computed(() => this.options().ppe_items);
+  protected readonly reasons = computed(() => this.options().ppe_reasons);
+  private readonly reasonId = toSignal(this.form.controls.reason.valueChanges, {
+    initialValue: this.form.controls.reason.value,
+  });
+  protected readonly reason = computed(
+    () => this.reasons().find((r) => r.id === this.reasonId()) ?? null,
+  );
+
+  /** The item's colours / sizes, or null when it has none (a free Size box then). */
+  protected variantsOf(itemId: string): PpeItemOption['variants'] | null {
+    const variants = this.items().find((i) => i.id === itemId)?.variants ?? [];
+    return variants.length > 0 ? variants : null;
+  }
+
+  /** The API said an item is still valid: offer "Give anyway". */
+  protected stillValid(): boolean {
+    return this.form.controls.items.controls.some((l) =>
+      String(l.controls.item.getError('server') ?? '').startsWith('Still valid'),
+    );
+  }
 
   private line(l: PpeLine | null) {
-    return this.fb.group({
+    const group = this.fb.group({
       item: [l?.item.id ?? '', Validators.required],
+      variant: [l?.variant?.id ?? ''],
       qty: [l?.qty ?? 1, [Validators.required, Validators.min(1), Validators.max(50)]],
       size: [l?.size ?? ''],
     });
+    // Another item: its colours / sizes no longer apply.
+    group.controls.item.valueChanges.subscribe(() => group.controls.variant.setValue(''));
+    return group;
   }
 
   protected addLine(): void {
@@ -165,10 +251,23 @@ export class PpeDialog extends HseRecordDialog<'ppe-issues'> {
     this.form.markAllAsTouched();
     if (this.form.invalid) return;
     const v = this.form.getRawValue();
+    const deducts = this.reason()?.deducts ?? false;
     this.save(this.form, {
       issue_type: v.issue_type,
       issued_on: v.issued_on,
-      items: v.items.map((l) => ({ item: l.item, qty: Number(l.qty), size: textOrNull(l.size) })),
+      ...(v.reason ? { reason: v.reason } : {}),
+      deduction_amount: deducts && v.deduction_amount !== null ? Number(v.deduction_amount) : null,
+      remarks: textOrNull(v.remarks),
+      give_anyway: v.give_anyway,
+      items: v.items.map((l) => {
+        const variant = this.variantsOf(l.item)?.find((x) => x.id === l.variant) ?? null;
+        return {
+          item: l.item,
+          variant: variant?.id ?? null,
+          qty: Number(l.qty),
+          size: variant ? variant.size : textOrNull(l.size),
+        };
+      }),
     });
   }
 }
@@ -211,6 +310,7 @@ export class PpeDialog extends HseRecordDialog<'ppe-issues'> {
               <tr>
                 <th scope="col">Issued on</th>
                 <th scope="col">Type</th>
+                <th scope="col">Reason</th>
                 <th scope="col">Items</th>
                 <th scope="col">Project</th>
                 <th scope="col" class="actions"><span class="sr-only">Actions</span></th>
@@ -222,8 +322,17 @@ export class PpeDialog extends HseRecordDialog<'ppe-issues'> {
                   <td>{{ date(p.issued_on) }}</td>
                   <td>{{ issueLabels[p.issue_type] }}</td>
                   <td>
+                    {{ p.reason?.name ?? '—' }}
+                    @if (p.deduction_amount !== null) {
+                      <app-pill tone="warning">Pays {{ p.deduction_amount }} AED</app-pill>
+                    }
+                  </td>
+                  <td>
                     <span class="chips">
-                      @for (l of p.items; track l.item.id + (l.size ?? '')) {
+                      @for (
+                        l of p.items;
+                        track l.item.id + (l.variant?.id ?? '') + (l.size ?? '')
+                      ) {
                         <span class="tag">{{ lineLabel(l) }}</span>
                       }
                     </span>
@@ -270,7 +379,8 @@ export class PpeSection extends HseSection<'ppe-issues'> {
   protected readonly issueLabels = PPE_ISSUE_LABELS;
 
   protected lineLabel(l: PpeLine): string {
-    return `${l.item.name} × ${l.qty}${l.size ? ' (' + l.size + ')' : ''}`;
+    const detail = l.variant?.label ?? l.size;
+    return `${l.item.name} × ${l.qty}${detail ? ' (' + detail + ')' : ''}`;
   }
 
   protected describe(p: PpeIssue): string {
