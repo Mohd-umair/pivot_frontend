@@ -19,7 +19,7 @@ const ALERT = (id: string, read: boolean): AppNotification => ({
   title: `Alerts for P165 · Reem Hills ${id}`,
   read_at: read ? '2026-12-14T08:00:00+04:00' : null,
   created_at: '2026-12-15T07:00:00+04:00',
-  data: {
+  content: {
     date: '2026-12-15',
     total: 12,
     sections: [
