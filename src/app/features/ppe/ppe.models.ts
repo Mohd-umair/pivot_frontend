@@ -209,3 +209,62 @@ export interface PpeRegisterPage {
   };
   readonly totals: PpeRegisterTotals;
 }
+
+/** PPE the central store sent to a project on one day; mirrors PpeAllotmentResource. */
+export interface PpeAllotment {
+  readonly id: string;
+  readonly project: { readonly id: string; readonly code: string; readonly name: string } | null;
+  readonly allotted_on: string;
+  readonly reference: string | null;
+  readonly remarks: string | null;
+  readonly total_qty: number;
+  readonly items: readonly {
+    readonly item: { readonly id: string; readonly name: string; readonly deleted: boolean } | null;
+    readonly variant: {
+      readonly id: string;
+      readonly label: string;
+      readonly erp_item_code: string | null;
+    } | null;
+    readonly qty: number;
+  }[];
+  readonly created_at: string | null;
+}
+
+export interface PpeAllotmentPayload {
+  readonly project: string;
+  readonly allotted_on: string;
+  readonly reference: string | null;
+  readonly remarks: string | null;
+  readonly items: readonly {
+    readonly item: string;
+    readonly variant: string | null;
+    readonly qty: number;
+  }[];
+}
+
+export interface PpeAllotmentPage {
+  readonly data: readonly PpeAllotment[];
+  readonly meta: {
+    readonly current_page: number;
+    readonly per_page: number;
+    readonly total: number;
+  };
+}
+
+/** One item (and colour / size) of a project's stock: sent - given = left. */
+export interface PpeStockRow {
+  readonly item: {
+    readonly id: string;
+    readonly name: string;
+    readonly deleted: boolean;
+    readonly unit: PpeUnit;
+  };
+  readonly variant: {
+    readonly id: string;
+    readonly label: string;
+    readonly erp_item_code: string | null;
+  } | null;
+  readonly allotted: number;
+  readonly given: number;
+  readonly balance: number;
+}

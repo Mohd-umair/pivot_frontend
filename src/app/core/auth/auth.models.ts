@@ -19,7 +19,8 @@ export type Permission =
   | 'audit.view'
   | 'ppe.view'
   | 'ppe.issue'
-  | 'ppe.settings';
+  | 'ppe.settings'
+  | 'ppe.allot';
 
 export interface ProjectPermissions {
   readonly id: string; // ULID

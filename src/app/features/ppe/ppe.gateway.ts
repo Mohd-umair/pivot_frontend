@@ -5,6 +5,9 @@ import { Observable, catchError, from, map, switchMap, throwError } from 'rxjs';
 import { ApiUrl } from '../../core/http/api-url';
 import { DownloadedFile, fileNameFrom, withJsonBody } from '../reports/reports.gateway';
 import {
+  PpeAllotment,
+  PpeAllotmentPage,
+  PpeAllotmentPayload,
   PpeImport,
   PpeImportOptions,
   PpeItem,
@@ -12,6 +15,7 @@ import {
   PpeItemVariant,
   PpeReason,
   PpeReasonPayload,
+  PpeStockRow,
   PpeRegisterPage,
   PpeRegisterQuery,
   PpeVariantPayload,
@@ -45,6 +49,17 @@ export abstract class PpeGateway {
   ): Observable<PpeRegisterPage>;
   /** The register as Excel, in the site form's layout (PR-029-01-F02). */
   abstract downloadRegister(query: PpeRegisterQuery): Observable<DownloadedFile>;
+  /** PPE the central store sent to projects (all the user may read, or one project). */
+  abstract allotments(
+    project: string | null,
+    page: number,
+    perPage: number,
+  ): Observable<PpeAllotmentPage>;
+  abstract createAllotment(allotment: PpeAllotmentPayload): Observable<PpeAllotment>;
+  abstract updateAllotment(id: string, allotment: PpeAllotmentPayload): Observable<PpeAllotment>;
+  abstract removeAllotment(id: string): Observable<void>;
+  /** One project's stock: sent, given and left per item and colour / size. */
+  abstract stock(project: string): Observable<readonly PpeStockRow[]>;
   /** Excel import: upload, then preview (analyse) as often as needed, then confirm once. */
   abstract uploadImport(file: File): Observable<PpeImport>;
   abstract analyseImport(id: string, options: PpeImportOptions): Observable<PpeImport>;
@@ -140,6 +155,29 @@ export class HttpPpeGateway extends PpeGateway {
         ),
       );
   }
+  allotments(project: string | null, page: number, perPage: number): Observable<PpeAllotmentPage> {
+    let params = new HttpParams().set('page', page).set('per_page', perPage);
+    if (project) params = params.set('project', project);
+    return this.http.get<PpeAllotmentPage>(this.url.to('ppe/allotments'), { params });
+  }
+  createAllotment(allotment: PpeAllotmentPayload): Observable<PpeAllotment> {
+    return this.http
+      .post<Envelope<PpeAllotment>>(this.url.to('ppe/allotments'), allotment)
+      .pipe(map((r) => r.data));
+  }
+  updateAllotment(id: string, allotment: PpeAllotmentPayload): Observable<PpeAllotment> {
+    return this.http
+      .patch<Envelope<PpeAllotment>>(this.allotmentPath(id), allotment)
+      .pipe(map((r) => r.data));
+  }
+  removeAllotment(id: string): Observable<void> {
+    return this.http.delete<unknown>(this.allotmentPath(id)).pipe(map(() => undefined));
+  }
+  stock(project: string): Observable<readonly PpeStockRow[]> {
+    return this.http
+      .get<Envelope<PpeStockRow[]>>(this.url.to('ppe/stock'), { params: { project } })
+      .pipe(map((r) => r.data));
+  }
   uploadImport(file: File): Observable<PpeImport> {
     const body = new FormData();
     body.append('file', file, file.name);
@@ -158,6 +196,9 @@ export class HttpPpeGateway extends PpeGateway {
       .pipe(map((r) => r.data));
   }
 
+  private allotmentPath(id: string): string {
+    return this.url.to(`ppe/allotments/${encodeURIComponent(id)}`);
+  }
   private reasonPath(id: string): string {
     return this.url.to(`ppe/reasons/${encodeURIComponent(id)}`);
   }
