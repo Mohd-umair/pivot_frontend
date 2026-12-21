@@ -131,6 +131,14 @@ export const routes: Routes = [
         path: 'ppe',
         children: [
           {
+            path: 'issue',
+            title: 'Issue PPE · Induction Records',
+            data: { help: 'ppe.issue' },
+            canMatch: [permissionGuard('ppe.issue', 'hse.edit')],
+            loadComponent: () =>
+              import('./features/ppe/issue/ppe-issue.page').then((m) => m.PpeIssuePage),
+          },
+          {
             path: 'settings',
             title: 'PPE items · Induction Records',
             data: { help: 'ppe.settings' },

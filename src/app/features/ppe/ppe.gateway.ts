@@ -12,6 +12,7 @@ import {
   PpeReason,
   PpeReasonPayload,
   PpeVariantPayload,
+  PpeWorkerItem,
 } from './ppe.models';
 
 /** PPE API port; bound to HttpPpeGateway in app.config.ts. */
@@ -31,6 +32,8 @@ export abstract class PpeGateway {
   abstract createReason(reason: PpeReasonPayload): Observable<PpeReason>;
   abstract updateReason(id: string, reason: Partial<PpeReasonPayload>): Observable<PpeReason>;
   abstract removeReason(id: string): Observable<void>;
+  /** Each PPE item for one worker: status and when it was last given. */
+  abstract workerStatus(employeeId: string): Observable<readonly PpeWorkerItem[]>;
   /** Excel import: upload, then preview (analyse) as often as needed, then confirm once. */
   abstract uploadImport(file: File): Observable<PpeImport>;
   abstract analyseImport(id: string, options: PpeImportOptions): Observable<PpeImport>;
@@ -97,6 +100,13 @@ export class HttpPpeGateway extends PpeGateway {
   }
   removeReason(id: string): Observable<void> {
     return this.http.delete<unknown>(this.reasonPath(id)).pipe(map(() => undefined));
+  }
+  workerStatus(employeeId: string): Observable<readonly PpeWorkerItem[]> {
+    return this.http
+      .get<Envelope<PpeWorkerItem[]>>(
+        this.url.to(`employees/${encodeURIComponent(employeeId)}/ppe-status`),
+      )
+      .pipe(map((r) => r.data));
   }
   uploadImport(file: File): Observable<PpeImport> {
     const body = new FormData();
