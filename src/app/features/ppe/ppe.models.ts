@@ -1,3 +1,5 @@
+import { PpeIssue } from '../hse/hse.models';
+
 /** Mirrors the backend's PpeItemResource / PpeItemVariantResource (snake_case, ULID ids). */
 
 export type PpeUnit = 'NOS' | 'PAIR' | 'CTN' | 'BOX';
@@ -169,6 +171,12 @@ export interface PpeRegisterLine {
     readonly full_name: string;
     readonly position: string | null;
   } | null;
+  /** A subcontractor worker (then employee is null). */
+  readonly subcontractor: {
+    readonly name: string;
+    readonly worker_name: string | null;
+    readonly worker_id_no: string | null;
+  } | null;
   readonly item: { readonly id: string; readonly name: string; readonly deleted: boolean } | null;
   readonly variant: string | null;
   readonly erp_item_code: string | null;
@@ -191,6 +199,8 @@ export interface PpeRegisterQuery {
   readonly to: string | null;
   readonly search: string;
   readonly deductions_only: boolean;
+  /** Only our employees, or only subcontractor workers; null = both. */
+  readonly workers: 'employees' | 'subcontractors' | null;
 }
 
 export interface PpeRegisterTotals {
@@ -267,4 +277,44 @@ export interface PpeStockRow {
   readonly allotted: number;
   readonly given: number;
   readonly balance: number;
+}
+
+/** PPE given to a subcontractor worker (not in the employee list); mirrors SubcontractorPpeIssueResource. */
+export interface SubcontractorPpeIssue extends PpeIssue {
+  readonly subcontractor: { readonly id: string; readonly name: string } | null;
+  readonly worker_name: string | null;
+  readonly worker_id_no: string | null;
+}
+
+export interface SubcontractorPpePayload {
+  /** Only when adding: the project the PPE is given on. */
+  readonly project?: string;
+  /** Company name: an unknown name adds the company. */
+  readonly subcontractor: string;
+  readonly worker_name: string;
+  readonly worker_id_no: string | null;
+  readonly issued_on: string;
+  readonly reason?: string;
+  readonly deduction_amount: number | null;
+  readonly remarks: string | null;
+  readonly items: readonly {
+    item: string;
+    variant: string | null;
+    qty: number;
+    size: string | null;
+  }[];
+}
+
+export interface SubcontractorPpePage {
+  readonly data: readonly SubcontractorPpeIssue[];
+  readonly meta: {
+    readonly current_page: number;
+    readonly per_page: number;
+    readonly total: number;
+  };
+}
+
+export interface SubcontractorRef {
+  readonly id: string;
+  readonly name: string;
 }
