@@ -139,6 +139,16 @@ export const routes: Routes = [
               import('./features/ppe/issue/ppe-issue.page').then((m) => m.PpeIssuePage),
           },
           {
+            path: 'allotments',
+            title: 'Project stock · Induction Records',
+            data: { help: 'ppe.allotments' },
+            canMatch: [permissionGuard('ppe.view', 'hse.view')],
+            loadComponent: () =>
+              import('./features/ppe/allotments/ppe-allotments.page').then(
+                (m) => m.PpeAllotmentsPage,
+              ),
+          },
+          {
             path: 'register',
             title: 'PPE register · Induction Records',
             data: { help: 'ppe.register' },
