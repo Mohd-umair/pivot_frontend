@@ -35,6 +35,8 @@ const NONE = {
   view_sensitive: false,
   hse_view: false,
   hse_edit: false,
+  ppe_view: false,
+  ppe_issue: false,
   qr_manage: false,
   medical_view: false,
   medical_edit: false,

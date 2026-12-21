@@ -171,6 +171,14 @@
         </app-card>
       }
 
+      @if (e.abilities.ppe_view) {
+        <app-card id="ppe" title="PPE" collapsible [open]="isOpen('ppe')" (toggled)="toggle('ppe')">
+          @if (isOpen('ppe')) {
+            <app-ppe-section [employee]="e" (changed)="load()" />
+          }
+        </app-card>
+      }
+
       @if (canMedical()) {
         <app-card
           id="health"

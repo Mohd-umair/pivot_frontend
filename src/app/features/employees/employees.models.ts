@@ -88,10 +88,14 @@ export interface Employee extends EmployeeRow {
     readonly update: boolean;
     readonly delete: boolean;
     readonly view_sensitive: boolean;
-    /** See inductions, certificates, PPE, violations and incidents (hse.view; hse.edit includes it). */
+    /** See inductions, certificates, violations and incidents (hse.view; hse.edit includes it). */
     readonly hse_view: boolean;
-    /** Record inductions, certificates, PPE and violations (hse.edit on the worker's project). */
+    /** Record inductions, certificates and violations (hse.edit on the worker's project). */
     readonly hse_edit: boolean;
+    /** See the PPE given to the worker (ppe.view or hse.view). */
+    readonly ppe_view: boolean;
+    /** Give PPE to the worker (ppe.issue or hse.edit). */
+    readonly ppe_issue: boolean;
     /** Issue, reissue or revoke the helmet QR tag (qr.manage on the worker's project). */
     readonly qr_manage: boolean;
     /** Screenings, diseases and health register (medical.view; every read is logged). */

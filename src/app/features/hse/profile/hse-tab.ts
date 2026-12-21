@@ -23,7 +23,6 @@ import { HseGateway } from '../hse.gateway';
 import { Incident } from '../hse.models';
 import { CertificatesSection } from './certificates.section';
 import { InductionsSection } from './inductions.section';
-import { PpeSection } from './ppe.section';
 import { ViolationsSection } from './violations.section';
 
 /** Incidents the worker was involved in (read here; recorded on the Incidents page). */
@@ -139,7 +138,7 @@ export class EmployeeIncidents {
 
 /**
  * The profile's induction & training part: every list stacked on one page
- * (induction, certificates, PPE, violations, incidents), no sub-tabs.
+ * (induction, certificates, violations, incidents), no sub-tabs. PPE has its own section.
  */
 @Component({
   selector: 'app-hse-tab',
@@ -149,7 +148,6 @@ export class EmployeeIncidents {
     CertificatesSection,
     EmployeeIncidents,
     InductionsSection,
-    PpeSection,
     ViolationsSection,
   ],
   template: `
@@ -159,7 +157,6 @@ export class EmployeeIncidents {
     <div class="stack">
       <app-inductions-section [employee]="employee()" (changed)="changed.emit()" />
       <app-certificates-section [employee]="employee()" (changed)="changed.emit()" />
-      <app-ppe-section [employee]="employee()" (changed)="changed.emit()" />
       <app-violations-section [employee]="employee()" (changed)="changed.emit()" />
       <app-employee-incidents [employee]="employee()" />
     </div>
