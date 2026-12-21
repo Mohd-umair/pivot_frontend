@@ -15,7 +15,8 @@ import { confirmAction } from '../../../shared/ui/confirm.dialog';
 import { PageHeader } from '../../../shared/ui/page-header';
 import { Pill } from '../../../shared/ui/pill';
 import { PpeGateway } from '../ppe.gateway';
-import { PPE_CATEGORIES, PPE_UNITS, PpeItem, PpeItemVariant } from '../ppe.models';
+import { PPE_CATEGORIES, PPE_UNITS, PpeImportCounts, PpeItem, PpeItemVariant } from '../ppe.models';
+import { PpeImportDialog } from './ppe-import.dialog';
 import { PpeItemDialog, PpeVariantDialog, PpeVariantDialogData } from './ppe-settings.dialogs';
 
 /**
@@ -41,6 +42,10 @@ import { PpeItemDialog, PpeVariantDialog, PpeVariantDialogData } from './ppe-set
       title="PPE items"
       subtitle="What can be given to workers, how long each item lasts, and its ERP item codes."
     >
+      <button mat-stroked-button type="button" (click)="importExcel()">
+        <mat-icon>upload_file</mat-icon>
+        Import
+      </button>
       <button mat-flat-button type="button" (click)="editItem()">
         <mat-icon>add</mat-icon>
         New item
@@ -247,6 +252,23 @@ export class PpeSettingsPage {
       .subscribe((saved) => {
         this.toast(item ? 'Item saved' : 'Item added');
         this.openId.set(saved.id);
+        this.load();
+      });
+  }
+
+  protected importExcel(): void {
+    this.dialog
+      .open<PpeImportDialog, null, PpeImportCounts>(PpeImportDialog, {
+        width: '1000px',
+        maxWidth: '95vw',
+      })
+      .afterClosed()
+      .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
+      .subscribe((c) => {
+        this.toast(
+          `Imported: ${c.new_items} new item(s), ${c.new_variants} new variant(s), ` +
+            `${c.updated_items + c.updated_variants} updated.`,
+        );
         this.load();
       });
   }

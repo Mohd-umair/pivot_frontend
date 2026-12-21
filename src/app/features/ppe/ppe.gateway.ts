@@ -3,7 +3,14 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
 import { ApiUrl } from '../../core/http/api-url';
-import { PpeItem, PpeItemPayload, PpeItemVariant, PpeVariantPayload } from './ppe.models';
+import {
+  PpeImport,
+  PpeImportOptions,
+  PpeItem,
+  PpeItemPayload,
+  PpeItemVariant,
+  PpeVariantPayload,
+} from './ppe.models';
 
 /** PPE API port; bound to HttpPpeGateway in app.config.ts. */
 export abstract class PpeGateway {
@@ -18,6 +25,10 @@ export abstract class PpeGateway {
     variant: Partial<PpeVariantPayload>,
   ): Observable<PpeItemVariant>;
   abstract removeVariant(itemId: string, variantId: string): Observable<void>;
+  /** Excel import: upload, then preview (analyse) as often as needed, then confirm once. */
+  abstract uploadImport(file: File): Observable<PpeImport>;
+  abstract analyseImport(id: string, options: PpeImportOptions): Observable<PpeImport>;
+  abstract confirmImport(id: string): Observable<PpeImport>;
 }
 
 interface Envelope<T> {
@@ -63,6 +74,27 @@ export class HttpPpeGateway extends PpeGateway {
       .pipe(map(() => undefined));
   }
 
+  uploadImport(file: File): Observable<PpeImport> {
+    const body = new FormData();
+    body.append('file', file, file.name);
+    return this.http
+      .post<Envelope<PpeImport>>(this.url.to('ppe/imports'), body)
+      .pipe(map((r) => r.data));
+  }
+  analyseImport(id: string, options: PpeImportOptions): Observable<PpeImport> {
+    return this.http
+      .post<Envelope<PpeImport>>(`${this.importPath(id)}/analyse`, options)
+      .pipe(map((r) => r.data));
+  }
+  confirmImport(id: string): Observable<PpeImport> {
+    return this.http
+      .post<Envelope<PpeImport>>(`${this.importPath(id)}/confirm`, {})
+      .pipe(map((r) => r.data));
+  }
+
+  private importPath(id: string): string {
+    return this.url.to(`ppe/imports/${encodeURIComponent(id)}`);
+  }
   private itemPath(id: string): string {
     return this.url.to(`ppe/items/${encodeURIComponent(id)}`);
   }
