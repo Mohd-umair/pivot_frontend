@@ -33,6 +33,7 @@ import { ContactsPanel } from './contacts-panel';
 import { DocumentsTab } from './documents-tab';
 import { HistoryTab } from './history-tab';
 import { HseTab } from '../../hse/profile/hse-tab';
+import { PpeSection } from '../../hse/profile/ppe.section';
 import { HelmetTagCard } from '../../qr/helmet-tag-card';
 import { MedicalTab } from '../../medical/profile/medical-tab';
 import { ProjectLabelPipe } from '../../../shared/util/project-label';
@@ -87,6 +88,7 @@ import { Pill } from '../../../shared/ui/pill';
     HelpButton,
     HistoryTab,
     HseTab,
+    PpeSection,
     MedicalTab,
     Pill,
     ProjectLabelPipe,

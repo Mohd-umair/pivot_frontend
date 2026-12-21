@@ -265,6 +265,8 @@ export class PpeSection extends HseSection<'ppe-issues'> {
   protected readonly kind = 'ppe-issues';
   protected readonly editor = PpeDialog;
   protected readonly noun = 'PPE issue';
+  /** The PPE role (ppe.issue) gives PPE without the rest of the HSE part. */
+  protected override readonly canEdit = computed(() => this.employee().abilities.ppe_issue);
   protected readonly issueLabels = PPE_ISSUE_LABELS;
 
   protected lineLabel(l: PpeLine): string {

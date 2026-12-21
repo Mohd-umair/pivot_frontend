@@ -17,7 +17,8 @@ export type Permission =
   | 'settings.manage'
   | 'menu.manage'
   | 'audit.view'
-  
+  | 'ppe.view'
+  | 'ppe.issue'
   | 'ppe.settings';
 
 export interface ProjectPermissions {

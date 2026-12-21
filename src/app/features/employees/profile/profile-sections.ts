@@ -7,6 +7,7 @@ export const PROFILE_SECTIONS = [
   'summary',
   'personal',
   'training',
+  'ppe',
   'health',
   'documents',
   'history',
@@ -15,7 +16,7 @@ export type ProfileSection = (typeof PROFILE_SECTIONS)[number];
 
 /** Sections that fold; Summary (employment) and Personal details are always open. */
 export type FoldingSection = Exclude<ProfileSection, 'summary' | 'personal'>;
-const FOLDING: readonly FoldingSection[] = ['training', 'health', 'documents', 'history'];
+const FOLDING: readonly FoldingSection[] = ['training', 'ppe', 'health', 'documents', 'history'];
 export const isFolding = (s: ProfileSection): s is FoldingSection =>
   (FOLDING as readonly string[]).includes(s);
 
