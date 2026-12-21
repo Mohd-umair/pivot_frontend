@@ -27,6 +27,7 @@ import { HttpQrGateway, QrGateway } from './features/qr/qr.gateway';
 import { HttpMedicalGateway, MedicalGateway } from './features/medical/medical.gateway';
 import { FilesGateway, HttpFilesGateway } from './shared/files/files.gateway';
 import { HttpReportsGateway, ReportsGateway } from './features/reports/reports.gateway';
+import { HttpPpeGateway, PpeGateway } from './features/ppe/ppe.gateway';
 
 /**
  * Composition root of the SPA. Abstract gateways are bound to their HTTP
@@ -37,6 +38,7 @@ export function appConfig(config: AppConfig): ApplicationConfig {
   return {
     providers: [
       { provide: APP_CONFIG, useValue: config },
+            { provide: PpeGateway, useClass: HttpPpeGateway },
       provideBrowserGlobalErrorListeners(),
       provideZonelessChangeDetection(),
       // PWA: caches the app shell only (ngsw-config.json); API responses are never cached.

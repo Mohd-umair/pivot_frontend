@@ -1,0 +1,72 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable, map } from 'rxjs';
+
+import { ApiUrl } from '../../core/http/api-url';
+import { PpeItem, PpeItemPayload, PpeItemVariant, PpeVariantPayload } from './ppe.models';
+
+/** PPE API port; bound to HttpPpeGateway in app.config.ts. */
+export abstract class PpeGateway {
+  abstract items(): Observable<readonly PpeItem[]>;
+  abstract createItem(item: PpeItemPayload): Observable<PpeItem>;
+  abstract updateItem(id: string, item: Partial<PpeItemPayload>): Observable<PpeItem>;
+  abstract removeItem(id: string): Observable<void>;
+  abstract createVariant(itemId: string, variant: PpeVariantPayload): Observable<PpeItemVariant>;
+  abstract updateVariant(
+    itemId: string,
+    variantId: string,
+    variant: Partial<PpeVariantPayload>,
+  ): Observable<PpeItemVariant>;
+  abstract removeVariant(itemId: string, variantId: string): Observable<void>;
+}
+
+interface Envelope<T> {
+  readonly data: T;
+}
+
+@Injectable()
+export class HttpPpeGateway extends PpeGateway {
+  private readonly http = inject(HttpClient);
+  private readonly url = inject(ApiUrl);
+
+  items(): Observable<readonly PpeItem[]> {
+    return this.http.get<Envelope<PpeItem[]>>(this.url.to('ppe/items')).pipe(map((r) => r.data));
+  }
+  createItem(item: PpeItemPayload): Observable<PpeItem> {
+    return this.http
+      .post<Envelope<PpeItem>>(this.url.to('ppe/items'), item)
+      .pipe(map((r) => r.data));
+  }
+  updateItem(id: string, item: Partial<PpeItemPayload>): Observable<PpeItem> {
+    return this.http.patch<Envelope<PpeItem>>(this.itemPath(id), item).pipe(map((r) => r.data));
+  }
+  removeItem(id: string): Observable<void> {
+    return this.http.delete<unknown>(this.itemPath(id)).pipe(map(() => undefined));
+  }
+  createVariant(itemId: string, variant: PpeVariantPayload): Observable<PpeItemVariant> {
+    return this.http
+      .post<Envelope<PpeItemVariant>>(`${this.itemPath(itemId)}/variants`, variant)
+      .pipe(map((r) => r.data));
+  }
+  updateVariant(
+    itemId: string,
+    variantId: string,
+    variant: Partial<PpeVariantPayload>,
+  ): Observable<PpeItemVariant> {
+    return this.http
+      .patch<Envelope<PpeItemVariant>>(this.variantPath(itemId, variantId), variant)
+      .pipe(map((r) => r.data));
+  }
+  removeVariant(itemId: string, variantId: string): Observable<void> {
+    return this.http
+      .delete<unknown>(this.variantPath(itemId, variantId))
+      .pipe(map(() => undefined));
+  }
+
+  private itemPath(id: string): string {
+    return this.url.to(`ppe/items/${encodeURIComponent(id)}`);
+  }
+  private variantPath(itemId: string, variantId: string): string {
+    return `${this.itemPath(itemId)}/variants/${encodeURIComponent(variantId)}`;
+  }
+}

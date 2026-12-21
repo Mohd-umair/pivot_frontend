@@ -16,7 +16,9 @@ export type Permission =
   | 'roles.manage'
   | 'settings.manage'
   | 'menu.manage'
-  | 'audit.view';
+  | 'audit.view'
+  
+  | 'ppe.settings';
 
 export interface ProjectPermissions {
   readonly id: string; // ULID

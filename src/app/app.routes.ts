@@ -127,6 +127,19 @@ export const routes: Routes = [
         canMatch: [permissionGuard('reports.export')],
         loadComponent: () => import('./features/reports/reports.page').then((m) => m.ReportsPage),
       },
+            {
+        path: 'ppe',
+        children: [
+          {
+            path: 'settings',
+            title: 'PPE items · Induction Records',
+            data: { help: 'ppe.settings' },
+            canMatch: [companyWideGuard('ppe.settings')],
+            loadComponent: () =>
+              import('./features/ppe/settings/ppe-settings.page').then((m) => m.PpeSettingsPage),
+          },
+        ],
+      },
       {
         path: 'admin',
         canMatch: [
