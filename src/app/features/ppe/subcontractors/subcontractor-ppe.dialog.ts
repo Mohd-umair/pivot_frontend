@@ -136,7 +136,7 @@ const SUBCONTRACTOR_REASON = 'issued to subcontractor';
               />
               <mat-hint>{{
                 reason()?.deduction_amount === null
-                  ? 'The company pays for this. Type the amount.'
+                  ? 'The subcontractor is charged for this. Type the amount.'
                   : 'Empty = the usual ' + reason()?.deduction_amount + ' AED.'
               }}</mat-hint>
               <mat-error appFieldError />
