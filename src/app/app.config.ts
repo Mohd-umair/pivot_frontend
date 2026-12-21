@@ -17,6 +17,10 @@ import { APP_CONFIG, AppConfig } from './core/config/app-config';
 import { apiCredentialsInterceptor } from './core/http/api-credentials.interceptor';
 import { authErrorInterceptor } from './core/http/auth-error.interceptor';
 import { HelpGateway, HttpHelpGateway } from './core/help/help.gateway';
+import {
+  HttpNotificationsGateway,
+  NotificationsGateway,
+} from './core/notifications/notifications.gateway';
 import { HttpMenuGateway, MenuGateway } from './core/menu/menu.gateway';
 import { HttpProjectGateway, ProjectGateway } from './core/project/project.gateway';
 import { DashboardGateway, HttpDashboardGateway } from './features/dashboard/dashboard.gateway';
@@ -38,7 +42,7 @@ export function appConfig(config: AppConfig): ApplicationConfig {
   return {
     providers: [
       { provide: APP_CONFIG, useValue: config },
-            { provide: PpeGateway, useClass: HttpPpeGateway },
+      { provide: PpeGateway, useClass: HttpPpeGateway },
       provideBrowserGlobalErrorListeners(),
       provideZonelessChangeDetection(),
       // PWA: caches the app shell only (ngsw-config.json); API responses are never cached.
@@ -60,6 +64,7 @@ export function appConfig(config: AppConfig): ApplicationConfig {
       { provide: AuthGateway, useClass: HttpAuthGateway },
       { provide: MenuGateway, useClass: HttpMenuGateway },
       { provide: HelpGateway, useClass: HttpHelpGateway },
+      { provide: NotificationsGateway, useClass: HttpNotificationsGateway },
       { provide: ProjectGateway, useClass: HttpProjectGateway },
       { provide: DashboardGateway, useClass: HttpDashboardGateway },
       { provide: EmployeesGateway, useClass: HttpEmployeesGateway },

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatBadgeModule } from '@angular/material/badge';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -16,7 +17,9 @@ import { Router } from '@angular/router';
 import { AuthService } from '../core/auth/auth.service';
 import { ProjectContextService } from '../core/project/project-context.service';
 import { ThemeService } from '../core/theme/theme.service';
+import { NotificationCenter } from '../core/notifications/notification-center.service';
 import { GlobalHelpDialog } from '../shared/ui/help/global-help.dialog';
+import { AlertsDialog } from '../shared/ui/notifications/alerts.dialog';
 import { ProjectLabelPipe } from '../shared/util/project-label';
 
 @Component({
@@ -98,8 +101,22 @@ import { ProjectLabelPipe } from '../shared/util/project-label';
         <mat-icon fontSet="material-symbols-rounded">contact_support</mat-icon>
       </button>
 
-      <button mat-icon-button type="button" aria-label="Alerts" matTooltip="Alerts (Phase 3)">
-        <mat-icon fontSet="material-symbols-rounded">notifications</mat-icon>
+      <button
+        mat-icon-button
+        type="button"
+        (click)="openAlerts()"
+        [attr.aria-label]="bell.unread() ? 'Alerts, ' + bell.unread() + ' new' : 'Alerts'"
+        matTooltip="Alerts"
+      >
+        <mat-icon
+          fontSet="material-symbols-rounded"
+          [matBadge]="bell.unread() > 99 ? '99+' : bell.unread()"
+          [matBadgeHidden]="bell.unread() === 0"
+          matBadgeColor="warn"
+          matBadgeSize="medium"
+          aria-hidden="false"
+          >notifications</mat-icon
+        >
       </button>
 
       <button
@@ -194,8 +211,14 @@ export class Topbar {
   protected readonly theme = inject(ThemeService);
   private readonly router = inject(Router);
   private readonly dialog = inject(MatDialog);
+  protected readonly bell = inject(NotificationCenter);
 
   readonly toggleMenu = output();
+
+  constructor() {
+    // The number on the bell: now, then every few minutes while signed in.
+    this.bell.watch().pipe(takeUntilDestroyed()).subscribe();
+  }
   /** The logo lives in the sidebar on desktop; on mobile the drawer is hidden, so show it here. */
   readonly showLogo = input(true);
 
@@ -221,6 +244,11 @@ export class Topbar {
   /** Global help: everything this user can do in the app, all roles merged. */
   protected openHelp(): void {
     GlobalHelpDialog.open(this.dialog);
+  }
+
+  /** The bell: this morning's alerts and older ones. */
+  protected openAlerts(): void {
+    AlertsDialog.open(this.dialog);
   }
 
   protected changePassword(): void {
