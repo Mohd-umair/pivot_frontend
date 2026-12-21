@@ -9,6 +9,8 @@ import {
   PpeItem,
   PpeItemPayload,
   PpeItemVariant,
+  PpeReason,
+  PpeReasonPayload,
   PpeVariantPayload,
 } from './ppe.models';
 
@@ -25,6 +27,10 @@ export abstract class PpeGateway {
     variant: Partial<PpeVariantPayload>,
   ): Observable<PpeItemVariant>;
   abstract removeVariant(itemId: string, variantId: string): Observable<void>;
+  abstract reasons(): Observable<readonly PpeReason[]>;
+  abstract createReason(reason: PpeReasonPayload): Observable<PpeReason>;
+  abstract updateReason(id: string, reason: Partial<PpeReasonPayload>): Observable<PpeReason>;
+  abstract removeReason(id: string): Observable<void>;
   /** Excel import: upload, then preview (analyse) as often as needed, then confirm once. */
   abstract uploadImport(file: File): Observable<PpeImport>;
   abstract analyseImport(id: string, options: PpeImportOptions): Observable<PpeImport>;
@@ -74,6 +80,24 @@ export class HttpPpeGateway extends PpeGateway {
       .pipe(map(() => undefined));
   }
 
+  reasons(): Observable<readonly PpeReason[]> {
+    return this.http
+      .get<Envelope<PpeReason[]>>(this.url.to('ppe/reasons'))
+      .pipe(map((r) => r.data));
+  }
+  createReason(reason: PpeReasonPayload): Observable<PpeReason> {
+    return this.http
+      .post<Envelope<PpeReason>>(this.url.to('ppe/reasons'), reason)
+      .pipe(map((r) => r.data));
+  }
+  updateReason(id: string, reason: Partial<PpeReasonPayload>): Observable<PpeReason> {
+    return this.http
+      .patch<Envelope<PpeReason>>(this.reasonPath(id), reason)
+      .pipe(map((r) => r.data));
+  }
+  removeReason(id: string): Observable<void> {
+    return this.http.delete<unknown>(this.reasonPath(id)).pipe(map(() => undefined));
+  }
   uploadImport(file: File): Observable<PpeImport> {
     const body = new FormData();
     body.append('file', file, file.name);
@@ -92,6 +116,9 @@ export class HttpPpeGateway extends PpeGateway {
       .pipe(map((r) => r.data));
   }
 
+  private reasonPath(id: string): string {
+    return this.url.to(`ppe/reasons/${encodeURIComponent(id)}`);
+  }
   private importPath(id: string): string {
     return this.url.to(`ppe/imports/${encodeURIComponent(id)}`);
   }

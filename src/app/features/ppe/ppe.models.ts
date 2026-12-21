@@ -113,3 +113,22 @@ export interface PpeImportOptions {
   readonly mapping?: PpeImportMapping;
   readonly parse_description: boolean;
 }
+
+/** Why PPE is given; mirrors PpeReasonResource. */
+export interface PpeReason {
+  readonly id: string;
+  readonly name: string;
+  /** The worker pays for it. */
+  readonly deducts: boolean;
+  /** AED; null = typed each time PPE is given. Always null when deducts is off. */
+  readonly deduction_amount: number | null;
+  readonly sort_order: number;
+  readonly is_active: boolean;
+}
+
+export interface PpeReasonPayload {
+  readonly name: string;
+  readonly deducts: boolean;
+  readonly deduction_amount: number | null;
+  readonly is_active: boolean;
+}
