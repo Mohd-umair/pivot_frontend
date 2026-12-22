@@ -240,6 +240,15 @@ const SUBCONTRACTOR_REASON = 'issued to subcontractor';
     .line__remove {
       margin-top: 8px;
     }
+    /* Phone: the item gets its own row, so its name can be read. */
+    @media (max-width: 600px) {
+      .line {
+        grid-template-columns: minmax(0, 1fr) 76px 40px;
+      }
+      .line > :first-child {
+        grid-column: 1 / -1;
+      }
+    }
   `,
 })
 export class SubcontractorPpeDialog {
