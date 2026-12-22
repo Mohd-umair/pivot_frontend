@@ -274,6 +274,98 @@ export interface PpeExpiringPage {
   readonly totals: PpeExpiringTotals;
 }
 
+/** Month, project and workers of the monthly PPE report and its Excel file. */
+export interface PpeMonthlyQuery {
+  /** "2026-12"; null = this month. */
+  readonly month: string | null;
+  readonly project: string | null;
+  /** Only our employees, or only subcontractor workers; null = both. */
+  readonly workers: 'employees' | 'subcontractors' | null;
+}
+
+/** The monthly PPE report; mirrors PpeMonthlyResource. PPE brought from another project is not counted. */
+export interface PpeMonthlySummary {
+  readonly month: string;
+  readonly from: string;
+  readonly to: string;
+  readonly totals: {
+    /** Times PPE was given. */
+    readonly issues: number;
+    readonly workers: number;
+    /** Pieces given. */
+    readonly qty: number;
+    /** AED */
+    readonly deductions: number;
+    readonly deduction_count: number;
+  };
+  /** Pieces per item and colour / size. */
+  readonly items: readonly {
+    readonly item: { readonly id: string; readonly name: string; readonly deleted: boolean } | null;
+    readonly variant: string | null;
+    readonly erp_item_code: string | null;
+    readonly employees: number;
+    readonly subcontractors: number;
+    readonly total: number;
+  }[];
+  readonly reasons: readonly PpeMonthlyGroup<{
+    readonly reason: {
+      readonly id: string;
+      readonly name: string;
+      readonly deleted: boolean;
+    } | null;
+  }>[];
+  readonly projects: readonly PpeMonthlyGroup<{
+    readonly project: { readonly id: string; readonly code: string; readonly name: string } | null;
+  }>[];
+}
+
+/** Times given, pieces and deductions (AED) for one reason or project. */
+export type PpeMonthlyGroup<T> = T & {
+  readonly issues: number;
+  readonly qty: number;
+  readonly deductions: number;
+};
+
+/** One deduction: PPE a worker or a subcontractor pays for; mirrors PpeDeductionResource. */
+export interface PpeDeduction {
+  readonly id: string;
+  readonly issued_on: string;
+  readonly project: { readonly id: string; readonly code: string; readonly name: string } | null;
+  readonly employee: {
+    readonly id: string;
+    readonly employee_no: string;
+    readonly full_name: string;
+    readonly position: string | null;
+  } | null;
+  /** A subcontractor worker (then employee is null): the subcontractor is charged. */
+  readonly subcontractor: {
+    readonly name: string;
+    readonly worker_name: string | null;
+    readonly worker_id_no: string | null;
+  } | null;
+  readonly items: readonly {
+    readonly description: string;
+    readonly size: string | null;
+    readonly qty: number;
+  }[];
+  /** "Safety shoes (44), Safety vest x2" */
+  readonly items_text: string;
+  readonly reason: { readonly id: string; readonly name: string } | null;
+  /** AED */
+  readonly amount: number;
+  readonly remarks: string | null;
+}
+
+export interface PpeDeductionPage {
+  readonly data: readonly PpeDeduction[];
+  readonly meta: {
+    readonly current_page: number;
+    readonly per_page: number;
+    readonly total: number;
+  };
+  readonly totals: { readonly count: number; readonly amount: number };
+}
+
 /** PPE the central store sent to a project on one day; mirrors PpeAllotmentResource. */
 export interface PpeAllotment {
   readonly id: string;
