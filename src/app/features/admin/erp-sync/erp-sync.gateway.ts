@@ -1,8 +1,9 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable, catchError, from, map, switchMap, throwError } from 'rxjs';
 
 import { ApiUrl } from '../../../core/http/api-url';
+import { DownloadedFile, fileNameFrom, withJsonBody } from '../../reports/reports.gateway';
 import { ErpSyncError, ErpSyncPage, ErpSyncRun } from './erp-sync.models';
 
 /** Admin > ERP sync API (backend: can:erp.sync). */
@@ -17,6 +18,12 @@ export abstract class ErpSyncGateway {
     perPage: number,
     search: string,
   ): Observable<ErpSyncPage<ErpSyncError>>;
+  /** Every problem of a sync that matches the search, as an Excel file. */
+  abstract exportErrors(id: string, search: string): Observable<DownloadedFile>;
+}
+
+function searchParams(search: string): HttpParams {
+  return search.trim() === '' ? new HttpParams() : new HttpParams().set('search', search.trim());
 }
 
 interface Envelope<T> {
@@ -51,11 +58,29 @@ export class HttpErpSyncGateway extends ErpSyncGateway {
     perPage: number,
     search: string,
   ): Observable<ErpSyncPage<ErpSyncError>> {
-    let params = new HttpParams().set('page', page).set('per_page', perPage);
-    if (search.trim() !== '') params = params.set('search', search.trim());
+    const params = searchParams(search).set('page', page).set('per_page', perPage);
     return this.http.get<ErpSyncPage<ErpSyncError>>(
       this.url.to(`admin/erp-sync/runs/${encodeURIComponent(id)}/errors`),
       { params },
     );
+  }
+
+  exportErrors(id: string, search: string): Observable<DownloadedFile> {
+    return this.http
+      .get(this.url.to(`admin/erp-sync/runs/${encodeURIComponent(id)}/errors.xlsx`), {
+        params: searchParams(search),
+        responseType: 'blob',
+        observe: 'response',
+      })
+      .pipe(
+        map((res: HttpResponse<Blob>) => ({
+          blob: res.body ?? new Blob(),
+          fileName:
+            fileNameFrom(res.headers.get('content-disposition')) ?? 'erp-sync-problems.xlsx',
+        })),
+        catchError((err: unknown) =>
+          from(withJsonBody(err)).pipe(switchMap((e) => throwError(() => e))),
+        ),
+      );
   }
 }
