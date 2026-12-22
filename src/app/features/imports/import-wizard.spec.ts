@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { isInFlight, mappingChanged, stepFor, uploadProblem } from './import-wizard';
+import { EMPTY_OPTIONS } from '../employees/employees.models';
+import {
+  choicesChanged,
+  choicesOf,
+  groupValues,
+  isInFlight,
+  mappingChanged,
+  matchOptions,
+  stepFor,
+  uploadProblem,
+  valueKey,
+} from './import-wizard';
 import { ImportBatch } from './imports.gateway';
 
 const batch = (over: Partial<ImportBatch>): ImportBatch => ({
@@ -56,5 +67,33 @@ describe('import wizard', () => {
     expect(uploadProblem({ name: 'list.csv', size: 1000 })).toContain('.xlsx');
     expect(uploadProblem({ name: 'list.xlsx', size: 0 })).toContain('empty');
     expect(uploadProblem({ name: 'list.xlsx', size: 21 * 1024 * 1024 })).toContain('20 MB');
+  });
+
+  it('reads the choices of the last preview and notices edits', () => {
+    const analysed = choicesOf({ choices: { nationality: { cam: 'CM', zzz: null } } });
+    const key = valueKey('nationality', ' CAM ');
+    expect(analysed[key].value).toBe('CM');
+    expect(
+      choicesChanged(analysed, choicesOf({ choices: { nationality: { cam: 'CM', zzz: null } } })),
+    ).toBe(false);
+    expect(
+      choicesChanged(
+        { ...analysed, [key]: { field: 'nationality', text: 'CAM', value: 'KH' } },
+        analysed,
+      ),
+    ).toBe(true);
+    // "Leave empty" is a choice, not the same as nothing chosen.
+    expect(choicesChanged({ [key]: analysed[key] }, analysed)).toBe(true);
+    expect(choicesOf({})).toEqual({});
+  });
+
+  it('groups unknown values and offers the records of that field', () => {
+    const groups = groupValues([
+      { field: 'nationality', text: 'CAM', rows: 2 },
+      { field: 'project', text: 'Bali', rows: 9 },
+    ]);
+    expect(groups.map((g) => g.label)).toEqual(['Projects', 'Nationalities']);
+    const options = { ...EMPTY_OPTIONS, nationalities: [{ code: 'CM', name: 'Cameroon' }] };
+    expect(matchOptions('nationality', options)).toEqual([{ value: 'CM', label: 'Cameroon' }]);
   });
 });

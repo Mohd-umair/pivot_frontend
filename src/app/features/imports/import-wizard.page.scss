@@ -150,3 +150,19 @@
 .link:hover {
   text-decoration: underline;
 }
+
+/* Three columns, the last one opens a list: needs more room than .two-col gives. */
+.values {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 24px;
+  align-items: start;
+}
+.means {
+  width: 100%;
+  min-width: 200px;
+}
+.recheck {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
