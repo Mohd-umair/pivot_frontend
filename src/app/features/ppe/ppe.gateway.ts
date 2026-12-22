@@ -16,6 +16,8 @@ import {
   PpeReason,
   PpeReasonPayload,
   PpeStockRow,
+  PpeExpiringPage,
+  PpeExpiringQuery,
   PpeRegisterPage,
   PpeRegisterQuery,
   PpeVariantPayload,
@@ -53,6 +55,14 @@ export abstract class PpeGateway {
   ): Observable<PpeRegisterPage>;
   /** The register as Excel, in the site form's layout (PR-029-01-F02). */
   abstract downloadRegister(query: PpeRegisterQuery): Observable<DownloadedFile>;
+  /** PPE workers hold that has expired or expires soon, soonest first. */
+  abstract expiring(
+    query: PpeExpiringQuery,
+    page: number,
+    perPage: number,
+  ): Observable<PpeExpiringPage>;
+  /** Expiring PPE as Excel. */
+  abstract downloadExpiring(query: PpeExpiringQuery): Observable<DownloadedFile>;
   /** PPE given to subcontractor workers (all the user may read, or one project). */
   abstract subcontractorIssues(
     project: string | null,
@@ -176,6 +186,27 @@ export class HttpPpeGateway extends PpeGateway {
         ),
       );
   }
+  expiring(query: PpeExpiringQuery, page: number, perPage: number): Observable<PpeExpiringPage> {
+    const params = expiringParams(query).set('page', page).set('per_page', perPage);
+    return this.http.get<PpeExpiringPage>(this.url.to('ppe/expiring'), { params });
+  }
+  downloadExpiring(query: PpeExpiringQuery): Observable<DownloadedFile> {
+    return this.http
+      .get(this.url.to('ppe/expiring.xlsx'), {
+        params: expiringParams(query),
+        responseType: 'blob',
+        observe: 'response',
+      })
+      .pipe(
+        map((res: HttpResponse<Blob>) => ({
+          blob: res.body ?? new Blob(),
+          fileName: fileNameFrom(res.headers.get('content-disposition')) ?? 'expiring-ppe.xlsx',
+        })),
+        catchError((err: unknown) =>
+          from(withJsonBody(err)).pipe(switchMap((e) => throwError(() => e))),
+        ),
+      );
+  }
   subcontractorIssues(
     project: string | null,
     search: string,
@@ -280,5 +311,18 @@ function registerParams(query: PpeRegisterQuery): HttpParams {
   if (search !== '') params = params.set('search', search);
   if (query.deductions_only) params = params.set('deductions_only', 1);
   if (query.workers) params = params.set('workers', query.workers);
+  return params;
+}
+
+/** Only the filters that are set. */
+function expiringParams(query: PpeExpiringQuery): HttpParams {
+  let params = new HttpParams();
+  for (const key of ['project', 'item', 'status'] as const) {
+    const value = query[key];
+    if (value) params = params.set(key, value);
+  }
+  if (query.days !== null) params = params.set('days', query.days);
+  const search = query.search.trim();
+  if (search !== '') params = params.set('search', search);
   return params;
 }
