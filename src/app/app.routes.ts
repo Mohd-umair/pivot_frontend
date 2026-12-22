@@ -198,6 +198,14 @@ export const routes: Routes = [
             loadComponent: () =>
               import('./features/ppe/reasons/ppe-reasons.page').then((m) => m.PpeReasonsPage),
           },
+          {
+            path: 'kits',
+            title: 'Standard kits · Induction Records',
+            data: { help: 'ppe.kits' },
+            canMatch: [companyWideGuard('ppe.settings')],
+            loadComponent: () =>
+              import('./features/ppe/kits/ppe-kits.page').then((m) => m.PpeKitsPage),
+          },
         ],
       },
       {

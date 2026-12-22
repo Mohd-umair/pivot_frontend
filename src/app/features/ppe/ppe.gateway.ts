@@ -13,6 +13,8 @@ import {
   PpeItem,
   PpeItemPayload,
   PpeItemVariant,
+  PpeKit,
+  PpeKitPayload,
   PpeReason,
   PpeReasonPayload,
   PpeStockRow,
@@ -50,6 +52,10 @@ export abstract class PpeGateway {
   abstract createReason(reason: PpeReasonPayload): Observable<PpeReason>;
   abstract updateReason(id: string, reason: Partial<PpeReasonPayload>): Observable<PpeReason>;
   abstract removeReason(id: string): Observable<void>;
+  abstract kits(): Observable<readonly PpeKit[]>;
+  abstract createKit(kit: PpeKitPayload): Observable<PpeKit>;
+  abstract updateKit(id: string, kit: Partial<PpeKitPayload>): Observable<PpeKit>;
+  abstract removeKit(id: string): Observable<void>;
   /** Each PPE item for one worker: status and when it was last given. */
   abstract workerStatus(employeeId: string): Observable<readonly PpeWorkerItem[]>;
   /** Every item given, newest first, with totals for the same filters. */
@@ -180,6 +186,18 @@ export class HttpPpeGateway extends PpeGateway {
   }
   removeReason(id: string): Observable<void> {
     return this.http.delete<unknown>(this.reasonPath(id)).pipe(map(() => undefined));
+  }
+  kits(): Observable<readonly PpeKit[]> {
+    return this.http.get<Envelope<PpeKit[]>>(this.url.to('ppe/kits')).pipe(map((r) => r.data));
+  }
+  createKit(kit: PpeKitPayload): Observable<PpeKit> {
+    return this.http.post<Envelope<PpeKit>>(this.url.to('ppe/kits'), kit).pipe(map((r) => r.data));
+  }
+  updateKit(id: string, kit: Partial<PpeKitPayload>): Observable<PpeKit> {
+    return this.http.patch<Envelope<PpeKit>>(this.kitPath(id), kit).pipe(map((r) => r.data));
+  }
+  removeKit(id: string): Observable<void> {
+    return this.http.delete<unknown>(this.kitPath(id)).pipe(map(() => undefined));
   }
   workerStatus(employeeId: string): Observable<readonly PpeWorkerItem[]> {
     return this.http
@@ -381,6 +399,9 @@ export class HttpPpeGateway extends PpeGateway {
   }
   private reasonPath(id: string): string {
     return this.url.to(`ppe/reasons/${encodeURIComponent(id)}`);
+  }
+  private kitPath(id: string): string {
+    return this.url.to(`ppe/kits/${encodeURIComponent(id)}`);
   }
   private registerImportPath(id: string): string {
     return this.url.to(`ppe/register-imports/${encodeURIComponent(id)}`);

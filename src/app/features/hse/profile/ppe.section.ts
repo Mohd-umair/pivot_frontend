@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
@@ -19,6 +19,8 @@ import { Pill } from '../../../shared/ui/pill';
 import { HseRecordDialog, HseSection, textOrNull } from './hse-base';
 import { FieldError } from '../../../shared/forms/field-error';
 
+/** Value of "No kit" (mat-select treats null as nothing chosen). */
+const NO_KIT = '-';
 const MAX_LINES = 30;
 
 @Component({
@@ -91,6 +93,18 @@ const MAX_LINES = 30;
             }
           </div>
 
+          @if (!data.record && kits().length > 0) {
+            <mat-form-field>
+              <mat-label>Standard kit</mat-label>
+              <mat-select [value]="kitId()" (selectionChange)="useKit($event.value)">
+                <mat-option [value]="noKit">No kit</mat-option>
+                @for (k of kits(); track k.id) {
+                  <mat-option [value]="k.id">{{ k.name }}</mat-option>
+                }
+              </mat-select>
+              <mat-hint>Fills in the items below. You can still change them.</mat-hint>
+            </mat-form-field>
+          }
           <p class="lines-title">Items</p>
           <div formArrayName="items" class="lines">
             @for (line of form.controls.items.controls; track line; let i = $index) {
@@ -206,6 +220,9 @@ export class PpeDialog extends HseRecordDialog<'ppe-issues'> {
   });
 
   protected readonly items = computed(() => this.options().ppe_items);
+  protected readonly kits = computed(() => this.options().ppe_kits);
+  protected readonly noKit = NO_KIT;
+  protected readonly kitId = signal(NO_KIT);
   protected readonly reasons = computed(() => this.options().ppe_reasons);
   private readonly reasonId = toSignal(this.form.controls.reason.valueChanges, {
     initialValue: this.form.controls.reason.value,
@@ -237,6 +254,23 @@ export class PpeDialog extends HseRecordDialog<'ppe-issues'> {
     // Another item: its colours / sizes no longer apply.
     group.controls.item.valueChanges.subscribe(() => group.controls.variant.setValue(''));
     return group;
+  }
+
+  /** Replace the item lines with the kit's (No kit: one empty line). */
+  protected useKit(id: string): void {
+    this.kitId.set(id);
+    const kit = this.kits().find((k) => k.id === id);
+    const lines = this.form.controls.items;
+    lines.clear();
+    for (const l of kit?.items ?? [null]) {
+      const group = this.line(null);
+      if (l) {
+        group.controls.item.setValue(l.item); // clears the colour / size first
+        group.controls.variant.setValue(l.variant ?? '');
+        group.controls.qty.setValue(l.qty);
+      }
+      lines.push(group);
+    }
   }
 
   protected addLine(): void {
