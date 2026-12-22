@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map, shareReplay } from 'rxjs';
 
 import { ApiUrl } from '../../core/http/api-url';
+import { WorkerFilterOptions } from '../../shared/employee/worker-filters';
 import {
   Disease,
   DiseasePayload,
@@ -30,6 +31,8 @@ export type MedicalKind = keyof MedicalRecordKinds;
 export abstract class MedicalGateway {
   abstract options(): Observable<MedicalOptions>;
   abstract worklist(query: WorklistQuery): Observable<WorklistPage>;
+  /** Choices for the worklist's Project and Position filters. */
+  abstract worklistFilters(): Observable<WorkerFilterOptions>;
   abstract summary(employeeId: string): Observable<MedicalSummary>;
 
   abstract records<K extends MedicalKind>(
@@ -81,6 +84,10 @@ export class HttpMedicalGateway extends MedicalGateway {
     });
   }
 
+  worklistFilters(): Observable<WorkerFilterOptions> {
+    return this.data(this.http.get(this.url.to('medical/worklist/filters')));
+  }
+
   summary(employeeId: string): Observable<MedicalSummary> {
     return this.data(this.http.get(this.employeePath(employeeId, 'medical-summary')));
   }
@@ -129,14 +136,16 @@ export class HttpMedicalGateway extends MedicalGateway {
   }
 }
 
-/** Query -> params; the empty project and search are left out. */
-export function worklistParams(q: WorklistQuery): Record<string, string> {
-  const params: Record<string, string> = {
+/** Query -> params; empty filters are left out. Positions use Laravel's `position[]=` form. */
+export function worklistParams(q: WorklistQuery): Record<string, string | readonly string[]> {
+  const params: Record<string, string | readonly string[]> = {
     type: q.type,
     page: String(q.page),
     per_page: String(q.per_page),
   };
   if (q.project) params['project'] = q.project;
-  if (q.search.trim()) params['search'] = q.search.trim();
+  if (q.employee_no.trim()) params['employee_no'] = q.employee_no.trim();
+  if (q.name.trim()) params['name'] = q.name.trim();
+  if (q.position.length) params['position[]'] = q.position;
   return params;
 }

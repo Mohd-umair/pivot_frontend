@@ -9,22 +9,26 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { debounceTime, distinctUntilChanged } from 'rxjs';
+import { catchError, of } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { ProjectContextService } from '../../../core/project/project-context.service';
+import {
+  EMPTY_WORKER_FILTER_OPTIONS,
+  NO_WORKER_FILTERS,
+  WorkerFilterValue,
+  WorkerFilters,
+} from '../../../shared/employee/worker-filters';
 import { apiErrorMessage } from '../../../shared/http/api-error';
 import { PageHeader } from '../../../shared/ui/page-header';
 import { ComplianceStatus, StatusPill } from '../../../shared/ui/status-pill';
@@ -50,15 +54,14 @@ const STATUSES = ['valid', 'due_soon', 'overdue', 'missing'] as const;
     RouterLink,
     MatButtonModule,
     MatCheckboxModule,
-    MatFormFieldModule,
     MatIconModule,
-    MatInputModule,
     MatPaginatorModule,
     MatProgressBarModule,
     MatTooltipModule,
     PageHeader,
     StatusFilter,
     StatusPill,
+    WorkerFilters,
   ],
   templateUrl: './induction-register.page.html',
   styleUrls: ['../../admin/admin.scss', '../ui/register.scss'],
@@ -76,10 +79,14 @@ export class InductionRegisterPage {
   protected readonly status = signal<string | null>(
     readStatus(inject(ActivatedRoute).snapshot.queryParamMap.get('status')),
   );
-  protected readonly searchText = signal('');
-  private readonly search = toSignal(
-    toObservable(this.searchText).pipe(debounceTime(300), distinctUntilChanged()),
-    { initialValue: '' },
+  /** Employee no, name, position and project; the API filters over every page. */
+  protected readonly workerFilters = signal<WorkerFilterValue>({
+    ...NO_WORKER_FILTERS,
+    project: this.projectContext.selectedId(),
+  });
+  protected readonly filterOptions = toSignal(
+    this.gateway.registerFilters().pipe(catchError(() => of(EMPTY_WORKER_FILTER_OPTIONS))),
+    { initialValue: EMPTY_WORKER_FILTER_OPTIONS },
   );
   protected readonly page = signal(0);
   protected readonly perPage = signal(25);
@@ -94,7 +101,8 @@ export class InductionRegisterPage {
   protected readonly selected = signal<ReadonlyMap<string, RegisterRow>>(new Map());
 
   protected readonly subtitle = computed(() => {
-    const p = this.projectContext.selected();
+    const id = this.workerFilters().project;
+    const p = this.projectContext.projects().find((x) => x.id === id);
     return p ? projectLabel(p) : 'All projects you have access to';
   });
 
@@ -130,9 +138,9 @@ export class InductionRegisterPage {
   constructor() {
     effect((onCleanup) => {
       const query = {
-        project: this.projectContext.selectedId(),
+        ...this.workerFilters(),
         status: this.status(),
-        search: this.search(),
+        search: '',
         type: null,
         from: null,
         to: null,
@@ -156,11 +164,18 @@ export class InductionRegisterPage {
       onCleanup(() => sub.unsubscribe());
     });
 
+    // The top bar's project switcher sets the Project filter.
+    effect(() => {
+      const project = this.projectContext.selectedId();
+      untracked(() =>
+        this.workerFilters.update((f) => (f.project === project ? f : { ...f, project })),
+      );
+    });
+
     // A new project scope or filter starts again on page 1.
     effect(() => {
-      this.projectContext.selectedId();
       this.status();
-      this.search();
+      this.workerFilters();
       untracked(() => this.page.set(0));
     });
   }
@@ -211,7 +226,7 @@ export class InductionRegisterPage {
       .open<SessionDialog, SessionDialogData, number>(SessionDialog, {
         data: {
           projects: this.editableProjects(),
-          projectId: common ?? this.projectContext.selectedId(),
+          projectId: common ?? this.workerFilters().project,
           employees: rows.map((r) => r.employee),
         },
       })

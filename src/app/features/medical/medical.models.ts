@@ -118,7 +118,9 @@ export interface WorklistRow {
 export interface WorklistQuery {
   readonly type: PendingScreening;
   readonly project: string | null;
-  readonly search: string;
+  readonly employee_no: string;
+  readonly name: string;
+  readonly position: readonly string[];
   readonly page: number;
   readonly per_page: number;
 }
