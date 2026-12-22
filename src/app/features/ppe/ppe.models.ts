@@ -255,6 +255,30 @@ export interface PpeReasonPayload {
   readonly is_active: boolean;
 }
 
+/** A standard kit (PPE > Standard kits); mirrors PpeKitResource. */
+export interface PpeKit {
+  readonly id: string;
+  readonly name: string;
+  readonly sort_order: number;
+  readonly is_active: boolean;
+  readonly items: readonly {
+    readonly item: { readonly id: string; readonly name: string } | null;
+    /** null = the colour / size is chosen when giving the PPE. */
+    readonly variant: { readonly id: string; readonly label: string } | null;
+    readonly qty: number;
+  }[];
+}
+
+export interface PpeKitPayload {
+  readonly name: string;
+  readonly is_active: boolean;
+  readonly items: readonly {
+    readonly item: string;
+    readonly variant: string | null;
+    readonly qty: number;
+  }[];
+}
+
 /** One PPE item for one worker; mirrors PpeWorkerStatusResource. */
 export type PpeStatus = 'valid' | 'due_soon' | 'overdue' | 'missing';
 

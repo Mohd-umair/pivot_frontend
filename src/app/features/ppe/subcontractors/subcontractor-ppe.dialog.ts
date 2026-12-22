@@ -37,6 +37,8 @@ export interface SubcontractorPpeDialogData {
   readonly project: string | null;
 }
 
+/** Value of "No kit" (mat-select treats null as nothing chosen). */
+const NO_KIT = '-';
 const MAX_LINES = 30;
 /** The usual reason for PPE given to subcontractor workers (seeded PPE reason). */
 const SUBCONTRACTOR_REASON = 'issued to subcontractor';
@@ -140,6 +142,18 @@ const SUBCONTRACTOR_REASON = 'issued to subcontractor';
                   : 'Empty = the usual ' + reason()?.deduction_amount + ' AED.'
               }}</mat-hint>
               <mat-error appFieldError />
+            </mat-form-field>
+          }
+          @if (!data.issue && kits().length > 0) {
+            <mat-form-field>
+              <mat-label>Standard kit</mat-label>
+              <mat-select [value]="kitId()" (selectionChange)="useKit($event.value)">
+                <mat-option [value]="noKit">No kit</mat-option>
+                @for (k of kits(); track k.id) {
+                  <mat-option [value]="k.id">{{ k.name }}</mat-option>
+                }
+              </mat-select>
+              <mat-hint>Fills in the items below. You can still change them.</mat-hint>
             </mat-form-field>
           }
           <p class="lines-title">Items</p>
@@ -253,6 +267,9 @@ export class SubcontractorPpeDialog {
     { initialValue: EMPTY_HSE_OPTIONS },
   );
   protected readonly items = computed(() => this.options().ppe_items);
+  protected readonly kits = computed(() => this.options().ppe_kits);
+  protected readonly noKit = NO_KIT;
+  protected readonly kitId = signal(NO_KIT);
   protected readonly reasons = computed(() => this.options().ppe_reasons);
   private readonly companies = toSignal(
     this.gateway.subcontractors().pipe(catchError(() => of([]))),
@@ -339,6 +356,23 @@ export class SubcontractorPpeDialog {
     });
     group.controls.item.valueChanges.subscribe(() => group.controls.variant.setValue(''));
     return group;
+  }
+
+  /** Replace the item lines with the kit's (No kit: one empty line). */
+  protected useKit(id: string): void {
+    this.kitId.set(id);
+    const kit = this.kits().find((k) => k.id === id);
+    const lines = this.form.controls.items;
+    lines.clear();
+    for (const l of kit?.items ?? [null]) {
+      const group = this.line(null);
+      if (l) {
+        group.controls.item.setValue(l.item); // clears the colour / size first
+        group.controls.variant.setValue(l.variant ?? '');
+        group.controls.qty.setValue(l.qty);
+      }
+      lines.push(group);
+    }
   }
 
   protected addLine(): void {

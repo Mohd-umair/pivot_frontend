@@ -138,6 +138,15 @@ export interface PpeItemOption extends HseOption {
   }[];
 }
 
+/** A standard kit: fills the Issue PPE items in one click. variant null = chosen when giving. */
+export interface PpeKitOption extends HseOption {
+  readonly items: readonly {
+    readonly item: string;
+    readonly variant: string | null;
+    readonly qty: number;
+  }[];
+}
+
 export interface PpeReasonOption extends HseOption {
   readonly deducts: boolean;
   /** Usual AED amount; null = typed each time. */
@@ -211,6 +220,8 @@ export interface HseOptions {
   readonly injury_types: readonly HseOption[];
   readonly ppe_items: readonly PpeItemOption[];
   readonly ppe_reasons: readonly PpeReasonOption[];
+  /** Active standard kits; lines whose item can no longer be given are left out. */
+  readonly ppe_kits: readonly PpeKitOption[];
   readonly refresher_months: number;
   readonly due_soon_days: number;
 }
@@ -222,6 +233,7 @@ export const EMPTY_HSE_OPTIONS: HseOptions = {
   injury_types: [],
   ppe_items: [],
   ppe_reasons: [],
+  ppe_kits: [],
   refresher_months: 6,
   due_soon_days: 30,
 };
