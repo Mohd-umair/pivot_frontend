@@ -214,7 +214,6 @@ export class UserDetailPage {
           this.dialog.open<TemporaryPasswordDialog, TemporaryPasswordData>(
             TemporaryPasswordDialog,
             {
-              width: '520px',
               disableClose: true,
               data: { title: 'Password reset', userName: u.name, email: u.email, password },
             },
@@ -234,7 +233,6 @@ export class UserDetailPage {
     const open = (options: AccessOptions) =>
       this.dialog
         .open<GrantRoleDialog, GrantRoleData, RoleAssignment>(GrantRoleDialog, {
-          width: '520px',
           data: { userId: u.id, userName: u.name, options },
         })
         .afterClosed()
@@ -262,7 +260,6 @@ export class UserDetailPage {
     if (!u) return;
     this.dialog
       .open<AssignmentDatesDialog, AssignmentDatesData, RoleAssignment>(AssignmentDatesDialog, {
-        width: '480px',
         data: { userId: u.id, assignment: a },
       })
       .afterClosed()

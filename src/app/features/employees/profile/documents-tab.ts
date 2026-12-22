@@ -133,6 +133,7 @@ const REVEAL_SECONDS = 30;
                   <td><app-compliance [status]="d.expiry_status ?? 'missing'" /></td>
                   <td>
                     <app-file-cell
+                      [employee]="employee()"
                       [file]="d.file"
                       [target]="{
                         category: 'identity_document',
@@ -150,6 +151,7 @@ const REVEAL_SECONDS = 30;
                     />
                     @if (twoSided(d.doc_type)) {
                       <app-file-cell
+                        [employee]="employee()"
                         [file]="d.back_file"
                         [target]="{
                           category: 'identity_document',
@@ -271,11 +273,20 @@ export class DocumentsTab {
   }
 
   protected add(): void {
-    this.openDialog({ employeeId: this.employee().id, availableTypes: this.availableTypes() });
+    this.openDialog({
+      employeeId: this.employee().id,
+      employee: this.employee(),
+      availableTypes: this.availableTypes(),
+    });
   }
 
   protected edit(doc: IdentityDocument): void {
-    this.openDialog({ employeeId: this.employee().id, availableTypes: [], document: doc });
+    this.openDialog({
+      employeeId: this.employee().id,
+      employee: this.employee(),
+      availableTypes: [],
+      document: doc,
+    });
   }
 
   protected remove(doc: IdentityDocument): void {
@@ -298,7 +309,6 @@ export class DocumentsTab {
   private openDialog(data: DocumentDialogData): void {
     this.dialog
       .open<DocumentDialog, DocumentDialogData, IdentityDocument>(DocumentDialog, {
-        width: '520px',
         data,
       })
       .afterClosed()

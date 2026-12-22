@@ -324,7 +324,6 @@ export class SettingsPage {
     if (!options) return;
     this.dialog
       .open<AlertRuleDialog, AlertRuleDialogData, AlertRule>(AlertRuleDialog, {
-        width: '520px',
         data: { options, rule },
       })
       .afterClosed()
@@ -365,7 +364,7 @@ export class SettingsPage {
   }
 
   protected preview(): void {
-    this.dialog.open(AlertPreviewDialog, { width: '640px', data: this.options() });
+    this.dialog.open(AlertPreviewDialog, { data: this.options() });
   }
 
   private showSettings(items: readonly SettingItem[]): void {

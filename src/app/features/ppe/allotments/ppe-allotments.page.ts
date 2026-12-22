@@ -323,8 +323,6 @@ export class PpeAllotmentsPage {
     this.dialog
       .open<PpeAllotmentDialog, PpeAllotmentDialogData, PpeAllotment>(PpeAllotmentDialog, {
         data: { allotment, project: this.projectContext.selectedId() },
-        width: '720px',
-        maxWidth: '95vw',
         autoFocus: 'first-tabbable',
       })
       .afterClosed()

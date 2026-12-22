@@ -16,6 +16,7 @@ import { ComplianceBadge } from '../../employees/ui/employee-badges';
 import { INDUCTION_TYPE_LABELS, Induction, InductionType } from '../hse.models';
 import { Card } from '../../../shared/ui/card';
 import { Pill } from '../../../shared/ui/pill';
+import { EmployeeDetails } from '../../../shared/employee/employee-details';
 import { HseRecordDialog, HseSection, textOrNull } from './hse-base';
 import { FieldError } from '../../../shared/forms/field-error';
 
@@ -23,6 +24,7 @@ import { FieldError } from '../../../shared/forms/field-error';
   selector: 'app-induction-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    EmployeeDetails,
     FieldError,
     ReactiveFormsModule,
     MatButtonModule,
@@ -37,6 +39,7 @@ import { FieldError } from '../../../shared/forms/field-error';
     <form [formGroup]="form" (ngSubmit)="submit()">
       <mat-dialog-content>
         <div class="dialog-fields">
+          <app-employee-details [employee]="data.employee" />
           @if (error(); as message) {
             <p class="dialog-error" role="alert">{{ message }}</p>
           }

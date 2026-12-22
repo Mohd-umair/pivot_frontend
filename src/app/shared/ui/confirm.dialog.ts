@@ -46,7 +46,7 @@ export class ConfirmDialog {
 /** Opens the confirm dialog; emits true only when the user confirms. */
 export function confirmAction(dialog: MatDialog, options: ConfirmOptions): Observable<boolean> {
   return dialog
-    .open<ConfirmDialog, ConfirmOptions, boolean>(ConfirmDialog, { data: options, width: '440px' })
+    .open<ConfirmDialog, ConfirmOptions, boolean>(ConfirmDialog, { data: options })
     .afterClosed()
     .pipe(map((ok) => ok === true));
 }

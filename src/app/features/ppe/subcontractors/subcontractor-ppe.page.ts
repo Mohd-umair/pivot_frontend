@@ -278,8 +278,6 @@ export class SubcontractorPpePage {
         SubcontractorPpeDialog,
         {
           data: { issue, project: this.projectContext.selectedId() },
-          width: '720px',
-          maxWidth: '95vw',
           autoFocus: 'first-tabbable',
         },
       )

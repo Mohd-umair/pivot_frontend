@@ -11,6 +11,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { SelectSearch } from '../../../shared/ui/select-search.directive';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
+import { EmployeeDetails } from '../../../shared/employee/employee-details';
 import { businessToday, displayDate } from '../../../shared/util/dates';
 import { Violation, WARNING_LABELS, WarningLevel } from '../hse.models';
 import { Card } from '../../../shared/ui/card';
@@ -28,6 +29,7 @@ const LEVEL_ICONS: Record<WarningLevel, string> = {
   selector: 'app-violation-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    EmployeeDetails,
     FieldError,
     ReactiveFormsModule,
     MatButtonModule,
@@ -42,6 +44,7 @@ const LEVEL_ICONS: Record<WarningLevel, string> = {
     <form [formGroup]="form" (ngSubmit)="submit()">
       <mat-dialog-content>
         <div class="dialog-fields">
+          <app-employee-details [employee]="data.employee" />
           @if (error(); as message) {
             <p class="dialog-error" role="alert">{{ message }}</p>
           }

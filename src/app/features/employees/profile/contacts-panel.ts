@@ -167,8 +167,7 @@ export class ContactsPanel {
   protected open(contact?: EmergencyContact): void {
     this.dialog
       .open<ContactDialog, ContactDialogData, EmergencyContact>(ContactDialog, {
-        width: '520px',
-        data: { employeeId: this.employee().id, contact },
+        data: { employeeId: this.employee().id, employee: this.employee(), contact },
       })
       .afterClosed()
       .pipe(takeUntilDestroyed(this.destroyRef))

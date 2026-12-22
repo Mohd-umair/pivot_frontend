@@ -13,6 +13,7 @@ import { FilesGateway } from '../../../shared/files/files.gateway';
 import { FileSide } from '../../../shared/files/files.models';
 
 import { apiErrorMessage, apiFieldErrors } from '../../../shared/http/api-error';
+import { EmployeeDetails, EmployeeSummary } from '../../../shared/employee/employee-details';
 import { applyServerErrors } from '../../../shared/forms/server-errors';
 import { EmployeesGateway } from '../employees.gateway';
 import {
@@ -26,6 +27,7 @@ import { FieldError, FieldErrorMessages } from '../../../shared/forms/field-erro
 
 export interface DocumentDialogData {
   readonly employeeId: string;
+  readonly employee: EmployeeSummary;
   /** Types the employee does not have yet (for a new document). */
   readonly availableTypes: readonly DocumentType[];
   readonly document?: IdentityDocument;
@@ -43,6 +45,7 @@ export const DOC_NUMBER_ERRORS: FieldErrorMessages = {
   selector: 'app-document-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    EmployeeDetails,
     FieldError,
     ReactiveFormsModule,
     MatButtonModule,
@@ -60,6 +63,7 @@ export const DOC_NUMBER_ERRORS: FieldErrorMessages = {
     <form [formGroup]="form" (ngSubmit)="submit()">
       <mat-dialog-content
         ><div class="dialog-fields">
+          <app-employee-details [employee]="data.employee" />
           @if (error(); as message) {
             <p class="dialog-error" role="alert">{{ message }}</p>
           }

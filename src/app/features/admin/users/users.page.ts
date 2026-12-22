@@ -150,14 +150,13 @@ export class UsersPage {
 
   protected addUser(): void {
     this.dialog
-      .open<CreateUserDialog, undefined, CreateUserResult>(CreateUserDialog, { width: '480px' })
+      .open<CreateUserDialog, undefined, CreateUserResult>(CreateUserDialog)
       .afterClosed()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((created) => {
         if (!created) return;
         this.dialog
           .open<TemporaryPasswordDialog, TemporaryPasswordData>(TemporaryPasswordDialog, {
-            width: '520px',
             disableClose: true,
             data: {
               title: 'User created',

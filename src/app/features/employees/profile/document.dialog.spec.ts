@@ -4,6 +4,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
+import { EmployeeSummary } from '../../../shared/employee/employee-details';
 import { FilesGateway } from '../../../shared/files/files.gateway';
 import { EmployeesGateway } from '../employees.gateway';
 import { IdentityDocument } from '../employees.models';
@@ -23,6 +24,15 @@ const passport = (over: Partial<IdentityDocument> = {}): IdentityDocument => ({
   updated_at: null,
   ...over,
 });
+
+const worker: EmployeeSummary = {
+  full_name: 'Test Worker',
+  employee_no: '10017',
+  contract_type: 'LABOUR',
+  position: null,
+  status: 'active',
+  project: null,
+};
 
 function setup(data: DocumentDialogData) {
   const updateDocument = vi.fn(() => of(data.document));
@@ -46,7 +56,11 @@ function setup(data: DocumentDialogData) {
 
 describe('DocumentDialog passport images', () => {
   it('requires both sides on a new passport', () => {
-    const { dialog } = setup({ employeeId: '01EMP', availableTypes: ['passport'] });
+    const { dialog } = setup({
+      employeeId: '01EMP',
+      employee: worker,
+      availableTypes: ['passport'],
+    });
     expect(dialog.needsSide('front')).toBe(true);
     expect(dialog.needsSide('back')).toBe(true);
     expect(dialog.copyLabel('back')).toBe('Back side');
@@ -55,6 +69,7 @@ describe('DocumentDialog passport images', () => {
   it('on edit, a stored side can be replaced and a missing side is required', () => {
     const { dialog, updateDocument } = setup({
       employeeId: '01EMP',
+      employee: worker,
       availableTypes: [],
       document: passport(),
     });
@@ -71,6 +86,7 @@ describe('DocumentDialog passport images', () => {
   it('never calls a passport image optional', () => {
     const { dialog } = setup({
       employeeId: '01EMP',
+      employee: worker,
       availableTypes: [],
       document: passport({ has_back_file: true }),
     });

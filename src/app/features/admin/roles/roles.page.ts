@@ -203,7 +203,6 @@ export class RolesPage {
   protected clone(role: Role): void {
     this.dialog
       .open<CloneRoleDialog, CloneRoleData, Role>(CloneRoleDialog, {
-        width: '440px',
         data: { source: role },
       })
       .afterClosed()

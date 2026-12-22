@@ -23,6 +23,7 @@ import { debounceTime, distinctUntilChanged } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { ProjectContextService } from '../../core/project/project-context.service';
+import { EmployeeSummary } from '../../shared/employee/employee-details';
 import { apiErrorMessage } from '../../shared/http/api-error';
 import { PageHeader } from '../../shared/ui/page-header';
 import { displayDate } from '../../shared/util/dates';
@@ -265,9 +266,7 @@ export class MedicalWorklistPage {
   protected record(row: WorklistRow): void {
     this.dialog
       .open<ScreeningDialog, ScreeningDialogData, Screening>(ScreeningDialog, {
-        width: '560px',
-        maxWidth: '95vw',
-        data: { employeeId: row.id, employeeName: row.full_name, type: this.type() },
+        data: { employeeId: row.id, employee: summary(row), type: this.type() },
       })
       .afterClosed()
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -284,4 +283,13 @@ export class MedicalWorklistPage {
     this.pageIndex.set(e.pageIndex);
     this.perPage.set(e.pageSize);
   }
+}
+
+/** The worklist holds active employees only, so its rows carry no status. */
+function summary(row: WorklistRow): EmployeeSummary {
+  return {
+    ...row,
+    position: row.position ? { title: row.position } : null,
+    status: 'active',
+  };
 }

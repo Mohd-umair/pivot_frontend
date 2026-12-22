@@ -15,6 +15,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { filter, switchMap } from 'rxjs';
 
+import { EmployeeSummary } from '../employee/employee-details';
 import { apiErrorMessage } from '../http/api-error';
 import { confirmAction } from '../ui/confirm.dialog';
 import { FileUploadDialog, FileUploadDialogData } from './file-upload.dialog';
@@ -122,6 +123,8 @@ export class FileCell {
 
   readonly file = input<StoredFileMeta | null | undefined>(null);
   readonly target = input.required<UploadTarget>();
+  /** The employee the file belongs to, shown in the upload popup. */
+  readonly employee = input.required<EmployeeSummary>();
   readonly canView = input(false);
   readonly canEdit = input(false);
   /** False for a mandatory copy (passport sides): it can be replaced, not removed. */
@@ -136,11 +139,10 @@ export class FileCell {
   protected upload(current: StoredFileMeta | null): void {
     this.dialog
       .open<FileUploadDialog, FileUploadDialogData, StoredFileMeta>(FileUploadDialog, {
-        width: '480px',
-        maxWidth: '95vw',
         data: {
           title: current ? `Replace ${this.what()}` : `Attach ${this.what()}`,
           target: this.target(),
+          employee: this.employee(),
           current,
         },
       })

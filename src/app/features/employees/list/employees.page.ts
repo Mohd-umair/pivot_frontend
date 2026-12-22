@@ -569,13 +569,12 @@ export class EmployeesPage {
     if (rows.length === 0) return;
     this.dialog
       .open<TransferDialog, TransferDialogData, TransferDialogResult>(TransferDialog, {
-        width: '480px',
         data: {
           options: this.options(),
           employees: rows.map((r) => ({
             id: r.id,
-            label: `${r.full_name} (${r.employee_no})`,
             project: r.project ?? null,
+            details: r,
           })),
         },
       })

@@ -151,7 +151,6 @@ export class PpeReasonsPage {
   protected edit(reason?: PpeReason): void {
     this.dialog
       .open<PpeReasonDialog, PpeReason | null, PpeReason>(PpeReasonDialog, {
-        width: '480px',
         data: reason ?? null,
       })
       .afterClosed()

@@ -258,10 +258,9 @@ export class EmployeeProfilePage {
     if (!e) return;
     this.dialog
       .open<TransferDialog, TransferDialogData, TransferDialogResult>(TransferDialog, {
-        width: '480px',
         data: {
           options: this.options(),
-          employees: [{ id: e.id, label: e.full_name, project: e.project ?? null }],
+          employees: [{ id: e.id, project: e.project ?? null, details: e }],
         },
       })
       .afterClosed()

@@ -124,20 +124,25 @@ export class MedicalTab {
     });
   }
 
+  /** The employee, for a popup's data. */
+  private who() {
+    return { employeeId: this.employee().id, employee: this.employee() };
+  }
+
   protected addScreening(): void {
-    this.open(ScreeningDialog, { employeeId: this.employee().id });
+    this.open(ScreeningDialog, this.who());
   }
   protected editScreening(record: Screening): void {
-    this.open(ScreeningDialog, { employeeId: this.employee().id, record });
+    this.open(ScreeningDialog, { ...this.who(), record });
   }
   protected addDisease(): void {
-    this.open(DiseaseDialog, { employeeId: this.employee().id });
+    this.open(DiseaseDialog, this.who());
   }
   protected editDisease(record: Disease): void {
-    this.open(DiseaseDialog, { employeeId: this.employee().id, record });
+    this.open(DiseaseDialog, { ...this.who(), record });
   }
   protected editRegister(): void {
-    this.open(HealthRegisterDialog, { employeeId: this.employee().id, record: this.register() });
+    this.open(HealthRegisterDialog, { ...this.who(), record: this.register() });
   }
 
   protected remove(kind: MedicalKind, id: string, what: string): void {
@@ -165,7 +170,7 @@ export class MedicalTab {
 
   private open<D>(component: ComponentType<unknown>, data: D): void {
     this.dialog
-      .open(component, { width: '560px', maxWidth: '95vw', data })
+      .open(component, { data })
       .afterClosed()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((saved) => {
