@@ -77,6 +77,10 @@ body {
  * win on Material elements such as mat-dialog-content. Layout inside Material
  * components therefore uses these plain classes on our own wrapper elements.
  */
+/* Tall forms use more of the screen before they scroll (Material stops at 65vh). */
+.mat-mdc-dialog-container .mat-mdc-dialog-content {
+  max-height: 75vh;
+}
 .dialog-fields {
   display: flex;
   flex-direction: column;

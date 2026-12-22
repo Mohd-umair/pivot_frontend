@@ -33,12 +33,13 @@ export interface EmployeeSummary {
   template: `
     @let e = employee();
     <app-field-grid>
-      <app-field label="Full name" [value]="e.full_name" />
+      <app-field class="name" label="Full name" [value]="e.full_name" />
       <app-field label="Employee no." [value]="e.employee_no" mono />
       <app-field label="Contract" [value]="contractLabels[e.contract_type]" />
       <app-field label="Position" [value]="e.position?.title" />
       <app-field label="Status"><app-employee-status [status]="e.status" /></app-field>
       <app-field
+        wide
         label="Current project"
         [value]="e.project | projectLabel"
         emptyText="No project"
@@ -53,6 +54,10 @@ export interface EmployeeSummary {
       border: 1px solid var(--app-card-border);
       border-radius: 8px;
       background: var(--app-card-head-bg);
+    }
+    /* Long names stay on one line: two of the three columns (8 of 12). */
+    .name {
+      grid-column: span 2;
     }
   `,
 })
