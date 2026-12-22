@@ -6,6 +6,6 @@ import { MatDialogConfig } from '@angular/material/dialog';
  * import popups, whose wide tables need more room.
  */
 export const DIALOG_DEFAULTS: MatDialogConfig = Object.assign(new MatDialogConfig(), {
-  width: '720px',
+  width: '960px',
   maxWidth: '95vw',
 });
