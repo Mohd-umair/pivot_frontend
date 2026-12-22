@@ -5,31 +5,37 @@ import { SCREENING_RESULT_LABELS, SCREENING_TYPE_LABELS } from './medical.models
 import { ScreeningResultPill } from './ui/screening-result';
 
 describe('worklistParams', () => {
-  it('sends the list type and paging, leaving out an empty project and search', () => {
+  it('sends the list type and paging, leaving out an empty filters', () => {
     expect(
       worklistParams({
         type: 'pre_employment',
         project: null,
-        search: '  ',
+        employee_no: '',
+        name: '  ',
+        position: [],
         page: 1,
         per_page: 25,
       }),
     ).toEqual({ type: 'pre_employment', page: '1', per_page: '25' });
   });
 
-  it('sends the project and trimmed search when set', () => {
+  it('sends the project, trimmed text and positions when set', () => {
     expect(
       worklistParams({
         type: 'post_induction',
         project: '01PROJECT',
-        search: ' ravi ',
+        employee_no: ' 10017 ',
+        name: ' ravi ',
+        position: ['01A', '01B'],
         page: 3,
         per_page: 50,
       }),
     ).toEqual({
       type: 'post_induction',
       project: '01PROJECT',
-      search: 'ravi',
+      employee_no: '10017',
+      name: 'ravi',
+      'position[]': ['01A', '01B'],
       page: '3',
       per_page: '50',
     });

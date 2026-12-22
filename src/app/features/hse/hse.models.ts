@@ -275,6 +275,13 @@ export interface HseQuery {
   readonly per_page: number;
 }
 
+/** Induction register: the shared query plus the worker filters. */
+export interface RegisterQuery extends HseQuery {
+  readonly employee_no: string;
+  readonly name: string;
+  readonly position: readonly string[];
+}
+
 export interface IncidentPage {
   readonly data: readonly Incident[];
   readonly meta: {

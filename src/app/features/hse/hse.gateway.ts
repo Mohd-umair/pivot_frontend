@@ -18,10 +18,12 @@ import {
   Listing,
   PpeIssue,
   PpeIssuePayload,
+  RegisterQuery,
   RegisterRow,
   Violation,
   ViolationPayload,
 } from './hse.models';
+import { WorkerFilterOptions } from '../../shared/employee/worker-filters';
 import { ComplianceStatus } from '../../shared/ui/status-pill';
 
 /** The four record kinds kept per employee: /employees/{id}/{kind}. */
@@ -62,7 +64,9 @@ export abstract class HseGateway {
   ): Observable<EmployeeRecordKinds[K]['row']>;
   abstract removeRecord(employeeId: string, kind: RecordKind, id: string): Observable<void>;
 
-  abstract register(query: HseQuery): Observable<Listing<RegisterRow, ComplianceStatus>>;
+  abstract register(query: RegisterQuery): Observable<Listing<RegisterRow, ComplianceStatus>>;
+  /** Choices for the register's Project and Position filters. */
+  abstract registerFilters(): Observable<WorkerFilterOptions>;
   abstract recordSession(session: SessionPayload): Observable<number>;
   abstract certificates(query: HseQuery): Observable<Listing<Certificate, CertificateStatusFilter>>;
 
@@ -74,10 +78,14 @@ export abstract class HseGateway {
   abstract removeIncident(id: string): Observable<void>;
 }
 
-/** Query -> HTTP params; empty values are left out. */
-export function hseQueryParams(query: Partial<HseQuery>): HttpParams {
+/** Query -> HTTP params; empty values are left out. Arrays use Laravel's `key[]=` form. */
+export function hseQueryParams(query: Partial<RegisterQuery>): HttpParams {
   let params = new HttpParams();
   for (const [key, value] of Object.entries(query)) {
+    if (Array.isArray(value)) {
+      for (const item of value as unknown[]) params = params.append(`${key}[]`, String(item));
+      continue;
+    }
     const v = typeof value === 'string' ? value.trim() : value;
     if (v !== null && v !== undefined && v !== '') params = params.set(key, String(v));
   }
@@ -128,7 +136,10 @@ export class HttpHseGateway extends HseGateway {
     return this.http.delete(this.recordPath(employeeId, kind, id)).pipe(map(() => undefined));
   }
 
-  register(query: HseQuery): Observable<Listing<RegisterRow, ComplianceStatus>> {
+  registerFilters(): Observable<WorkerFilterOptions> {
+    return this.data(this.http.get(this.url.to('inductions/register/filters')));
+  }
+  register(query: RegisterQuery): Observable<Listing<RegisterRow, ComplianceStatus>> {
     return this.http.get<Listing<RegisterRow, ComplianceStatus>>(
       this.url.to('inductions/register'),
       { params: hseQueryParams(query) },

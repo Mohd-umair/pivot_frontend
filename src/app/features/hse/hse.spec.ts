@@ -36,6 +36,15 @@ describe('hseQueryParams', () => {
   });
 });
 
+describe('hseQueryParams with worker filters', () => {
+  it('sends each position and leaves out empty filters', () => {
+    const params = hseQueryParams({ employee_no: ' 10017 ', name: '', position: ['01A', '01B'] });
+    expect(params.get('employee_no')).toBe('10017');
+    expect(params.has('name')).toBe(false);
+    expect(params.getAll('position[]')).toEqual(['01A', '01B']);
+  });
+});
+
 describe('stackSegments', () => {
   it('keeps the status order and skips empty statuses', () => {
     const segs = stackSegments({ valid: 6, due_soon: 0, overdue: 3, missing: 1 });

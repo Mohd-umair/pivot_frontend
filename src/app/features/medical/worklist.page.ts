@@ -8,22 +8,27 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { debounceTime, distinctUntilChanged } from 'rxjs';
+import { catchError, of } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { ProjectContextService } from '../../core/project/project-context.service';
 import { EmployeeSummary } from '../../shared/employee/employee-details';
+import {
+  EMPTY_WORKER_FILTER_OPTIONS,
+  NO_WORKER_FILTERS,
+  WorkerFilterValue,
+  WorkerFilters,
+  hasWorkerFilters,
+} from '../../shared/employee/worker-filters';
 import { apiErrorMessage } from '../../shared/http/api-error';
 import { PageHeader } from '../../shared/ui/page-header';
 import { displayDate } from '../../shared/util/dates';
@@ -51,14 +56,13 @@ const LISTS: readonly (Omit<StatusFilterOption, 'count' | 'value'> & {
   imports: [
     RouterLink,
     MatButtonModule,
-    MatFormFieldModule,
     MatIconModule,
-    MatInputModule,
     MatPaginatorModule,
     MatProgressBarModule,
     MatTooltipModule,
     PageHeader,
     StatusFilter,
+    WorkerFilters,
   ],
   template: `
     <app-page-header title="Medical worklist" [subtitle]="subtitle()" />
@@ -70,19 +74,13 @@ const LISTS: readonly (Omit<StatusFilterOption, 'count' | 'value'> & {
         [value]="type()"
         (valueChange)="setType($event)"
       />
-      <div class="register-filters__group">
-        <mat-form-field class="register-search" subscriptSizing="dynamic">
-          <mat-icon matPrefix aria-hidden="true">search</mat-icon>
-          <mat-label>Search name or employee no</mat-label>
-          <input
-            matInput
-            [value]="searchText()"
-            (input)="searchText.set($any($event.target).value)"
-            maxlength="100"
-          />
-        </mat-form-field>
-      </div>
     </div>
+
+    <app-worker-filters
+      [options]="filterOptions()"
+      [value]="workerFilters()"
+      (valueChange)="workerFilters.set($event)"
+    />
 
     @if (error(); as message) {
       <div class="error-banner" role="alert">
@@ -100,9 +98,13 @@ const LISTS: readonly (Omit<StatusFilterOption, 'count' | 'value'> & {
       @if (!loading() && rows().length === 0) {
         <p class="empty">
           <mat-icon aria-hidden="true">task_alt</mat-icon>
-          Nobody is waiting for a
-          {{ type() === 'pre_employment' ? 'pre-employment' : 'post-induction' }}
-          screening here.
+          @if (filtered()) {
+            No workers match these filters.
+          } @else {
+            Nobody is waiting for a
+            {{ type() === 'pre_employment' ? 'pre-employment' : 'post-induction' }}
+            screening here.
+          }
         </p>
       } @else {
         <div class="table-wrap">
@@ -198,10 +200,14 @@ export class MedicalWorklistPage {
       ? 'post_induction'
       : 'pre_employment',
   );
-  protected readonly searchText = signal('');
-  private readonly search = toSignal(
-    toObservable(this.searchText).pipe(debounceTime(300), distinctUntilChanged()),
-    { initialValue: '' },
+  /** Employee no, name, position and project; the API filters over every page. */
+  protected readonly workerFilters = signal<WorkerFilterValue>({
+    ...NO_WORKER_FILTERS,
+    project: this.projectContext.selectedId(),
+  });
+  protected readonly filterOptions = toSignal(
+    this.gateway.worklistFilters().pipe(catchError(() => of(EMPTY_WORKER_FILTER_OPTIONS))),
+    { initialValue: EMPTY_WORKER_FILTER_OPTIONS },
   );
   protected readonly pageIndex = signal(0);
   protected readonly perPage = signal(25);
@@ -212,8 +218,13 @@ export class MedicalWorklistPage {
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
 
+  protected readonly filtered = computed(() =>
+    hasWorkerFilters({ ...this.workerFilters(), project: null }),
+  );
+
   protected readonly subtitle = computed(() => {
-    const p = this.projectContext.selected();
+    const id = this.workerFilters().project;
+    const p = this.projectContext.projects().find((x) => x.id === id);
     return `Workers waiting for a screening · ${p ? projectLabel(p) : 'all your projects'}`;
   });
 
@@ -226,8 +237,7 @@ export class MedicalWorklistPage {
     effect((onCleanup) => {
       const query = {
         type: this.type(),
-        project: this.projectContext.selectedId(),
-        search: this.search(),
+        ...this.workerFilters(),
         page: this.pageIndex() + 1,
         per_page: this.perPage(),
       };
@@ -247,10 +257,17 @@ export class MedicalWorklistPage {
       onCleanup(() => sub.unsubscribe());
     });
 
+    // The top bar's project switcher sets the Project filter.
     effect(() => {
-      this.projectContext.selectedId();
+      const project = this.projectContext.selectedId();
+      untracked(() =>
+        this.workerFilters.update((f) => (f.project === project ? f : { ...f, project })),
+      );
+    });
+
+    effect(() => {
       this.type();
-      this.search();
+      this.workerFilters();
       untracked(() => this.pageIndex.set(0));
     });
   }

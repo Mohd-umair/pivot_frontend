@@ -23,17 +23,13 @@
     [value]="status()"
     (valueChange)="setStatus($event)"
   />
-  <mat-form-field class="register-search" subscriptSizing="dynamic">
-    <mat-icon matPrefix aria-hidden="true">search</mat-icon>
-    <mat-label>Search name or employee no</mat-label>
-    <input
-      matInput
-      [value]="searchText()"
-      (input)="searchText.set($any($event.target).value)"
-      maxlength="100"
-    />
-  </mat-form-field>
 </div>
+
+<app-worker-filters
+  [options]="filterOptions()"
+  [value]="workerFilters()"
+  (valueChange)="workerFilters.set($event)"
+/>
 
 @if (selected().size > 0) {
   <div class="selection-bar" role="status">
