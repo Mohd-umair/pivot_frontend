@@ -74,6 +74,7 @@ export class ImportWizardPage {
   protected readonly mapping = signal<Record<string, number | null>>({});
   protected readonly createProjects = signal(true);
   protected readonly createPositions = signal(true);
+  protected readonly createDepartments = signal(true);
 
   protected readonly step = computed<WizardStep>(() => stepFor(this.batch(), this.confirming()));
   protected readonly stepIndex = computed(
@@ -94,6 +95,7 @@ export class ImportWizardPage {
   protected readonly newPositions = computed(() =>
     Object.values(this.summary()?.new_positions ?? {}),
   );
+  protected readonly newDepartments = computed(() => this.summary()?.new_departments ?? []);
   protected readonly canContinue = computed(
     () => this.batch()?.status === 'previewed' && !!this.summary()?.ready && !this.dirtyMapping(),
   );
@@ -178,6 +180,7 @@ export class ImportWizardPage {
       .confirm(batch.id, {
         create_projects: this.createProjects(),
         create_positions: this.createPositions(),
+        create_departments: this.createDepartments(),
       })
       .subscribe({
         next: (b) => {

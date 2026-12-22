@@ -28,6 +28,8 @@ export interface ImportProblem {
 
 export interface ImportSummary {
   readonly sheet?: string;
+  /** The row of the sheet the headings were found on. */
+  readonly header_row?: number;
   readonly headers?: readonly ImportHeader[];
   readonly fields?: readonly ImportField[];
   /** field key -> header column index (null = not mapped). */
@@ -44,6 +46,7 @@ export interface ImportSummary {
     Record<string, { text: string; code: string; name: string; rows: number }>
   >;
   readonly new_positions?: Readonly<Record<string, { title: string; rows: number }>>;
+  readonly new_departments?: readonly { name: string; rows: number }[];
   readonly errors_sample?: readonly ImportProblem[];
   readonly preview?: readonly {
     row: number;
@@ -82,6 +85,7 @@ export interface ImportBatch {
 export interface ConfirmOptions {
   readonly create_projects: boolean;
   readonly create_positions: boolean;
+  readonly create_departments: boolean;
 }
 
 export abstract class ImportsGateway {
