@@ -78,7 +78,7 @@ const HEADER_ROWS = Array.from({ length: 30 }, (_, i) => i + 1);
         [disabled]="busy()"
         placeholder="Drop the Excel (.xlsx) file here, or click to choose it"
         [hint]="'Any layout: you match the columns in the next step. Up to ' + maxMb + ' MB.'"
-        status="uploading…"
+        [status]="uploading() ? 'uploading…' : 'uploaded'"
         (picked)="upload($event)"
       />
 

@@ -11,6 +11,7 @@ import {
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -22,6 +23,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { catchError, debounceTime, distinctUntilChanged, of } from 'rxjs';
 
+import { AuthService } from '../../../core/auth/auth.service';
 import { ProjectContextService } from '../../../core/project/project-context.service';
 import { saveBlob } from '../../../shared/files/file-viewer';
 import { apiErrorMessage } from '../../../shared/http/api-error';
@@ -33,7 +35,13 @@ import { projectLabel } from '../../../shared/util/project-label';
 import { HseGateway } from '../../hse/hse.gateway';
 import { EMPTY_HSE_OPTIONS } from '../../hse/hse.models';
 import { PpeGateway } from '../ppe.gateway';
-import { PpeRegisterLine, PpeRegisterQuery, PpeRegisterTotals } from '../ppe.models';
+import {
+  PpeRegisterImportCounts,
+  PpeRegisterLine,
+  PpeRegisterQuery,
+  PpeRegisterTotals,
+} from '../ppe.models';
+import { PpeRegisterImportDialog, PpeRegisterImportDialogData } from './ppe-register-import.dialog';
 
 /**
  * PPE register (/ppe/register, ppe.view or hse.view): every PPE item given,
@@ -62,6 +70,12 @@ import { PpeRegisterLine, PpeRegisterQuery, PpeRegisterTotals } from '../ppe.mod
   ],
   template: `
     <app-page-header title="PPE register" [subtitle]="subtitle()">
+      @if (importProjects().length > 0) {
+        <button mat-stroked-button type="button" (click)="openImport()">
+          <mat-icon>upload_file</mat-icon>
+          Import old registers
+        </button>
+      }
       <button
         mat-flat-button
         type="button"
@@ -296,6 +310,8 @@ import { PpeRegisterLine, PpeRegisterQuery, PpeRegisterTotals } from '../ppe.mod
 export class PpeRegisterPage {
   private readonly gateway = inject(PpeGateway);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly dialog = inject(MatDialog);
+  private readonly auth = inject(AuthService);
   protected readonly projectContext = inject(ProjectContextService);
 
   protected readonly date = displayDate;
@@ -327,6 +343,16 @@ export class PpeRegisterPage {
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly downloading = signal(false);
+  /** Bumped after an import, so the list loads again. */
+  private readonly reload = signal(0);
+
+  /** Projects where the user may give PPE: an old register can be imported for them. */
+  protected readonly importProjects = computed(() =>
+    this.projectContext
+      .projects()
+      .filter((p) => this.auth.canAny(['ppe.issue', 'hse.edit'], p.id))
+      .map((p) => ({ id: p.id, label: projectLabel(p) })),
+  );
 
   private readonly query = computed<PpeRegisterQuery>(() => ({
     project: this.projectContext.selectedId(),
@@ -357,6 +383,7 @@ export class PpeRegisterPage {
 
   constructor() {
     effect((onCleanup) => {
+      this.reload();
       const query = this.query();
       const page = this.page() + 1;
       const perPage = this.perPage();
@@ -397,6 +424,31 @@ export class PpeRegisterPage {
     this.deductionsOnly.set(false);
     this.workers.set(null);
     this.searchText.set('');
+  }
+
+  protected openImport(): void {
+    const projects = this.importProjects();
+    const selected = this.projectContext.selectedId();
+    this.dialog
+      .open<PpeRegisterImportDialog, PpeRegisterImportDialogData, PpeRegisterImportCounts>(
+        PpeRegisterImportDialog,
+        {
+          data: { projects, project: projects.some((p) => p.id === selected) ? selected : null },
+          width: '1040px',
+          maxWidth: '96vw',
+          autoFocus: false,
+        },
+      )
+      .afterClosed()
+      .subscribe((counts) => {
+        if (!counts) return;
+        this.reload.update((n) => n + 1);
+        this.snackBar.open(
+          `Imported ${counts.lines ?? counts.rows} PPE lines for ${counts.workers} workers.`,
+          'Dismiss',
+          { duration: 6000 },
+        );
+      });
   }
 
   protected download(): void {

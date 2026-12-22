@@ -21,6 +21,8 @@ import {
   PpeExpiringQuery,
   PpeMonthlyQuery,
   PpeMonthlySummary,
+  PpeRegisterImport,
+  PpeRegisterImportOptions,
   PpeRegisterPage,
   PpeRegisterQuery,
   PpeVariantPayload,
@@ -76,6 +78,14 @@ export abstract class PpeGateway {
   ): Observable<PpeDeductionPage>;
   /** The month as one Excel file (PPE given, By reason, By project, Deductions). */
   abstract downloadMonthly(query: PpeMonthlyQuery): Observable<DownloadedFile>;
+  /** Old site PPE register import: upload, preview with options, confirm, error report. */
+  abstract uploadRegisterImport(file: File): Observable<PpeRegisterImport>;
+  abstract analyseRegisterImport(
+    id: string,
+    options: PpeRegisterImportOptions,
+  ): Observable<PpeRegisterImport>;
+  abstract confirmRegisterImport(id: string): Observable<PpeRegisterImport>;
+  abstract downloadRegisterImportErrors(id: string): Observable<DownloadedFile>;
   /** PPE given to subcontractor workers (all the user may read, or one project). */
   abstract subcontractorIssues(
     project: string | null,
@@ -252,6 +262,44 @@ export class HttpPpeGateway extends PpeGateway {
         ),
       );
   }
+  uploadRegisterImport(file: File): Observable<PpeRegisterImport> {
+    const body = new FormData();
+    body.append('file', file, file.name);
+    return this.http
+      .post<Envelope<PpeRegisterImport>>(this.url.to('ppe/register-imports'), body)
+      .pipe(map((r) => r.data));
+  }
+  analyseRegisterImport(
+    id: string,
+    options: PpeRegisterImportOptions,
+  ): Observable<PpeRegisterImport> {
+    return this.http
+      .post<Envelope<PpeRegisterImport>>(`${this.registerImportPath(id)}/analyse`, options)
+      .pipe(map((r) => r.data));
+  }
+  confirmRegisterImport(id: string): Observable<PpeRegisterImport> {
+    return this.http
+      .post<Envelope<PpeRegisterImport>>(`${this.registerImportPath(id)}/confirm`, {})
+      .pipe(map((r) => r.data));
+  }
+  downloadRegisterImportErrors(id: string): Observable<DownloadedFile> {
+    return this.http
+      .get(`${this.registerImportPath(id)}/errors.xlsx`, {
+        responseType: 'blob',
+        observe: 'response',
+      })
+      .pipe(
+        map((res: HttpResponse<Blob>) => ({
+          blob: res.body ?? new Blob(),
+          fileName:
+            fileNameFrom(res.headers.get('content-disposition')) ??
+            'ppe-register-import-errors.xlsx',
+        })),
+        catchError((err: unknown) =>
+          from(withJsonBody(err)).pipe(switchMap((e) => throwError(() => e))),
+        ),
+      );
+  }
   subcontractorIssues(
     project: string | null,
     search: string,
@@ -333,6 +381,9 @@ export class HttpPpeGateway extends PpeGateway {
   }
   private reasonPath(id: string): string {
     return this.url.to(`ppe/reasons/${encodeURIComponent(id)}`);
+  }
+  private registerImportPath(id: string): string {
+    return this.url.to(`ppe/register-imports/${encodeURIComponent(id)}`);
   }
   private importPath(id: string): string {
     return this.url.to(`ppe/imports/${encodeURIComponent(id)}`);

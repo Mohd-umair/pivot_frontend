@@ -116,6 +116,126 @@ export interface PpeImportOptions {
   readonly parse_description: boolean;
 }
 
+/* Import of old site PPE registers (backend PpeRegisterImportController / PpeRegisterImportService). */
+
+export type PpeRegisterImportField =
+  | 'employee_no'
+  | 'name'
+  | 'issued_on'
+  | 'item'
+  | 'qty'
+  | 'size'
+  | 'deduction'
+  | 'reason'
+  | 'remarks';
+
+/** field -> column index in the header row (null = Not in file). */
+export type PpeRegisterImportMapping = Readonly<
+  Partial<Record<PpeRegisterImportField, number | null>>
+>;
+
+/** A PPE description written in the file, and the item and colour it means. */
+export interface PpeRegisterImportDescription {
+  /** The text as sent back in the options. */
+  readonly key: string;
+  readonly text: string;
+  readonly rows: number;
+  readonly item: { readonly id: string; readonly name: string } | null;
+  readonly colour: string | null;
+  /** The matched item's colours. */
+  readonly colours: readonly string[];
+}
+
+/** A reason written in the file, and our reason it means. */
+export interface PpeRegisterImportReasonText {
+  readonly key: string;
+  readonly text: string;
+  readonly rows: number;
+  readonly reason: { readonly id: string; readonly name: string } | null;
+}
+
+export interface PpeRegisterImportCounts {
+  /** Rows that will be imported. */
+  readonly rows: number;
+  readonly issues: number;
+  readonly workers: number;
+  readonly pieces: number;
+  readonly deductions: number;
+  /** Same worker, item and date already in the app: skipped. */
+  readonly already_in_app: number;
+  readonly errors: number;
+  /** After Import: lines saved. */
+  readonly lines?: number;
+}
+
+export interface PpeRegisterImportPreviewRow {
+  readonly row: number;
+  readonly employee_no: string;
+  readonly name: string;
+  readonly issued_on: string;
+  readonly item: string | null;
+  readonly variant: string | null;
+  readonly size: string | null;
+  readonly qty: number;
+  readonly reason: string | null;
+  readonly deduction: number | null;
+}
+
+export interface PpeRegisterImportSummary {
+  readonly sheets: readonly string[];
+  readonly sheet: string;
+  readonly header_row: number;
+  readonly headers: readonly { readonly index: number; readonly name: string }[];
+  readonly mapping: PpeRegisterImportMapping;
+  readonly fields: readonly {
+    readonly key: PpeRegisterImportField;
+    readonly label: string;
+    readonly required: boolean;
+  }[];
+  /** From the first preview on. */
+  readonly project?: { readonly id: string; readonly code: string; readonly name: string };
+  /** Labels of needed columns that are not matched yet. */
+  readonly missing?: readonly string[];
+  readonly descriptions?: readonly PpeRegisterImportDescription[];
+  readonly reason_texts?: readonly PpeRegisterImportReasonText[];
+  readonly first_reason?: { readonly id: string; readonly name: string } | null;
+  readonly again_reason?: { readonly id: string; readonly name: string } | null;
+  readonly default_deduction?: number | null;
+  readonly counts?: PpeRegisterImportCounts;
+  readonly preview?: readonly PpeRegisterImportPreviewRow[];
+  /** The first problems; the full list is in the error report. */
+  readonly errors?: readonly { readonly row: number; readonly message: string }[];
+  readonly ready?: boolean;
+}
+
+export interface PpeRegisterImport {
+  readonly id: string;
+  readonly status: 'uploaded' | 'previewed' | 'processing' | 'completed' | 'failed';
+  readonly file_name: string | null;
+  readonly total_rows: number;
+  readonly ok_rows: number;
+  readonly failed_rows: number;
+  readonly summary: PpeRegisterImportSummary | null;
+}
+
+export interface PpeRegisterImportOptions {
+  /** The project the PPE was given on. */
+  readonly project: string;
+  readonly sheet: string;
+  readonly header_row: number;
+  /** Leave out to get a fresh suggestion (after changing the sheet or header row). */
+  readonly mapping?: PpeRegisterImportMapping;
+  readonly items?: readonly {
+    readonly key: string;
+    readonly item: string | null;
+    readonly colour: string | null;
+  }[];
+  readonly reasons?: readonly { readonly key: string; readonly reason: string | null }[];
+  readonly first_reason?: string | null;
+  readonly again_reason?: string | null;
+  readonly default_deduction?: number | null;
+}
+
 /** Why PPE is given; mirrors PpeReasonResource. */
 export interface PpeReason {
   readonly id: string;
