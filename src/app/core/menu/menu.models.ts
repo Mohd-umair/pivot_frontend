@@ -42,3 +42,19 @@ export function routeMatches(route: string | null, url: string): boolean {
 export function containsUrl(node: MenuNode, url: string): boolean {
   return node.children.some((child) => routeMatches(child.route, url) || containsUrl(child, url));
 }
+
+/** Ids of the groups from the top down to the first group that `matches` ([] when none does). */
+export function groupPath(
+  nodes: readonly MenuNode[],
+  matches: (group: MenuNode) => boolean,
+): readonly number[] {
+  for (const node of nodes) {
+    const below = groupPath(node.children, matches);
+    if (node.type !== 'group') {
+      if (below.length > 0) return below;
+    } else if (below.length > 0 || matches(node)) {
+      return [node.id, ...below];
+    }
+  }
+  return [];
+}
