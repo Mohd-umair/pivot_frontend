@@ -16,8 +16,11 @@ import {
   PpeReason,
   PpeReasonPayload,
   PpeStockRow,
+  PpeDeductionPage,
   PpeExpiringPage,
   PpeExpiringQuery,
+  PpeMonthlyQuery,
+  PpeMonthlySummary,
   PpeRegisterPage,
   PpeRegisterQuery,
   PpeVariantPayload,
@@ -63,6 +66,16 @@ export abstract class PpeGateway {
   ): Observable<PpeExpiringPage>;
   /** Expiring PPE as Excel. */
   abstract downloadExpiring(query: PpeExpiringQuery): Observable<DownloadedFile>;
+  /** What was given in a month: per item, reason and project, with totals. */
+  abstract monthly(query: PpeMonthlyQuery): Observable<PpeMonthlySummary>;
+  /** The month's deductions (one row per time PPE was given), oldest first. */
+  abstract monthlyDeductions(
+    query: PpeMonthlyQuery,
+    page: number,
+    perPage: number,
+  ): Observable<PpeDeductionPage>;
+  /** The month as one Excel file (PPE given, By reason, By project, Deductions). */
+  abstract downloadMonthly(query: PpeMonthlyQuery): Observable<DownloadedFile>;
   /** PPE given to subcontractor workers (all the user may read, or one project). */
   abstract subcontractorIssues(
     project: string | null,
@@ -207,6 +220,38 @@ export class HttpPpeGateway extends PpeGateway {
         ),
       );
   }
+  monthly(query: PpeMonthlyQuery): Observable<PpeMonthlySummary> {
+    return this.http
+      .get<Envelope<PpeMonthlySummary>>(this.url.to('ppe/monthly'), {
+        params: monthlyParams(query),
+      })
+      .pipe(map((r) => r.data));
+  }
+  monthlyDeductions(
+    query: PpeMonthlyQuery,
+    page: number,
+    perPage: number,
+  ): Observable<PpeDeductionPage> {
+    const params = monthlyParams(query).set('page', page).set('per_page', perPage);
+    return this.http.get<PpeDeductionPage>(this.url.to('ppe/monthly/deductions'), { params });
+  }
+  downloadMonthly(query: PpeMonthlyQuery): Observable<DownloadedFile> {
+    return this.http
+      .get(this.url.to('ppe/monthly.xlsx'), {
+        params: monthlyParams(query),
+        responseType: 'blob',
+        observe: 'response',
+      })
+      .pipe(
+        map((res: HttpResponse<Blob>) => ({
+          blob: res.body ?? new Blob(),
+          fileName: fileNameFrom(res.headers.get('content-disposition')) ?? 'ppe-monthly.xlsx',
+        })),
+        catchError((err: unknown) =>
+          from(withJsonBody(err)).pipe(switchMap((e) => throwError(() => e))),
+        ),
+      );
+  }
   subcontractorIssues(
     project: string | null,
     search: string,
@@ -324,5 +369,15 @@ function expiringParams(query: PpeExpiringQuery): HttpParams {
   if (query.days !== null) params = params.set('days', query.days);
   const search = query.search.trim();
   if (search !== '') params = params.set('search', search);
+  return params;
+}
+
+/** Only the filters that are set. */
+function monthlyParams(query: PpeMonthlyQuery): HttpParams {
+  let params = new HttpParams();
+  for (const key of ['month', 'project', 'workers'] as const) {
+    const value = query[key];
+    if (value) params = params.set(key, value);
+  }
   return params;
 }

@@ -175,6 +175,14 @@ export const routes: Routes = [
               import('./features/ppe/register/ppe-register.page').then((m) => m.PpeRegisterPage),
           },
           {
+            path: 'monthly',
+            title: 'Monthly PPE report · Induction Records',
+            data: { help: 'ppe.monthly' },
+            canMatch: [permissionGuard('ppe.view', 'hse.view')],
+            loadComponent: () =>
+              import('./features/ppe/monthly/ppe-monthly.page').then((m) => m.PpeMonthlyPage),
+          },
+          {
             path: 'settings',
             title: 'PPE items · Induction Records',
             data: { help: 'ppe.settings' },
