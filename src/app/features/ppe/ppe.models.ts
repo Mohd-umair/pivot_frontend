@@ -220,6 +220,60 @@ export interface PpeRegisterPage {
   readonly totals: PpeRegisterTotals;
 }
 
+/** One row of Expiring PPE: an item a worker holds; mirrors PpeExpiringLineResource. */
+export interface PpeExpiringLine {
+  readonly employee: {
+    readonly id: string;
+    readonly employee_no: string;
+    readonly full_name: string;
+    readonly position: string | null;
+  } | null;
+  /** The worker's current project. */
+  readonly project: { readonly id: string; readonly code: string; readonly name: string } | null;
+  readonly item: { readonly id: string; readonly name: string; readonly deleted: boolean } | null;
+  readonly variant: string | null;
+  readonly size: string | null;
+  readonly qty: number;
+  readonly issued_on: string;
+  readonly issued_project: {
+    readonly id: string;
+    readonly code: string;
+    readonly name: string;
+  } | null;
+  readonly expires_on: string;
+  /** Negative once expired. */
+  readonly days_left: number;
+  readonly status: 'expired' | 'due_soon';
+}
+
+/** Filters of Expiring PPE and its Excel file. */
+export interface PpeExpiringQuery {
+  readonly project: string | null;
+  readonly item: string | null;
+  /** null = both. */
+  readonly status: 'expired' | 'due_soon' | null;
+  /** Expires within this many days; null = the app's due-soon window. */
+  readonly days: number | null;
+  readonly search: string;
+}
+
+export interface PpeExpiringTotals {
+  readonly expired: number;
+  readonly due_soon: number;
+}
+
+export interface PpeExpiringPage {
+  readonly data: readonly PpeExpiringLine[];
+  readonly meta: {
+    readonly current_page: number;
+    readonly per_page: number;
+    readonly total: number;
+    /** The "expires within" days used. */
+    readonly days: number;
+  };
+  readonly totals: PpeExpiringTotals;
+}
+
 /** PPE the central store sent to a project on one day; mirrors PpeAllotmentResource. */
 export interface PpeAllotment {
   readonly id: string;

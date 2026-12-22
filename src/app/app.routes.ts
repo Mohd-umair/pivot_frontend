@@ -139,6 +139,14 @@ export const routes: Routes = [
               import('./features/ppe/issue/ppe-issue.page').then((m) => m.PpeIssuePage),
           },
           {
+            path: 'expiring',
+            title: 'Expiring PPE · Induction Records',
+            data: { help: 'ppe.expiring' },
+            canMatch: [permissionGuard('ppe.view', 'hse.view')],
+            loadComponent: () =>
+              import('./features/ppe/expiring/ppe-expiring.page').then((m) => m.PpeExpiringPage),
+          },
+          {
             path: 'subcontractors',
             title: 'Subcontractor PPE · Induction Records',
             data: { help: 'ppe.subcontractors' },
