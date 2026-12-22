@@ -14,10 +14,12 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Subject, Subscription, debounceTime, filter, timer } from 'rxjs';
 
+import { saveBlob } from '../../../shared/files/file-viewer';
 import { apiErrorMessage } from '../../../shared/http/api-error';
 import { confirmAction } from '../../../shared/ui/confirm.dialog';
 import { PageHeader } from '../../../shared/ui/page-header';
@@ -186,17 +188,28 @@ const TRIGGER: Record<ErpSyncRun['trigger'], string> = {
           </button>
         </div>
         <p class="muted hint">Fix these in the ERP. Every next sync tries these employees again.</p>
-        <mat-form-field class="register-search" subscriptSizing="dynamic">
-          <mat-icon matPrefix aria-hidden="true">search</mat-icon>
-          <mat-label>Search</mat-label>
-          <input
-            matInput
-            maxlength="100"
-            placeholder="Employee number or word"
-            [value]="search()"
-            (input)="searchChanged($any($event.target).value)"
-          />
-        </mat-form-field>
+        <div class="problems__tools">
+          <mat-form-field class="register-search" subscriptSizing="dynamic">
+            <mat-icon matPrefix aria-hidden="true">search</mat-icon>
+            <mat-label>Search</mat-label>
+            <input
+              matInput
+              maxlength="100"
+              placeholder="Employee number or word"
+              [value]="search()"
+              (input)="searchChanged($any($event.target).value)"
+            />
+          </mat-form-field>
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="exporting() || problemsTotal() === 0"
+            (click)="exportProblems(run)"
+          >
+            <mat-icon>download</mat-icon>
+            {{ exporting() ? 'Preparing…' : 'Export to Excel' }}
+          </button>
+        </div>
 
         <div class="table-wrap">
           <table class="data-table">
@@ -288,6 +301,12 @@ const TRIGGER: Record<ErpSyncRun['trigger'], string> = {
       font-size: 16px;
       font-weight: 600;
     }
+    .problems__tools {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
     .hint {
       margin: 4px 0 12px;
       font-size: 13px;
@@ -300,6 +319,7 @@ const TRIGGER: Record<ErpSyncRun['trigger'], string> = {
 export class ErpSyncPage {
   private readonly gateway = inject(ErpSyncGateway);
   private readonly dialog = inject(MatDialog);
+  private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly perPage = 20;
@@ -317,6 +337,7 @@ export class ErpSyncPage {
   protected readonly problemsPage = signal(0);
   protected readonly problemsPerPage = signal(50);
   protected readonly search = signal('');
+  protected readonly exporting = signal(false);
 
   /** A sync is waiting or running: refresh until it is done. */
   protected readonly running = computed(() =>
@@ -373,6 +394,28 @@ export class ErpSyncPage {
   protected searchChanged(value: string): void {
     this.search.set(value);
     this.searches.next(value);
+  }
+
+  /** Every problem matching the search, not only the page on screen. */
+  protected exportProblems(run: ErpSyncRun): void {
+    if (this.exporting()) return;
+    this.exporting.set(true);
+    this.gateway
+      .exportErrors(run.id, this.search())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ blob, fileName }) => {
+          this.exporting.set(false);
+          saveBlob(blob, fileName);
+          this.snackBar.open(`Downloaded ${fileName}`, 'Dismiss', { duration: 4000 });
+        },
+        error: (e: unknown) => {
+          this.exporting.set(false);
+          this.snackBar.open(apiErrorMessage(e, 'Could not prepare the Excel file.'), 'Dismiss', {
+            duration: 6000,
+          });
+        },
+      });
   }
 
   protected onRunsPage(e: PageEvent): void {
