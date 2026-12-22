@@ -133,6 +133,7 @@ export interface PpeItemOption extends HseOption {
   readonly variants: readonly {
     readonly id: string;
     readonly label: string;
+    readonly colour: string | null;
     readonly size: string | null;
   }[];
 }
