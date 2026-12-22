@@ -80,7 +80,7 @@ const REVEAL_SECONDS = 30;
         <mat-progress-bar mode="indeterminate" aria-label="Loading documents" />
       } @else if (documents().length > 0) {
         <div class="table-wrap">
-          <table class="data-table">
+          <table class="data-table documents">
             <caption class="sr-only">
               Identity documents
             </caption>
@@ -88,8 +88,6 @@ const REVEAL_SECONDS = 30;
               <tr>
                 <th scope="col">Document</th>
                 <th scope="col">Number</th>
-                <th scope="col">Issuer</th>
-                <th scope="col">Issued</th>
                 <th scope="col">Expires</th>
                 <th scope="col">Status</th>
                 <th scope="col">Copy</th>
@@ -99,73 +97,96 @@ const REVEAL_SECONDS = 30;
             <tbody>
               @for (d of documents(); track d.id) {
                 <tr>
-                  <td>{{ labels[d.doc_type] }}</td>
-                  <td class="mono">
-                    {{ revealed()[d.id] ?? d.number_masked }}
-                    @if (employee().abilities.view_sensitive) {
-                      @if (revealed()[d.id]) {
-                        <button
-                          mat-icon-button
-                          type="button"
-                          (click)="hide(d)"
-                          aria-label="Hide number"
-                          matTooltip="Hide"
-                        >
-                          <mat-icon>visibility_off</mat-icon>
-                        </button>
-                      } @else {
-                        <button
-                          mat-icon-button
-                          type="button"
-                          (click)="reveal(d)"
-                          [disabled]="revealing() === d.id"
-                          [attr.aria-label]="'Show full ' + labels[d.doc_type] + ' number'"
-                          matTooltip="Show full number (logged)"
-                        >
-                          <mat-icon>visibility</mat-icon>
-                        </button>
-                      }
+                  <td>
+                    <span class="line">{{ labels[d.doc_type] }}</span>
+                    @if (d.provider) {
+                      <span class="sub">{{ d.provider }}</span>
                     }
                   </td>
-                  <td>{{ d.provider ?? '—' }}</td>
-                  <td>{{ date(d.issue_date) || '—' }}</td>
-                  <td>{{ date(d.expiry_date) || '—' }}</td>
-                  <td><app-compliance [status]="d.expiry_status ?? 'missing'" /></td>
                   <td>
-                    <app-file-cell
-                      [employee]="employee()"
-                      [file]="d.file"
-                      [target]="{
-                        category: 'identity_document',
-                        employee: employee().id,
-                        record: d.id,
-                      }"
-                      [canView]="employee().abilities.view_sensitive"
-                      [canEdit]="employee().abilities.update"
-                      [removable]="!twoSided(d.doc_type)"
-                      [what]="
-                        labels[d.doc_type].toLowerCase() +
-                        (twoSided(d.doc_type) ? ' front' : ' copy')
-                      "
-                      (changed)="afterChange()"
-                    />
-                    @if (twoSided(d.doc_type)) {
+                    <span class="number">
+                      <span class="mono">{{ revealed()[d.id] ?? d.number_masked }}</span>
+                      @if (employee().abilities.view_sensitive) {
+                        @if (revealed()[d.id]) {
+                          <button
+                            mat-icon-button
+                            type="button"
+                            (click)="hide(d)"
+                            aria-label="Hide number"
+                            matTooltip="Hide"
+                          >
+                            <mat-icon>visibility_off</mat-icon>
+                          </button>
+                        } @else {
+                          <button
+                            mat-icon-button
+                            type="button"
+                            (click)="reveal(d)"
+                            [disabled]="revealing() === d.id"
+                            [attr.aria-label]="'Show full ' + labels[d.doc_type] + ' number'"
+                            matTooltip="Show full number (logged)"
+                          >
+                            <mat-icon>visibility</mat-icon>
+                          </button>
+                        }
+                      }
+                    </span>
+                  </td>
+                  <td class="line">
+                    {{ date(d.expiry_date) || '—' }}
+                    @if (d.issue_date) {
+                      <span class="sub">Issued {{ date(d.issue_date) }}</span>
+                    }
+                  </td>
+                  <td class="line">
+                    @if (d.expiry_status; as status) {
+                      <app-compliance [status]="status" />
+                    } @else {
+                      <!-- The document is on file, only its expiry date was never entered. -->
+                      <app-pill tone="warning">No expiry date</app-pill>
+                    }
+                  </td>
+                  <td>
+                    <div class="copies">
+                      @if (twoSided(d.doc_type)) {
+                        <span class="side" aria-hidden="true">Front</span>
+                      }
                       <app-file-cell
                         [employee]="employee()"
-                        [file]="d.back_file"
+                        [file]="d.file"
                         [target]="{
                           category: 'identity_document',
                           employee: employee().id,
                           record: d.id,
-                          side: 'back',
                         }"
                         [canView]="employee().abilities.view_sensitive"
                         [canEdit]="employee().abilities.update"
-                        [removable]="false"
-                        [what]="labels[d.doc_type].toLowerCase() + ' back'"
+                        [removable]="!twoSided(d.doc_type)"
+                        [what]="
+                          labels[d.doc_type].toLowerCase() +
+                          (twoSided(d.doc_type) ? ' front' : ' copy')
+                        "
                         (changed)="afterChange()"
                       />
-                    }
+                      @if (twoSided(d.doc_type)) {
+                        <span class="side" aria-hidden="true">Back</span>
+                        <app-file-cell
+                          [employee]="employee()"
+                          [file]="d.back_file"
+                          [target]="{
+                            category: 'identity_document',
+                            employee: employee().id,
+                            record: d.id,
+                            side: 'back',
+                          }"
+                          [canView]="employee().abilities.view_sensitive"
+                          [canEdit]="employee().abilities.update"
+                          [removable]="false"
+                          [what]="labels[d.doc_type].toLowerCase() + ' back'"
+                          (changed)="afterChange()"
+                        />
+                      }
+                    </div>
                   </td>
                   <td class="actions">
                     @if (employee().abilities.update) {
@@ -196,6 +217,53 @@ const REVEAL_SECONDS = 30;
     </app-card>
   `,
   styleUrl: '../../admin/admin.scss',
+  styles: `
+    .documents th,
+    .documents td {
+      padding-inline: 6px;
+    }
+    .documents td {
+      height: 56px;
+      padding-block: 4px;
+    }
+    .documents th:first-child,
+    .documents td:first-child {
+      padding-left: 16px;
+    }
+    .line {
+      white-space: nowrap;
+    }
+    .number,
+    .copies {
+      display: flex;
+      align-items: center;
+      white-space: nowrap;
+    }
+    .sub {
+      display: block;
+      font-size: 12px;
+      color: var(--app-label);
+    }
+    .side {
+      font-size: 12px;
+      color: var(--app-label);
+    }
+    app-file-cell + .side {
+      margin-left: 4px;
+    }
+    /* Smaller icon buttons with a mouse, so the row fits; full size for touch. */
+    @media (pointer: fine) {
+      .documents {
+        --mat-icon-button-state-layer-size: 28px;
+        --mat-icon-button-icon-size: 20px;
+      }
+      .documents mat-icon {
+        width: 20px;
+        height: 20px;
+        font-size: 20px;
+      }
+    }
+  `,
 })
 export class DocumentsTab {
   private readonly gateway = inject(EmployeesGateway);
