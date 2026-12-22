@@ -14,6 +14,7 @@ import {
   SettingsGateway,
 } from './settings/settings.gateways';
 import { HttpMenuAdminGateway, MenuAdminGateway } from './menu/menu-admin.gateway';
+import { ErpSyncGateway, HttpErpSyncGateway } from './erp-sync/erp-sync.gateway';
 
 const title = (t: string) => `${t} · Administration · Induction Records`;
 
@@ -31,6 +32,7 @@ export const ADMIN_ROUTES: Routes = [
       { provide: SettingsGateway, useClass: HttpSettingsGateway },
       { provide: AuditGateway, useClass: HttpAuditGateway },
       { provide: MenuAdminGateway, useClass: HttpMenuAdminGateway },
+      { provide: ErpSyncGateway, useClass: HttpErpSyncGateway },
       // Route-level dialog services build dialogs from THIS injector, so dialog
       // components can inject the gateways above (the root ones can't).
       // MatDialog delegates to the CDK Dialog, so both are needed.
@@ -103,6 +105,13 @@ export const ADMIN_ROUTES: Routes = [
         data: { help: 'admin.audit' },
         canMatch: [permissionGuard('audit.view')],
         loadComponent: () => import('./audit/audit.page').then((m) => m.AuditPage),
+      },
+      {
+        path: 'erp-sync',
+        title: title('ERP sync'),
+        data: { help: 'admin.erp-sync' },
+        canMatch: [permissionGuard('erp.sync')],
+        loadComponent: () => import('./erp-sync/erp-sync.page').then((m) => m.ErpSyncPage),
       },
     ],
   },

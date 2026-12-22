@@ -15,4 +15,5 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
   { path: 'settings', label: 'Settings', permission: 'settings.manage', exact: true },
   { path: 'settings/menu', label: 'Menu', permission: 'menu.manage' },
   { path: 'audit', label: 'Audit log', permission: 'audit.view' },
+  { path: 'erp-sync', label: 'ERP sync', permission: 'erp.sync' },
 ];
