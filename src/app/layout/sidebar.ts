@@ -1,5 +1,12 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
@@ -11,7 +18,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/ro
 import { filter, map } from 'rxjs';
 
 import { MenuService } from '../core/menu/menu.service';
-import { MenuNode, containsUrl, flattenGroups } from '../core/menu/menu.models';
+import { MenuNode, containsUrl, flattenGroups, groupPath } from '../core/menu/menu.models';
 
 /**
  * Sidebar drawn from the database menu (GET /me/menu), any depth:
@@ -217,11 +224,23 @@ export class Sidebar {
     { initialValue: this.router.url },
   );
 
-  /** Groups the user opened or closed by hand; the rest follow the current page. */
-  private readonly toggled = signal<ReadonlyMap<number, boolean>>(new Map());
+  /** The groups around the current page, as a string so it only changes with the group. */
+  private readonly pageGroups = computed(() =>
+    groupPath(this.menu.items(), (g) => this.hasActiveChild(g)).join(','),
+  );
+
+  /**
+   * Open groups: one group and the groups around it, so opening one closes the others.
+   * Going to a page in another group opens that group; a page in no group changes nothing.
+   */
+  private readonly openGroups = linkedSignal<string, readonly number[]>({
+    source: this.pageGroups,
+    computation: (page, previous) =>
+      page === '' ? (previous?.value ?? []) : page.split(',').map(Number),
+  });
 
   protected isOpen(node: MenuNode): boolean {
-    return this.toggled().get(node.id) ?? this.hasActiveChild(node);
+    return this.openGroups().includes(node.id);
   }
 
   protected hasActiveChild(node: MenuNode): boolean {
@@ -229,8 +248,8 @@ export class Sidebar {
   }
 
   protected toggle(node: MenuNode): void {
-    const open = this.isOpen(node);
-    this.toggled.update((m) => new Map(m).set(node.id, !open));
+    const path = groupPath(this.menu.items(), (g) => g.id === node.id);
+    this.openGroups.set(this.isOpen(node) ? path.filter((id) => id !== node.id) : path);
   }
 
   /** Types the template variable (ng-template context is untyped). */

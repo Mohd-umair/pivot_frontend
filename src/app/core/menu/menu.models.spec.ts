@@ -1,4 +1,4 @@
-import { MenuNode, containsUrl, flattenGroups, routeMatches } from './menu.models';
+import { MenuNode, containsUrl, flattenGroups, groupPath, routeMatches } from './menu.models';
 
 const link = (id: number, route: string): MenuNode => ({
   id,
@@ -34,6 +34,15 @@ describe('menu helpers', () => {
   it('finds the current page at any depth (opens the right groups)', () => {
     expect(containsUrl(admin, '/admin/settings')).toBe(true);
     expect(containsUrl(settings, '/admin/users')).toBe(false);
+  });
+
+  it('gives the groups to open for one group, and no others', () => {
+    const ppe = node(20, 'group', [link(21, '/ppe/issue')]);
+    const all = [...menu, ppe];
+    expect(groupPath(all, (g) => g.id === 4)).toEqual([2, 4]);
+    expect(groupPath(all, (g) => g.id === 20)).toEqual([20]);
+    expect(groupPath(all, (g) => containsUrl(g, '/admin/settings'))).toEqual([2, 4]);
+    expect(groupPath(all, (g) => containsUrl(g, '/dashboard'))).toEqual([]);
   });
 
   it('flattens groups for the collapsed rail but keeps sections', () => {
