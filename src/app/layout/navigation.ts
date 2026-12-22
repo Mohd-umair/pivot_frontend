@@ -59,7 +59,12 @@ export const NAVIGATION: readonly NavSection[] = [
   {
     title: 'Tools',
     items: [
-      { label: 'QR & Stickers', icon: 'qr_code_2', route: '/qr-stickers', permissions: ['qr.manage'] },
+      {
+        label: 'QR & Stickers',
+        icon: 'qr_code_2',
+        route: '/qr-stickers',
+        permissions: ['qr.manage'],
+      },
       {
         label: 'Scan helmet',
         icon: 'qr_code_scanner',
@@ -89,6 +94,7 @@ export const NAVIGATION: readonly NavSection[] = [
           'settings.manage',
           'menu.manage',
           'audit.view',
+          'erp.sync',
         ],
       },
     ],

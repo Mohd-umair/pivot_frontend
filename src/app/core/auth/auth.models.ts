@@ -17,6 +17,7 @@ export type Permission =
   | 'settings.manage'
   | 'menu.manage'
   | 'audit.view'
+  | 'erp.sync'
   | 'ppe.view'
   | 'ppe.issue'
   | 'ppe.settings'
