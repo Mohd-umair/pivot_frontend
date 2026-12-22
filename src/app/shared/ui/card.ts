@@ -80,20 +80,22 @@ let nextId = 0;
       align-items: center;
       gap: 8px 12px;
       min-height: 36px;
-      padding: var(--app-card-pad-y) var(--app-card-pad-x) 0;
-    }
-    :host(.card--folded) .head {
-      padding-bottom: var(--app-card-pad-y);
-    }
-    .head {
+      padding: var(--app-card-head-pad-y) var(--app-card-pad-x);
       position: relative;
-      border-radius: var(--app-card-radius) var(--app-card-radius) 0 0;
+      /* 1px less than the card, so the tint sits inside its border. */
+      --head-radius: calc(var(--app-card-radius) - 1px);
+      border-radius: var(--head-radius) var(--head-radius) 0 0;
+      background: var(--app-card-head-bg);
     }
-    :host(.card--folded) .head {
-      border-radius: var(--app-card-radius);
+    :host(.card--has-subtitle) .head {
+      padding-bottom: 0;
     }
-    :host(.card--folded) .head:hover {
-      background: var(--mat-sys-surface-container-lowest);
+    :host(.card--folded:not(.card--has-subtitle)) .head {
+      border-radius: var(--head-radius);
+    }
+    :host(.card--folded) .head:hover,
+    :host(.card--folded) .head:hover + .subtitle {
+      background: var(--app-card-head-bg-hover);
     }
     .heading {
       display: inline-flex;
@@ -170,8 +172,9 @@ let nextId = 0;
       color: var(--app-label);
     }
     .subtitle {
-      margin: 4px 0 0;
-      padding: 0 var(--app-card-pad-x);
+      margin: 0;
+      padding: 2px var(--app-card-pad-x) var(--app-card-head-pad-y);
+      background: var(--app-card-head-bg);
       font-size: 13px;
       color: var(--app-label);
     }
@@ -179,30 +182,31 @@ let nextId = 0;
       padding: 16px var(--app-card-pad-x) var(--app-card-pad-y);
     }
     :host(.card--flush) .body {
-      padding: 12px 0 0;
-    }
-    :host(.card--folded.card--has-subtitle) .head {
-      padding-bottom: 0;
+      padding: 0;
     }
     :host(.card--folded) .subtitle {
-      padding-bottom: var(--app-card-pad-y);
+      border-radius: 0 0 calc(var(--app-card-radius) - 1px) calc(var(--app-card-radius) - 1px);
     }
     .body:empty {
       display: none;
     }
     /* A part inside another card (e.g. Induction inside "Induction & training"):
-       same header pattern, no frame, smaller title. */
+       same header pattern, no frame, no tint, smaller title. */
     :host(.card--nested) {
       border: 0;
       border-radius: 0;
       background: none;
     }
     :host(.card--nested) .head,
-    :host(.card--nested) .subtitle {
-      padding-inline: 0;
+    :host(.card--nested) .subtitle,
+    :host(.card--nested.card--folded) .head:hover,
+    :host(.card--nested.card--folded) .head:hover + .subtitle {
+      padding: 0;
+      border-radius: 0;
+      background: none;
     }
-    :host(.card--nested) .head {
-      padding-top: 0;
+    :host(.card--nested) .subtitle {
+      margin-top: 4px;
     }
     :host(.card--nested) .heading {
       font-size: 15px;

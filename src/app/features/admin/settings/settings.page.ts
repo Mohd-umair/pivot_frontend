@@ -218,7 +218,7 @@ import { AlertRule, AlertRuleOptions, SettingItem } from './settings.models';
       justify-content: space-between;
       align-items: flex-start;
       margin: 0;
-      padding: 20px 24px 16px;
+      padding: var(--app-card-head-pad-y) var(--app-card-pad-x);
     }
     .rules-head .panel__subtitle {
       max-width: 70ch;
