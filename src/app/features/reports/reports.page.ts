@@ -171,6 +171,10 @@ interface ReportCard {
       display: flex;
       gap: 12px;
       align-items: flex-start;
+      margin: calc(-1 * var(--app-card-pad-y)) calc(-1 * var(--app-card-pad-x)) 0;
+      padding: var(--app-card-head-pad-y) var(--app-card-pad-x);
+      border-radius: calc(var(--app-card-radius) - 1px) calc(var(--app-card-radius) - 1px) 0 0;
+      background: var(--app-card-head-bg);
     }
     .card__icon {
       color: var(--mat-sys-primary);

@@ -10,6 +10,10 @@ html {
   --app-card-radius: 12px;
   --app-card-bg: var(--mat-sys-surface);
   --app-card-border: var(--mat-sys-outline-variant);
+  /* The tinted title row of every card. */
+  --app-card-head-bg: light-dark(#eaf1ff, #1a2a44);
+  --app-card-head-bg-hover: light-dark(#dde8fd, #21344f);
+  --app-card-head-pad-y: 12px;
   --app-card-pad-x: 20px;
   --app-card-pad-y: 18px;
   --app-card-gap: 16px;
@@ -91,6 +95,30 @@ html {
   margin: 2px 0 0;
   font-size: 13px;
   color: var(--app-label);
+}
+/* The tinted title row, edge to edge: a .panel__header, or a title (and subtitle) on its own. */
+.panel > .panel__header,
+.panel > .panel__title,
+.panel > .panel__title + .panel__subtitle {
+  margin: 0 calc(-1 * var(--app-card-pad-x)) 16px;
+  padding: var(--app-card-head-pad-y) var(--app-card-pad-x);
+  background: var(--app-card-head-bg);
+}
+.panel > .panel__header,
+.panel > .panel__title {
+  margin-top: calc(-1 * var(--app-card-pad-y));
+  border-radius: calc(var(--app-card-radius) - 1px) calc(var(--app-card-radius) - 1px) 0 0;
+}
+.panel > .panel__title:has(+ .panel__subtitle) {
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+.panel > .panel__title + .panel__subtitle {
+  padding-top: 2px;
+}
+.panel--flush > .panel__header,
+.panel--flush > .panel__title {
+  margin: 0;
 }
 
 /* --- toolbars above tables --- */

@@ -174,7 +174,10 @@ const HIGHLIGHT_ITEMS = 3;
       align-items: flex-start;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 16px;
+      margin: -22px -24px 16px;
+      padding: var(--app-card-head-pad-y) 24px;
+      border-radius: 11px 11px 0 0;
+      background: var(--app-card-head-bg);
     }
     .title {
       margin: 0;

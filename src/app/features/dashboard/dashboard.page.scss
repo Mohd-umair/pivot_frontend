@@ -34,10 +34,20 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 16px;
+  /* The tinted title row, edge to edge. */
+  margin: -22px calc(-1 * var(--app-card-pad-x)) 16px;
+  padding: var(--app-card-head-pad-y) var(--app-card-pad-x);
+  border-radius: calc(var(--app-card-radius) - 1px) calc(var(--app-card-radius) - 1px) 0 0;
+  background: var(--app-card-head-bg);
 }
-.card__header--pad {
-  padding: 22px var(--app-card-pad-x) 0;
+.card--flush > .card__header {
+  margin: 0;
+}
+.card__header--pad:not(.card__header) {
+  padding: 16px var(--app-card-pad-x) 0;
+}
+.card__header .legend {
+  margin-bottom: 0;
 }
 .card__title {
   display: flex;
