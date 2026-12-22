@@ -21,14 +21,28 @@ import { apiErrorMessage } from '../../shared/http/api-error';
 import { PageHeader } from '../../shared/ui/page-header';
 import { FileUpload } from '../../shared/files/file-upload';
 import { displayDateTime } from '../../shared/util/dates';
-import { ImportBatch, ImportsGateway } from './imports.gateway';
+import { EmployeesGateway } from '../employees/employees.gateway';
+import { EMPTY_OPTIONS, EmployeeOptions } from '../employees/employees.models';
 import {
+  AnalyseOptions,
+  ImportBatch,
+  ImportsGateway,
+  MatchableField,
+  UnknownValue,
+} from './imports.gateway';
+import {
+  Choices,
   MAX_UPLOAD_MB,
   WizardStep,
+  choicesChanged,
+  choicesOf,
+  groupValues,
   isInFlight,
   mappingChanged,
+  matchOptions,
   stepFor,
   uploadProblem,
+  valueKey,
 } from './import-wizard';
 
 const POLL_MS = 2000;
@@ -58,6 +72,7 @@ const POLL_MS = 2000;
 })
 export class ImportWizardPage {
   private readonly gateway = inject(ImportsGateway);
+  private readonly employees = inject(EmployeesGateway);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly maxMb = MAX_UPLOAD_MB;
@@ -72,6 +87,12 @@ export class ImportWizardPage {
   protected readonly recent = signal<readonly ImportBatch[]>([]);
 
   protected readonly mapping = signal<Record<string, number | null>>({});
+  protected readonly choices = signal<Choices>({});
+  /** The one value being matched now (its list is long, so only one is open). */
+  protected readonly editing = signal<string | null>(null);
+  /** Groups shown in full instead of the first rows. */
+  protected readonly expanded = signal<ReadonlySet<string>>(new Set());
+  protected readonly options = signal<EmployeeOptions>(EMPTY_OPTIONS);
   protected readonly createProjects = signal(true);
   protected readonly createPositions = signal(true);
   protected readonly createDepartments = signal(true);
@@ -85,6 +106,18 @@ export class ImportWizardPage {
   protected readonly dirtyMapping = computed(() =>
     mappingChanged(this.mapping(), this.summary()?.mapping),
   );
+  protected readonly dirty = computed(
+    () => this.dirtyMapping() || choicesChanged(this.choices(), choicesOf(this.summary())),
+  );
+  protected readonly valueGroups = computed(() =>
+    groupValues(this.summary()?.unknown_values ?? []),
+  );
+  /** Rows 1-20, plus the current one when it is further down. */
+  protected readonly headerRows = computed(() => {
+    const current = this.summary()?.header_row ?? 1;
+    const rows = Array.from({ length: 20 }, (_, i) => i + 1);
+    return current > 20 ? [...rows, current] : rows;
+  });
   protected readonly newProjects = computed(() =>
     Object.values(this.summary()?.new_projects ?? {}),
   );
@@ -97,13 +130,16 @@ export class ImportWizardPage {
   );
   protected readonly newDepartments = computed(() => this.summary()?.new_departments ?? []);
   protected readonly canContinue = computed(
-    () => this.batch()?.status === 'previewed' && !!this.summary()?.ready && !this.dirtyMapping(),
+    () => this.batch()?.status === 'previewed' && !!this.summary()?.ready && !this.dirty(),
   );
 
   private poll: Subscription | null = null;
 
   constructor() {
     this.loadRecent();
+    this.employees
+      .options()
+      .subscribe({ next: (o) => this.options.set(o), error: () => undefined });
     this.destroyRef.onDestroy(() => this.poll?.unsubscribe());
   }
 
@@ -145,12 +181,67 @@ export class ImportWizardPage {
     this.mapping.update((m) => ({ ...m, [field]: column }));
   }
 
+  protected choiceValue(v: UnknownValue): string | null | undefined {
+    return this.choices()[valueKey(v.field, v.text)]?.value;
+  }
+
+  protected choiceLabel(v: UnknownValue, unmatched: string): string {
+    const value = this.choiceValue(v);
+    if (value === undefined) return unmatched;
+    if (value === null) return 'Leave empty';
+    return this.optionsFor(v.field).find((o) => o.value === value)?.label ?? unmatched;
+  }
+
+  protected optionsFor(field: MatchableField) {
+    return matchOptions(field, this.options());
+  }
+
+  protected isEditing(v: UnknownValue): boolean {
+    return this.editing() === valueKey(v.field, v.text);
+  }
+
+  protected edit(v: UnknownValue): void {
+    this.editing.set(valueKey(v.field, v.text));
+  }
+
+  /** undefined = back to what happens by itself. */
+  protected choose(v: UnknownValue, value: string | null | undefined): void {
+    const key = valueKey(v.field, v.text);
+    this.choices.update((all) => {
+      const others = Object.entries(all).filter(([k]) => k !== key);
+      if (value !== undefined) others.push([key, { field: v.field, text: v.text, value }]);
+      return Object.fromEntries(others);
+    });
+    this.editing.set(null);
+  }
+
+  protected expand(field: string): void {
+    this.expanded.update((set) => new Set([...set, field]));
+  }
+
+  /** Another sheet or heading row has other columns, so the server matches them again. */
+  protected reread(change: { sheet?: string; header_row?: number }): void {
+    const s = this.summary();
+    if (change.sheet !== undefined) this.analyse({ sheet: change.sheet });
+    else this.analyse({ sheet: s?.sheet, header_row: change.header_row });
+  }
+
   protected reanalyse(): void {
+    const s = this.summary();
+    this.analyse({
+      sheet: s?.sheet,
+      header_row: s?.header_row,
+      mapping: this.mapping(),
+      choices: Object.values(this.choices()),
+    });
+  }
+
+  private analyse(options: AnalyseOptions): void {
     const batch = this.batch();
     if (!batch) return;
     this.busy.set(true);
     this.error.set(null);
-    this.gateway.analyse(batch.id, this.mapping()).subscribe({
+    this.gateway.analyse(batch.id, options).subscribe({
       next: (b) => {
         this.busy.set(false);
         this.track(b);
@@ -216,6 +307,8 @@ export class ImportWizardPage {
     this.batch.set(null);
     this.confirming.set(false);
     this.mapping.set({});
+    this.choices.set({});
+    this.expanded.set(new Set());
     this.error.set(null);
     this.loadRecent();
   }
@@ -244,6 +337,8 @@ export class ImportWizardPage {
     this.batch.set(batch);
     if (batch.status === 'previewed' && batch.summary?.mapping) {
       this.mapping.set({ ...batch.summary.mapping });
+      this.choices.set(choicesOf(batch.summary));
+      this.editing.set(null);
     }
     if (batch.status !== 'previewed') this.confirming.set(false);
     if (before?.status !== batch.status && !isInFlight(batch.status)) this.loadRecent();

@@ -1,6 +1,6 @@
 <app-page-header
   title="Import HR list"
-  subtitle="Upload the HR Excel file, check the preview, then run the import. Nothing is saved until you start it."
+  subtitle="Upload an employee list in Excel, in any layout. Match its columns, check the preview, then run the import. Nothing is saved until you start it."
 />
 
 <ol class="steps" aria-label="Import steps">
@@ -40,10 +40,8 @@
         [file]="chosen()"
         [progress]="busy() ? 100 : null"
         [removable]="false"
-        placeholder="Drop the HR .xlsx file here, or click to choose it"
-        [hint]="
-          'Sheet “Proposed Database of Induction”, or the first sheet. Up to ' + maxMb + ' MB.'
-        "
+        placeholder="Drop the Excel (.xlsx) file here, or click to choose it"
+        [hint]="'Any layout: you match the columns in the next step. Up to ' + maxMb + ' MB.'"
         status="uploading…"
         (picked)="upload($event)"
       />
@@ -115,10 +113,39 @@
         <div class="panel__header">
           <div>
             <h2 class="panel__title">{{ batch()?.file_name }}</h2>
-            <p class="panel__subtitle">Sheet: {{ s.sheet ?? '—' }}</p>
           </div>
           <button mat-button type="button" (click)="restart()">Choose another file</button>
         </div>
+        @if ((s.sheets ?? []).length > 0) {
+          <div class="mapping mb-4">
+            <mat-form-field subscriptSizing="dynamic">
+              <mat-label>Sheet</mat-label>
+              <mat-select
+                [value]="s.sheet"
+                [disabled]="busy()"
+                (selectionChange)="reread({ sheet: $event.value })"
+              >
+                @for (name of s.sheets; track name) {
+                  <mat-option [value]="name">{{ name }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field subscriptSizing="dynamic">
+              <mat-label>Headings are on</mat-label>
+              <mat-select
+                noSearch
+                [value]="s.header_row"
+                [disabled]="busy()"
+                (selectionChange)="reread({ header_row: $event.value })"
+              >
+                <mat-option [value]="0">No headings in this sheet</mat-option>
+                @for (row of headerRows(); track row) {
+                  <mat-option [value]="row">Row {{ row }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          </div>
+        }
         <div class="tiles">
           <div class="tile">
             <span>Rows</span><strong>{{ s.total_rows ?? 0 | number }}</strong>
@@ -128,6 +155,9 @@
           </div>
           <div class="tile tile--bad">
             <span>With problems</span><strong>{{ s.invalid_rows ?? 0 | number }}</strong>
+          </div>
+          <div class="tile">
+            <span>Some values left out</span><strong>{{ s.incomplete_rows ?? 0 | number }}</strong>
           </div>
           <div class="tile">
             <span>New employees</span><strong>{{ s.new_employees ?? 0 | number }}</strong>
@@ -143,24 +173,30 @@
           <div>
             <h2 class="panel__title">Column mapping</h2>
             <p class="panel__subtitle">
-              Matched from the headings on row {{ s.header_row ?? 4 }}. Change any that are wrong,
-              then re-check.
+              @if (s.remembered) {
+                Matched like the last file with these headings.
+              } @else {
+                Matched by the headings of the file.
+              }
+              Change any that are wrong, then re-check. Employee number is always needed. New
+              employees also need a name, a contract type and a project.
             </p>
           </div>
           <button
             mat-stroked-button
+            class="recheck"
             type="button"
             (click)="reanalyse()"
-            [disabled]="!dirtyMapping() || busy()"
+            [disabled]="!dirty() || busy()"
           >
             <mat-icon>refresh</mat-icon>
-            Re-check with this mapping
+            Re-check
           </button>
         </div>
         @if ((s.missing_required ?? []).length > 0) {
           <div class="error-banner" role="alert">
             <mat-icon aria-hidden="true">error</mat-icon>
-            Map the required columns: {{ s.missing_required!.join(', ') }}.
+            Choose the column with the employee number. Without it nothing can be imported.
           </div>
         }
         <div class="mapping">
@@ -188,84 +224,124 @@
         </div>
       }
 
-      @if (newProjects().length > 0 || newPositions().length > 0 || newDepartments().length > 0) {
+      @if (valueGroups().length > 0) {
         <section class="panel">
-          <h2 class="panel__title">New lookups</h2>
+          <div class="panel__header">
+            <div>
+              <h2 class="panel__title">Values the system does not know</h2>
+              <p class="panel__subtitle">
+                Click Change to say what a value means, then re-check. You decide on the next step
+                whether to create the new ones.
+              </p>
+            </div>
+            <button
+              mat-stroked-button
+              class="recheck"
+              type="button"
+              (click)="reanalyse()"
+              [disabled]="!dirty() || busy()"
+            >
+              <mat-icon>refresh</mat-icon>
+              Re-check
+            </button>
+          </div>
+          <div class="values mt-4">
+            @for (g of valueGroups(); track g.field) {
+              <div>
+                <table class="data-table">
+                  <caption class="caption">
+                    {{
+                      g.label
+                    }}
+                    ({{
+                      g.values.length
+                    }})
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">In the file</th>
+                      <th scope="col" class="num">Rows</th>
+                      <th scope="col">Means</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (
+                      v of expanded().has(g.field) ? g.values : g.values.slice(0, 10);
+                      track v.text
+                    ) {
+                      <tr>
+                        <td>{{ v.text }}</td>
+                        <td class="num">{{ v.rows | number }}</td>
+                        <td>
+                          @if (isEditing(v)) {
+                            <mat-form-field subscriptSizing="dynamic" class="means">
+                              <mat-label>{{ v.text }}</mat-label>
+                              <mat-select
+                                [value]="choiceValue(v)"
+                                (selectionChange)="choose(v, $event.value)"
+                              >
+                                <mat-option [value]="undefined">{{ g.unmatched }}</mat-option>
+                                <mat-option [value]="null">Leave empty</mat-option>
+                                @for (o of optionsFor(g.field); track o.value) {
+                                  <mat-option [value]="o.value">{{ o.label }}</mat-option>
+                                }
+                              </mat-select>
+                            </mat-form-field>
+                          } @else {
+                            {{ choiceLabel(v, g.unmatched) }}
+                            <button
+                              mat-button
+                              type="button"
+                              [attr.aria-label]="'Change ' + v.text"
+                              (click)="edit(v)"
+                            >
+                              Change
+                            </button>
+                          }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+                @if (!expanded().has(g.field) && g.values.length > 10) {
+                  <button mat-button type="button" (click)="expand(g.field)">
+                    Show all {{ g.values.length }}
+                  </button>
+                }
+              </div>
+            }
+          </div>
+        </section>
+      }
+
+      @if ((s.warnings ?? []).length > 0) {
+        <section class="panel">
+          <h2 class="panel__title">Values left out</h2>
           <p class="panel__subtitle">
-            These are not in the system yet. You decide on the next step whether to create them.
+            These employees are still imported, only without the value named here.
           </p>
-          <div class="two-col mt-4">
-            @if (newProjects().length > 0) {
-              <table class="data-table">
-                <caption class="caption">
-                  Projects ({{
-                    newProjects().length
-                  }})
-                </caption>
-                <thead>
+          <div class="table-wrap mt-4">
+            <table class="data-table">
+              <caption class="sr-only">
+                Values left out
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Column</th>
+                  <th scope="col">Reason</th>
+                  <th scope="col" class="num">Rows</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (w of s.warnings; track $index) {
                   <tr>
-                    <th scope="col">Code</th>
-                    <th scope="col">Name</th>
-                    <th scope="col" class="num">Rows</th>
+                    <td>{{ w.column }}</td>
+                    <td>{{ w.message }}</td>
+                    <td class="num">{{ w.rows | number }}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  @for (p of newProjects(); track p.code) {
-                    <tr>
-                      <td class="mono">{{ p.code }}</td>
-                      <td>{{ p.name }}</td>
-                      <td class="num">{{ p.rows | number }}</td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            }
-            @if (newPositions().length > 0) {
-              <table class="data-table">
-                <caption class="caption">
-                  Positions ({{
-                    newPositions().length
-                  }})
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Title</th>
-                    <th scope="col" class="num">Rows</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (p of newPositions().slice(0, 50); track p.title) {
-                    <tr>
-                      <td>{{ p.title }}</td>
-                      <td class="num">{{ p.rows | number }}</td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            }
-            @if (newDepartments().length > 0) {
-              <table class="data-table">
-                <caption class="caption">
-                  Departments ({{
-                    newDepartments().length
-                  }})
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Name</th>
-                    <th scope="col" class="num">Rows</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (d of newDepartments(); track d.name) {
-                    <tr>
-                      <td>{{ d.name }}</td>
-                      <td class="num">{{ d.rows | number }}</td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            }
+                }
+              </tbody>
+            </table>
           </div>
         </section>
       }
@@ -279,7 +355,7 @@
           </p>
           @if ((s.duplicates ?? []).length > 0) {
             <p class="mt-4">
-              <strong>Duplicate employee numbers:</strong>
+              <strong>Duplicate employee numbers:</strong>&ngsp;
               @for (d of s.duplicates!.slice(0, 20); track d.employee_no; let last = $last) {
                 <span class="mono">{{ d.employee_no }}</span> (rows {{ d.rows.join(', ') }}){{
                   last ? '' : '; '
@@ -344,10 +420,10 @@
                   <tr>
                     <td class="num">{{ r.row }}</td>
                     <td class="mono">{{ r.employee_no }}</td>
-                    <td>{{ r.full_name }}</td>
-                    <td>{{ r.contract_type }}</td>
+                    <td>{{ r.full_name ?? '—' }}</td>
+                    <td>{{ r.contract_type ?? '—' }}</td>
                     <td>{{ r.position ?? '—' }}</td>
-                    <td>{{ r.project }}</td>
+                    <td>{{ r.project ?? '—' }}</td>
                   </tr>
                 }
               </tbody>
@@ -407,7 +483,7 @@
             }}
           </mat-checkbox>
           @if (!createPositions()) {
-            <p class="warn">Rows with these positions will fail and go to the error report.</p>
+            <p class="warn">Employees with these positions are imported without a position.</p>
           }
         }
         @if (newDepartments().length > 0) {
@@ -420,7 +496,7 @@
             }}
           </mat-checkbox>
           @if (!createDepartments()) {
-            <p class="warn">Rows with these departments will fail and go to the error report.</p>
+            <p class="warn">Employees with these departments are imported without a department.</p>
           }
         }
       </section>
@@ -475,6 +551,10 @@
               <div class="tile tile--bad">
                 <span>Failed</span><strong>{{ b.failed_rows | number }}</strong>
               </div>
+              <div class="tile">
+                <span>Some values left out</span
+                ><strong>{{ b.summary?.result?.incomplete ?? 0 | number }}</strong>
+              </div>
             </div>
           }
           @default {
@@ -492,10 +572,12 @@
       </section>
       @if (b.status !== 'processing') {
         <div class="actions">
-          @if (b.failed_rows > 0) {
+          @if (b.failed_rows + (b.summary?.result?.incomplete ?? 0) > 0) {
             <button mat-stroked-button type="button" (click)="downloadErrors()">
               <mat-icon>download</mat-icon>
-              Download error report ({{ b.failed_rows | number }})
+              Download error report ({{
+                b.failed_rows + (b.summary?.result?.incomplete ?? 0) | number
+              }})
             </button>
           }
           <button mat-button type="button" (click)="restart()">Import another file</button>
