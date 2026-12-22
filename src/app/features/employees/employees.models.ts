@@ -1,19 +1,15 @@
+import { ContractType, EmployeeStatus } from '../../shared/employee/employee-status';
 import { StoredFileMeta } from '../../shared/files/files.models';
 import { HelmetTag } from '../qr/qr.models';
 import { ComplianceStatus } from '../../shared/ui/status-pill';
 
+export { CONTRACT_LABELS, STATUS_LABELS } from '../../shared/employee/employee-status';
+export type { ContractType, EmployeeStatus } from '../../shared/employee/employee-status';
+
 /** Shapes mirror backend app/Http/Resources/Employees/*. All ids are ULIDs. */
 
-export type ContractType = 'LABOUR' | 'STAFF';
-export type EmployeeStatus = 'active' | 'on_leave' | 'left';
 export type DocumentType = 'passport' | 'residence_visa' | 'emirates_id' | 'medical_insurance';
 
-export const CONTRACT_LABELS: Record<ContractType, string> = { LABOUR: 'Labour', STAFF: 'Staff' };
-export const STATUS_LABELS: Record<EmployeeStatus, string> = {
-  active: 'Active',
-  on_leave: 'On leave',
-  left: 'Left',
-};
 export const DOCUMENT_LABELS: Record<DocumentType, string> = {
   passport: 'Passport',
   residence_visa: 'Residence visa',

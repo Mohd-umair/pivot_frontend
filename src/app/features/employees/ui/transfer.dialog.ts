@@ -9,6 +9,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { SelectSearch } from '../../../shared/ui/select-search.directive';
 import { Observable, map } from 'rxjs';
 
+import { EmployeeDetails, EmployeeSummary } from '../../../shared/employee/employee-details';
 import { apiErrorMessage } from '../../../shared/http/api-error';
 import { businessToday } from '../../../shared/util/dates';
 import { EmployeesGateway } from '../employees.gateway';
@@ -20,9 +21,10 @@ export interface TransferDialogData {
   /** One employee (profile) or several (bulk action on the list). */
   readonly employees: readonly {
     id: string;
-    label: string;
     /** Current project, shown read-only as "From project". */
     project: ProjectRef | null;
+    /** Shown at the top when one employee is moved. */
+    details: EmployeeSummary;
   }[];
 }
 
@@ -39,6 +41,7 @@ export interface TransferDialogResult {
   selector: 'app-transfer-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    EmployeeDetails,
     ProjectLabelPipe,
     ReactiveFormsModule,
     MatButtonModule,
@@ -53,16 +56,15 @@ export interface TransferDialogResult {
     <h2 mat-dialog-title>
       {{ count() === 1 ? 'Transfer employee' : 'Transfer ' + count() + ' employees' }}
     </h2>
-    <p class="dialog-subtitle">
-      {{
-        count() === 1
-          ? data.employees[0].label
-          : 'All of them move to the same project, or none do.'
-      }}
-    </p>
+    @if (count() > 1) {
+      <p class="dialog-subtitle">All of them move to the same project, or none do.</p>
+    }
     <form [formGroup]="form" (ngSubmit)="submit()">
       <mat-dialog-content
         ><div class="dialog-fields">
+          @if (count() === 1) {
+            <app-employee-details [employee]="data.employees[0].details" />
+          }
           @if (error(); as message) {
             <p class="dialog-error" role="alert">{{ message }}</p>
           }

@@ -209,8 +209,6 @@ export class InductionRegisterPage {
     const common = projectIds.size === 1 ? [...projectIds][0] : null;
     this.dialog
       .open<SessionDialog, SessionDialogData, number>(SessionDialog, {
-        width: '560px',
-        maxWidth: '95vw',
         data: {
           projects: this.editableProjects(),
           projectId: common ?? this.projectContext.selectedId(),

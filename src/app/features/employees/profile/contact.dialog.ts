@@ -7,6 +7,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { Observable } from 'rxjs';
 
+import { EmployeeDetails, EmployeeSummary } from '../../../shared/employee/employee-details';
 import { applyServerErrors } from '../../../shared/forms/server-errors';
 import { apiErrorMessage, apiFieldErrors } from '../../../shared/http/api-error';
 import { EmployeesGateway } from '../employees.gateway';
@@ -15,6 +16,7 @@ import { FieldError } from '../../../shared/forms/field-error';
 
 export interface ContactDialogData {
   readonly employeeId: string;
+  readonly employee: EmployeeSummary;
   readonly contact?: EmergencyContact;
 }
 
@@ -25,6 +27,7 @@ export const PHONE_PATTERN = /^\+?[0-9 ()-]{6,20}$/;
   selector: 'app-contact-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    EmployeeDetails,
     FieldError,
     ReactiveFormsModule,
     MatButtonModule,
@@ -40,6 +43,7 @@ export const PHONE_PATTERN = /^\+?[0-9 ()-]{6,20}$/;
     <form [formGroup]="form" (ngSubmit)="submit()">
       <mat-dialog-content
         ><div class="dialog-fields">
+          <app-employee-details [employee]="data.employee" />
           @if (error(); as message) {
             <p class="dialog-error" role="alert">{{ message }}</p>
           }

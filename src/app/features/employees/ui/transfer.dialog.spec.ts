@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { describe, expect, it, vi } from 'vitest';
 
+import { EmployeeSummary } from '../../../shared/employee/employee-details';
 import { EmployeesGateway } from '../employees.gateway';
 import { EMPTY_OPTIONS, ProjectRef } from '../employees.models';
 import { TransferDialog, TransferDialogData } from './transfer.dialog';
@@ -12,6 +13,15 @@ const A = p('01A', 'P172D', 'Bali Cluster 02');
 const B = p('01B', 'P200', 'Fiji Cluster 01');
 const C = p('01C', 'P300', 'Marina Tower');
 const D = p('01D', 'P400', 'Yas Villas');
+
+const worker: EmployeeSummary = {
+  full_name: 'Test Worker',
+  employee_no: '10017',
+  contract_type: 'LABOUR',
+  position: null,
+  status: 'active',
+  project: null,
+};
 
 function setup(employees: TransferDialogData['employees']) {
   const data: TransferDialogData = {
@@ -35,7 +45,7 @@ function setup(employees: TransferDialogData['employees']) {
   };
 }
 
-const emp = (id: string, project: ProjectRef | null) => ({ id, label: id, project });
+const emp = (id: string, project: ProjectRef | null) => ({ id, project, details: worker });
 
 describe('TransferDialog "From project"', () => {
   it('shows the current project and leaves it out of New project', () => {

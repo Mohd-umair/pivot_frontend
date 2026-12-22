@@ -14,6 +14,7 @@ import { FormGroup } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Observable, catchError, of } from 'rxjs';
 
+import { EmployeeSummary } from '../../../shared/employee/employee-details';
 import { applyServerErrors } from '../../../shared/forms/server-errors';
 import { apiErrorMessage, apiFieldErrors } from '../../../shared/http/api-error';
 import { confirmAction } from '../../../shared/ui/confirm.dialog';
@@ -24,6 +25,7 @@ import { EMPTY_HSE_OPTIONS } from '../hse.models';
 
 export interface HseDialogData<K extends RecordKind> {
   readonly employeeId: string;
+  readonly employee: EmployeeSummary;
   readonly record?: EmployeeRecordKinds[K]['row'];
 }
 
@@ -86,11 +88,11 @@ export abstract class HseSection<K extends RecordKind> {
   }
 
   protected add(): void {
-    this.open({ employeeId: this.employee().id });
+    this.open({ employeeId: this.employee().id, employee: this.employee() });
   }
 
   protected edit(record: EmployeeRecordKinds[K]['row']): void {
-    this.open({ employeeId: this.employee().id, record });
+    this.open({ employeeId: this.employee().id, employee: this.employee(), record });
   }
 
   protected remove(record: EmployeeRecordKinds[K]['row'], what: string): void {
@@ -112,7 +114,7 @@ export abstract class HseSection<K extends RecordKind> {
 
   private open(data: HseDialogData<K>): void {
     this.dialog
-      .open(this.editor, { width: '560px', maxWidth: '95vw', data })
+      .open(this.editor, { data })
       .afterClosed()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((saved) => {

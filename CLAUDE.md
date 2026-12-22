@@ -30,6 +30,9 @@ Code: `src/app/core/help/` (models, gateway), `src/app/shared/ui/help/`
   never role names.
 - One shared upload box (`<app-file-upload>`), one shared field error
   (`<mat-error appFieldError>`); do not add other variants.
+- Every popup uses the one size in `src/app/shared/ui/dialog-defaults.ts`; do not pass
+  a width to `dialog.open()`. A popup that adds or edits something for one employee
+  starts with `<app-employee-details>` (`src/app/shared/employee/`).
 - Users never see "HR / HSE / Medical" labels. The employee profile is one page
   with plain sections, no tabs.
 - API URLs are built only by `ApiUrl`; features talk to the API through

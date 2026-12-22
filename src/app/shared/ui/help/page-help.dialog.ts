@@ -122,8 +122,6 @@ export class PageHelpDialog {
   static open(dialog: MatDialog, key: string): void {
     dialog.open<PageHelpDialog, PageHelpData>(PageHelpDialog, {
       data: { key },
-      width: '640px',
-      maxWidth: '95vw',
       autoFocus: 'dialog',
     });
   }

@@ -152,6 +152,6 @@ export class GlobalHelpDialog {
   }
 
   static open(dialog: MatDialog): void {
-    dialog.open(GlobalHelpDialog, { width: '760px', maxWidth: '95vw', autoFocus: 'dialog' });
+    dialog.open(GlobalHelpDialog, { autoFocus: 'dialog' });
   }
 }

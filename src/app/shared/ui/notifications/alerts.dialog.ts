@@ -280,6 +280,6 @@ export class AlertsDialog {
   }
 
   static open(dialog: MatDialog): void {
-    dialog.open(AlertsDialog, { width: '760px', maxWidth: '95vw', autoFocus: 'dialog' });
+    dialog.open(AlertsDialog, { autoFocus: 'dialog' });
   }
 }

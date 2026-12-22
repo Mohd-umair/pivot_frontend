@@ -1,35 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
 import { ICellRendererAngularComp } from 'ag-grid-angular';
 import { ICellRendererParams } from 'ag-grid-community';
 
-import { Pill, Tone } from '../../../shared/ui/pill';
+import { EmployeeStatus, EmployeeStatusChip } from '../../../shared/employee/employee-status';
+import { Pill } from '../../../shared/ui/pill';
 import { ComplianceStatus, StatusPill } from '../../../shared/ui/status-pill';
-import { EmployeeStatus, STATUS_LABELS } from '../employees.models';
 
-const STATUS_TONES: Record<EmployeeStatus, Tone> = {
-  active: 'success',
-  on_leave: 'warning',
-  left: 'neutral',
-};
-
-/** Employment status as a pill with a dot ("● Active"). */
-@Component({
-  selector: 'app-employee-status',
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Pill],
-  template: `<app-pill dot [tone]="tone()" [attr.data-status]="status()">{{ label() }}</app-pill>`,
-  styles: `
-    :host {
-      display: inline-flex;
-      vertical-align: middle;
-    }
-  `,
-})
-export class EmployeeStatusChip {
-  readonly status = input.required<EmployeeStatus>();
-  protected readonly tone = computed(() => STATUS_TONES[this.status()]);
-  protected readonly label = computed(() => STATUS_LABELS[this.status()]);
-}
+export { EmployeeStatusChip };
 
 /** "Not tracked" when there is no status (employees who are not active). */
 @Component({

@@ -206,8 +206,6 @@ export class RoleEditorPage {
 
   protected preview(): void {
     this.dialog.open<RolePreviewDialog, RolePreviewData>(RolePreviewDialog, {
-      width: '720px',
-      maxWidth: '95vw',
       data: {
         roleName: this.form.controls.name.value.trim(),
         preview: previewRole(this.selected(), this.catalog()),
@@ -259,7 +257,6 @@ export class RoleEditorPage {
     if (!role) return;
     this.dialog
       .open<CloneRoleDialog, CloneRoleData, Role>(CloneRoleDialog, {
-        width: '440px',
         data: { source: role },
       })
       .afterClosed()

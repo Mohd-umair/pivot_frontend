@@ -244,7 +244,6 @@ export class PpeSettingsPage {
   protected editItem(item?: PpeItem): void {
     this.dialog
       .open<PpeItemDialog, PpeItem | null, PpeItem>(PpeItemDialog, {
-        width: '480px',
         data: item ?? null,
       })
       .afterClosed()
@@ -276,7 +275,6 @@ export class PpeSettingsPage {
   protected editVariant(item: PpeItem, variant?: PpeItemVariant): void {
     this.dialog
       .open<PpeVariantDialog, PpeVariantDialogData, PpeItemVariant>(PpeVariantDialog, {
-        width: '480px',
         data: { item, variant },
       })
       .afterClosed()

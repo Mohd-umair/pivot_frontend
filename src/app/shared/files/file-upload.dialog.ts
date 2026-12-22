@@ -4,6 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 
+import { EmployeeDetails, EmployeeSummary } from '../employee/employee-details';
 import { apiErrorMessage } from '../http/api-error';
 import { FileUpload } from './file-upload';
 import { FilesGateway } from './files.gateway';
@@ -12,6 +13,8 @@ import { StoredFileMeta, UploadTarget, fileIcon, fileSize } from './files.models
 export interface FileUploadDialogData {
   readonly title: string;
   readonly target: UploadTarget;
+  /** The employee the file belongs to. */
+  readonly employee: EmployeeSummary;
   /** The file this upload replaces, if any. */
   readonly current?: StoredFileMeta | null;
 }
@@ -20,11 +23,12 @@ export interface FileUploadDialogData {
 @Component({
   selector: 'app-file-upload-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatButtonModule, MatDialogModule, MatIconModule, FileUpload],
+  imports: [EmployeeDetails, MatButtonModule, MatDialogModule, MatIconModule, FileUpload],
   template: `
     <h2 mat-dialog-title>{{ data.title }}</h2>
     <mat-dialog-content>
       <div class="dialog-fields">
+        <app-employee-details [employee]="data.employee" />
         @if (error(); as message) {
           <p class="dialog-error" role="alert">{{ message }}</p>
         }

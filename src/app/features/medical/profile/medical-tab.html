@@ -218,6 +218,7 @@
         <dt>Scanned copy</dt>
         <dd>
           <app-file-cell
+            [employee]="employee()"
             [file]="r.file"
             [target]="{ category: 'health_register', employee: employee().id }"
             [canView]="full()"

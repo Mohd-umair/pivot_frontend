@@ -11,6 +11,7 @@ import { MatRadioModule } from '@angular/material/radio';
 import { MatSelectModule } from '@angular/material/select';
 import { Observable, catchError, of } from 'rxjs';
 
+import { EmployeeDetails, EmployeeSummary } from '../../../shared/employee/employee-details';
 import { applyServerErrors } from '../../../shared/forms/server-errors';
 import { apiErrorMessage, apiFieldErrors } from '../../../shared/http/api-error';
 import { SelectSearch } from '../../../shared/ui/select-search.directive';
@@ -54,8 +55,7 @@ abstract class MedicalDialog<T> {
 
 export interface ScreeningDialogData {
   readonly employeeId: string;
-  /** Shown in the title when opened from the worklist. */
-  readonly employeeName?: string;
+  readonly employee: EmployeeSummary;
   readonly record?: Screening;
   readonly type?: ScreeningType;
 }
@@ -67,6 +67,7 @@ const RESULT_ICONS = { fit: 'check_circle', fit_with_restrictions: 'warning', un
   selector: 'app-screening-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    EmployeeDetails,
     FieldError,
     ReactiveFormsModule,
     MatButtonModule,
@@ -81,13 +82,11 @@ const RESULT_ICONS = { fit: 'check_circle', fit_with_restrictions: 'warning', un
   template: `
     <h2 mat-dialog-title>
       {{ data.record ? 'Edit screening' : 'Record screening' }}
-      @if (data.employeeName) {
-        <span class="who">{{ data.employeeName }}</span>
-      }
     </h2>
     <form [formGroup]="form" (ngSubmit)="submit()">
       <mat-dialog-content>
         <div class="dialog-fields">
+          <app-employee-details [employee]="data.employee" />
           @if (error(); as message) {
             <p class="dialog-error" role="alert">{{ message }}</p>
           }
@@ -193,6 +192,7 @@ export class ScreeningDialog extends MedicalDialog<Screening> {
 
 export interface DiseaseDialogData {
   readonly employeeId: string;
+  readonly employee: EmployeeSummary;
   readonly record?: Disease;
 }
 
@@ -201,6 +201,7 @@ export interface DiseaseDialogData {
   selector: 'app-disease-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    EmployeeDetails,
     FieldError,
     ReactiveFormsModule,
     MatButtonModule,
@@ -217,6 +218,7 @@ export interface DiseaseDialogData {
     <form [formGroup]="form" (ngSubmit)="submit()">
       <mat-dialog-content>
         <div class="dialog-fields">
+          <app-employee-details [employee]="data.employee" />
           @if (error(); as message) {
             <p class="dialog-error" role="alert">{{ message }}</p>
           }
@@ -307,6 +309,7 @@ export class DiseaseDialog extends MedicalDialog<Disease> {
 
 export interface HealthRegisterDialogData {
   readonly employeeId: string;
+  readonly employee: EmployeeSummary;
   readonly record: HealthRegister | null;
 }
 
@@ -315,6 +318,7 @@ export interface HealthRegisterDialogData {
   selector: 'app-health-register-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    EmployeeDetails,
     FieldError,
     ReactiveFormsModule,
     MatButtonModule,
@@ -327,6 +331,7 @@ export interface HealthRegisterDialogData {
     <form [formGroup]="form" (ngSubmit)="submit()">
       <mat-dialog-content>
         <div class="dialog-fields">
+          <app-employee-details [employee]="data.employee" />
           @if (error(); as message) {
             <p class="dialog-error" role="alert">{{ message }}</p>
           }

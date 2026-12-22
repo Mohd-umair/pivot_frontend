@@ -1,3 +1,4 @@
+import { ContractType } from '../../shared/employee/employee-status';
 import { StoredFileMeta } from '../../shared/files/files.models';
 
 export type ScreeningType = 'pre_employment' | 'post_induction' | 'site_surveillance';
@@ -107,7 +108,7 @@ export interface WorklistRow {
   readonly id: string;
   readonly employee_no: string;
   readonly full_name: string;
-  readonly contract_type: string;
+  readonly contract_type: ContractType;
   readonly project: ProjectRef | null;
   readonly position: string | null;
   readonly joining_date: string | null;

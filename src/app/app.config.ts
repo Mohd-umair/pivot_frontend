@@ -5,6 +5,7 @@ import {
   provideBrowserGlobalErrorListeners,
   provideZonelessChangeDetection,
 } from '@angular/core';
+import { MAT_DIALOG_DEFAULT_OPTIONS } from '@angular/material/dialog';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MAT_ICON_DEFAULT_OPTIONS } from '@angular/material/icon';
 import { MAT_SELECT_CONFIG } from '@angular/material/select';
@@ -29,6 +30,7 @@ import { HseGateway, HttpHseGateway } from './features/hse/hse.gateway';
 import { HttpImportsGateway, ImportsGateway } from './features/imports/imports.gateway';
 import { HttpQrGateway, QrGateway } from './features/qr/qr.gateway';
 import { HttpMedicalGateway, MedicalGateway } from './features/medical/medical.gateway';
+import { DIALOG_DEFAULTS } from './shared/ui/dialog-defaults';
 import { FilesGateway, HttpFilesGateway } from './shared/files/files.gateway';
 import { HttpReportsGateway, ReportsGateway } from './features/reports/reports.gateway';
 import { HttpPpeGateway, PpeGateway } from './features/ppe/ppe.gateway';
@@ -76,6 +78,7 @@ export function appConfig(config: AppConfig): ApplicationConfig {
       { provide: ReportsGateway, useClass: HttpReportsGateway },
 
       { provide: MAT_ICON_DEFAULT_OPTIONS, useValue: { fontSet: 'material-symbols-rounded' } },
+      { provide: MAT_DIALOG_DEFAULT_OPTIONS, useValue: DIALOG_DEFAULTS },
       { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: { appearance: 'outline' } },
       // null = the panel fits its longest option (capped in styles.scss), so long names stay on one line.
       { provide: MAT_SELECT_CONFIG, useValue: { panelWidth: null } },

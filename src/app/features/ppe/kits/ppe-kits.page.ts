@@ -162,7 +162,6 @@ export class PpeKitsPage {
   protected edit(kit?: PpeKit): void {
     this.dialog
       .open<PpeKitDialog, PpeKit | null, PpeKit>(PpeKitDialog, {
-        width: '680px',
         data: kit ?? null,
       })
       .afterClosed()

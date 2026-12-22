@@ -79,6 +79,6 @@ export function promptText(
   options: PromptOptions,
 ): Observable<string | undefined> {
   return dialog
-    .open<PromptDialog, PromptOptions, string>(PromptDialog, { data: options, width: '420px' })
+    .open<PromptDialog, PromptOptions, string>(PromptDialog, { data: options })
     .afterClosed();
 }
