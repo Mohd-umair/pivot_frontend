@@ -98,16 +98,24 @@ import { MenuNode, containsUrl, flattenGroups, groupPath } from '../core/menu/me
                 <mat-icon
                   matListItemMeta
                   fontSet="material-symbols-rounded"
-                  class="nav-meta-icon"
-                  >{{ isOpen(node) ? 'expand_less' : 'expand_more' }}</mat-icon
+                  class="nav-meta-icon nav-chevron"
+                  [class.nav-chevron--open]="isOpen(node)"
+                  >expand_more</mat-icon
                 >
               </a>
-              @if (isOpen(node)) {
-                <ng-container
-                  [ngTemplateOutlet]="list"
-                  [ngTemplateOutletContext]="{ $implicit: node.children, depth: depth + 1 }"
-                />
-              }
+              <!-- Always drawn, so closing can animate too; inert keeps closed links out of reach. -->
+              <div
+                class="nav-children"
+                [class.nav-children--open]="isOpen(node)"
+                [inert]="!isOpen(node)"
+              >
+                <div class="nav-children__inner">
+                  <ng-container
+                    [ngTemplateOutlet]="list"
+                    [ngTemplateOutletContext]="{ $implicit: node.children, depth: depth + 1 }"
+                  />
+                </div>
+              </div>
             }
             @default {
               @if (node.route) {
@@ -186,6 +194,38 @@ import { MenuNode, containsUrl, flattenGroups, groupPath } from '../core/menu/me
     }
     .nav-nested {
       padding-inline-start: 16px;
+    }
+    /* Opening and closing a group: the row grows from 0 to the height of its links. */
+    .nav-children {
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      visibility: hidden;
+      transition:
+        grid-template-rows 220ms ease,
+        opacity 220ms ease,
+        visibility 220ms;
+    }
+    .nav-children--open {
+      grid-template-rows: 1fr;
+      opacity: 1;
+      visibility: visible;
+    }
+    .nav-children__inner {
+      min-height: 0;
+      overflow: hidden;
+    }
+    .nav-chevron {
+      transition: transform 220ms ease;
+    }
+    .nav-chevron--open {
+      transform: rotate(180deg);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .nav-children,
+      .nav-chevron {
+        transition: none;
+      }
     }
     /* The list's trailing slot sets a text font; keep the icon font there. */
     .nav-meta-icon {
