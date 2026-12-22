@@ -42,7 +42,7 @@
         [removable]="false"
         placeholder="Drop the HR .xlsx file here, or click to choose it"
         [hint]="
-          'Sheet “Proposed Database of Induction”, headings on row 4. Up to ' + maxMb + ' MB.'
+          'Sheet “Proposed Database of Induction”, or the first sheet. Up to ' + maxMb + ' MB.'
         "
         status="uploading…"
         (picked)="upload($event)"
@@ -143,7 +143,8 @@
           <div>
             <h2 class="panel__title">Column mapping</h2>
             <p class="panel__subtitle">
-              Matched from the headings on row 4. Change any that are wrong, then re-check.
+              Matched from the headings on row {{ s.header_row ?? 4 }}. Change any that are wrong,
+              then re-check.
             </p>
           </div>
           <button
@@ -180,7 +181,14 @@
         </div>
       </section>
 
-      @if (newProjects().length > 0 || newPositions().length > 0) {
+      @if ((s.total_rows ?? 0) > 0 && (s.valid_rows ?? 0) === 0) {
+        <div class="error-banner" role="alert">
+          <mat-icon aria-hidden="true">error</mat-icon>
+          Every row has a problem, so nothing can be imported yet. See the Problems list below.
+        </div>
+      }
+
+      @if (newProjects().length > 0 || newPositions().length > 0 || newDepartments().length > 0) {
         <section class="panel">
           <h2 class="panel__title">New lookups</h2>
           <p class="panel__subtitle">
@@ -230,6 +238,29 @@
                     <tr>
                       <td>{{ p.title }}</td>
                       <td class="num">{{ p.rows | number }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            }
+            @if (newDepartments().length > 0) {
+              <table class="data-table">
+                <caption class="caption">
+                  Departments ({{
+                    newDepartments().length
+                  }})
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col" class="num">Rows</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (d of newDepartments(); track d.name) {
+                    <tr>
+                      <td>{{ d.name }}</td>
+                      <td class="num">{{ d.rows | number }}</td>
                     </tr>
                   }
                 </tbody>
@@ -376,7 +407,20 @@
             }}
           </mat-checkbox>
           @if (!createPositions()) {
-            <p class="warn">Employees with these positions are imported without a position.</p>
+            <p class="warn">Rows with these positions will fail and go to the error report.</p>
+          }
+        }
+        @if (newDepartments().length > 0) {
+          <mat-checkbox
+            [checked]="createDepartments()"
+            (change)="createDepartments.set($event.checked)"
+          >
+            Create {{ newDepartments().length }} new department{{
+              newDepartments().length === 1 ? '' : 's'
+            }}
+          </mat-checkbox>
+          @if (!createDepartments()) {
+            <p class="warn">Rows with these departments will fail and go to the error report.</p>
           }
         }
       </section>
