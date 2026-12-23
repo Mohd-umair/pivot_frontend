@@ -12,7 +12,9 @@ import {
   EmployeeHrPayload,
   EmployeeOptions,
   EmployeeQuery,
+  EmployeeFilters,
   EmployeeRow,
+  EmployeeSummary,
   HistoryEntry,
   IdentityDocument,
   NewEmployee,
@@ -23,6 +25,8 @@ import {
 /** Port for the employees API (bound in app.config.ts); pages never touch HttpClient. */
 export abstract class EmployeesGateway {
   abstract list(query: EmployeeQuery): Observable<Paged<EmployeeRow>>;
+  /** Counts for the same filters as the list. */
+  abstract summary(filters: EmployeeFilters): Observable<EmployeeSummary>;
   abstract options(): Observable<EmployeeOptions>;
   abstract get(id: string): Observable<Employee>;
   abstract create(employee: NewEmployee): Observable<Employee>;
@@ -84,6 +88,10 @@ export class HttpEmployeesGateway extends EmployeesGateway {
   list(query: EmployeeQuery): Observable<Paged<EmployeeRow>> {
     const params = employeeQueryParams({ ...query, search: query.search.trim() });
     return this.http.get<Paged<EmployeeRow>>(this.url.to('employees'), { params });
+  }
+  summary(filters: EmployeeFilters): Observable<EmployeeSummary> {
+    const params = employeeQueryParams({ ...filters, search: filters.search.trim() });
+    return this.data<EmployeeSummary>(this.http.get(this.url.to('employees/summary'), { params }));
   }
   options(): Observable<EmployeeOptions> {
     return this.data<EmployeeOptions>(this.http.get(this.url.to('employees/options')));

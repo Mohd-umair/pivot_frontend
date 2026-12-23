@@ -5,6 +5,8 @@
   </button>
 </app-page-header>
 
+<app-count-cards [cards]="cards()" />
+
 @if (error(); as message) {
   <div class="error-banner" role="alert">
     <mat-icon fontSet="material-symbols-rounded" aria-hidden="true">error</mat-icon>

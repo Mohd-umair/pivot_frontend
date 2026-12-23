@@ -1,9 +1,4 @@
-<app-page-header
-  title="Employees"
-  [subtitle]="
-    total() === null ? 'Labour and staff on your projects' : (total()! | number) + ' employees'
-  "
->
+<app-page-header title="Employees" subtitle="Labour and staff on your projects">
   @if (auth.canCompanyWide('import.run')) {
     <a mat-stroked-button routerLink="/import">
       <mat-icon>upload_file</mat-icon>
@@ -29,6 +24,8 @@
     </a>
   }
 </app-page-header>
+
+<app-count-cards [cards]="cards()" />
 
 @if (error(); as message) {
   <div class="error-banner" role="alert">

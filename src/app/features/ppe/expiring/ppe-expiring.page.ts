@@ -1,4 +1,3 @@
-import { DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -25,6 +24,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { ProjectContextService } from '../../../core/project/project-context.service';
 import { saveBlob } from '../../../shared/files/file-viewer';
 import { apiErrorMessage } from '../../../shared/http/api-error';
+import { CountCard, CountCards } from '../../../shared/ui/count-cards';
 import { PageHeader } from '../../../shared/ui/page-header';
 import { Pill } from '../../../shared/ui/pill';
 import { displayDate } from '../../../shared/util/dates';
@@ -47,7 +47,6 @@ const DAY_CHOICES = [7, 15, 30, 60, 90] as const;
   selector: 'app-ppe-expiring-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    DecimalPipe,
     RouterLink,
     MatButtonModule,
     MatFormFieldModule,
@@ -57,6 +56,7 @@ const DAY_CHOICES = [7, 15, 30, 60, 90] as const;
     MatProgressBarModule,
     MatSelectModule,
     MatTooltipModule,
+    CountCards,
     PageHeader,
     Pill,
   ],
@@ -72,6 +72,8 @@ const DAY_CHOICES = [7, 15, 30, 60, 90] as const;
         {{ downloading() ? 'Preparing…' : 'Download Excel' }}
       </button>
     </app-page-header>
+
+    <app-count-cards [cards]="cards()" />
 
     <div class="register-filters">
       <div class="register-filters__group register-filters__group--wrap">
@@ -124,13 +126,6 @@ const DAY_CHOICES = [7, 15, 30, 60, 90] as const;
         <mat-icon aria-hidden="true">error</mat-icon>
         {{ message }}
       </div>
-    }
-
-    @if (totals(); as t) {
-      <p class="register-totals" aria-live="polite">
-        <app-pill tone="danger">{{ t.expired | number }} expired</app-pill>
-        <app-pill tone="warning">{{ t.due_soon | number }} due within {{ days() }} days</app-pill>
-      </p>
     }
 
     <section class="panel panel--flush">
@@ -234,11 +229,6 @@ const DAY_CHOICES = [7, 15, 30, 60, 90] as const;
     .register-select--small {
       width: 190px;
     }
-    .register-totals {
-      display: flex;
-      gap: 8px;
-      margin: 0 0 12px;
-    }
     .muted {
       color: var(--mat-sys-on-surface-variant);
     }
@@ -285,6 +275,13 @@ export class PpeExpiringPage {
   protected readonly rows = signal<readonly PpeExpiringLine[]>([]);
   protected readonly total = signal(0);
   protected readonly totals = signal<PpeExpiringTotals | null>(null);
+  protected readonly cards = computed<CountCard[]>(() => {
+    const t = this.totals();
+    return [
+      { label: 'Expired', value: t?.expired ?? null, icon: 'error', tone: 'overdue' },
+      { label: 'Due soon', value: t?.due_soon ?? null, icon: 'schedule', tone: 'due' },
+    ];
+  });
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly downloading = signal(false);

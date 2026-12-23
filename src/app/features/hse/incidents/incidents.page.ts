@@ -24,6 +24,7 @@ import { catchError, debounceTime, distinctUntilChanged, of } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ProjectContextService } from '../../../core/project/project-context.service';
 import { apiErrorMessage } from '../../../shared/http/api-error';
+import { CountCard, CountCards } from '../../../shared/ui/count-cards';
 import { PageHeader } from '../../../shared/ui/page-header';
 import { businessToday, displayDateTime } from '../../../shared/util/dates';
 import { projectLabel } from '../../../shared/util/project-label';
@@ -46,6 +47,7 @@ import { EMPTY_HSE_OPTIONS, Incident } from '../hse.models';
     MatSelectModule,
     SelectSearch,
     MatTooltipModule,
+    CountCards,
     PageHeader,
   ],
   template: `
@@ -57,6 +59,8 @@ import { EMPTY_HSE_OPTIONS, Incident } from '../hse.models';
         </a>
       }
     </app-page-header>
+
+    <app-count-cards [cards]="cards()" />
 
     <div class="register-filters">
       <div class="register-filters__group">
@@ -207,6 +211,9 @@ export class IncidentsPage {
 
   protected readonly rows = signal<readonly Incident[]>([]);
   protected readonly total = signal<number | null>(null);
+  protected readonly cards = computed<CountCard[]>(() => [
+    { label: 'Incidents', value: this.total(), icon: 'warning' },
+  ]);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
 

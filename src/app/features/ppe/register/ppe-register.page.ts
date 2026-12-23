@@ -27,6 +27,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { ProjectContextService } from '../../../core/project/project-context.service';
 import { saveBlob } from '../../../shared/files/file-viewer';
 import { apiErrorMessage } from '../../../shared/http/api-error';
+import { CountCard, CountCards } from '../../../shared/ui/count-cards';
 import { PageHeader } from '../../../shared/ui/page-header';
 import { Pill } from '../../../shared/ui/pill';
 import { SelectSearch } from '../../../shared/ui/select-search.directive';
@@ -64,6 +65,7 @@ import { PpeRegisterImportDialog, PpeRegisterImportDialogData } from './ppe-regi
     MatProgressBarModule,
     MatSelectModule,
     MatTooltipModule,
+    CountCards,
     PageHeader,
     Pill,
     SelectSearch,
@@ -86,6 +88,8 @@ import { PpeRegisterImportDialog, PpeRegisterImportDialogData } from './ppe-regi
         {{ downloading() ? 'Preparing…' : 'Download Excel' }}
       </button>
     </app-page-header>
+
+    <app-count-cards [cards]="cards()" />
 
     <div class="register-filters">
       <div class="register-filters__group register-filters__group--wrap">
@@ -162,16 +166,6 @@ import { PpeRegisterImportDialog, PpeRegisterImportDialogData } from './ppe-regi
         <mat-icon aria-hidden="true">error</mat-icon>
         {{ message }}
       </div>
-    }
-
-    @if (totals(); as t) {
-      <p class="register-totals" aria-live="polite">
-        <strong>{{ t.lines | number }}</strong> {{ t.lines === 1 ? 'item' : 'items' }} given ·
-        <strong>{{ t.qty | number }}</strong> {{ t.qty === 1 ? 'piece' : 'pieces' }}
-        @if (t.deductions > 0) {
-          · deductions <strong>{{ t.deductions | number: '1.0-2' }} AED</strong>
-        }
-      </p>
     }
 
     <section class="panel panel--flush">
@@ -286,11 +280,6 @@ import { PpeRegisterImportDialog, PpeRegisterImportDialogData } from './ppe-regi
     .register-select--small {
       width: 170px;
     }
-    .register-totals {
-      margin: 0 0 12px;
-      color: var(--mat-sys-on-surface-variant);
-      font-size: 14px;
-    }
     .data-table th.num,
     .data-table td.num {
       text-align: right;
@@ -340,6 +329,14 @@ export class PpeRegisterPage {
   protected readonly rows = signal<readonly PpeRegisterLine[]>([]);
   protected readonly total = signal(0);
   protected readonly totals = signal<PpeRegisterTotals | null>(null);
+  protected readonly cards = computed<CountCard[]>(() => {
+    const t = this.totals();
+    return [
+      { label: 'Items given', value: t?.lines ?? null, icon: 'list_alt' },
+      { label: 'Pieces', value: t?.qty ?? null, icon: 'inventory_2' },
+      { label: 'Deductions', value: t?.deductions ?? null, icon: 'payments', suffix: ' AED' },
+    ];
+  });
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly downloading = signal(false);

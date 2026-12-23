@@ -13,6 +13,7 @@ import { RouterLink } from '@angular/router';
 import { Observable, catchError, debounceTime, map, of, switchMap, tap } from 'rxjs';
 
 import { apiErrorMessage } from '../../../shared/http/api-error';
+import { CountCard, CountCards } from '../../../shared/ui/count-cards';
 import { PageHeader } from '../../../shared/ui/page-header';
 import { SelectSearch } from '../../../shared/ui/select-search.directive';
 import { businessToday, displayDateTime } from '../../../shared/util/dates';
@@ -70,6 +71,7 @@ export function auditValue(value: unknown): string {
     MatProgressBarModule,
     MatSelectModule,
     MatTooltipModule,
+    CountCards,
     PageHeader,
     SelectSearch,
   ],
@@ -78,6 +80,8 @@ export function auditValue(value: unknown): string {
       title="Audit log"
       subtitle="Who changed what, and who looked at, scanned, exported or opened sensitive data."
     />
+
+    <app-count-cards [cards]="cards()" />
 
     <div class="register-filters">
       <div class="register-filters__group">
@@ -394,6 +398,9 @@ export class AuditPage {
   protected readonly activity = signal<readonly ActivityEntry[]>([]);
   protected readonly access = signal<readonly AccessEntry[]>([]);
   protected readonly total = signal<number | null>(null);
+  protected readonly cards = computed<CountCard[]>(() => [
+    { label: 'Entries', value: this.total(), icon: 'history' },
+  ]);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
 

@@ -23,6 +23,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, debounceTime, distinctUntilChanged, of } from 'rxjs';
 
 import { apiErrorMessage } from '../../../shared/http/api-error';
+import { CountCard, CountCards } from '../../../shared/ui/count-cards';
 import { PageHeader } from '../../../shared/ui/page-header';
 import { UsersGateway } from '../admin.gateways';
 import { AdminUser, Page, UserStatusFilter } from '../admin.models';
@@ -53,6 +54,7 @@ const MAX_CHIPS = 3;
     MatProgressBarModule,
     MatSelectModule,
     SelectSearch,
+    CountCards,
     PageHeader,
     RoleChip,
     UserStatus,
@@ -90,6 +92,9 @@ export class UsersPage {
   );
 
   protected readonly result = signal<Page<AdminUser> | null>(null);
+  protected readonly cards = computed<CountCard[]>(() => [
+    { label: 'Users', value: this.result()?.meta.total ?? null, icon: 'group' },
+  ]);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
 

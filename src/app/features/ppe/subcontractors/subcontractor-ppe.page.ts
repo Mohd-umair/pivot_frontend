@@ -25,6 +25,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { ProjectContextService } from '../../../core/project/project-context.service';
 import { apiErrorMessage } from '../../../shared/http/api-error';
 import { confirmAction } from '../../../shared/ui/confirm.dialog';
+import { CountCard, CountCards } from '../../../shared/ui/count-cards';
 import { PageHeader } from '../../../shared/ui/page-header';
 import { Pill } from '../../../shared/ui/pill';
 import { displayDate } from '../../../shared/util/dates';
@@ -51,6 +52,7 @@ import { SubcontractorPpeDialog, SubcontractorPpeDialogData } from './subcontrac
     MatPaginatorModule,
     MatProgressBarModule,
     MatTooltipModule,
+    CountCards,
     PageHeader,
     Pill,
   ],
@@ -63,6 +65,8 @@ import { SubcontractorPpeDialog, SubcontractorPpeDialogData } from './subcontrac
         </button>
       }
     </app-page-header>
+
+    <app-count-cards [cards]="cards()" />
 
     <div class="register-filters">
       <mat-form-field class="register-search" subscriptSizing="dynamic">
@@ -217,6 +221,9 @@ export class SubcontractorPpePage {
   protected readonly perPage = signal(25);
   protected readonly rows = signal<readonly SubcontractorPpeIssue[]>([]);
   protected readonly total = signal(0);
+  protected readonly cards = computed<CountCard[]>(() => [
+    { label: 'PPE records', value: this.total(), icon: 'engineering' },
+  ]);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   private readonly reload = signal(0);
