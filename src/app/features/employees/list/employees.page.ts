@@ -9,7 +9,6 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
@@ -49,6 +48,7 @@ import { catchError, debounceTime, distinctUntilChanged, of } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ProjectContextService } from '../../../core/project/project-context.service';
 import { apiErrorMessage } from '../../../shared/http/api-error';
+import { CountCard, CountCards } from '../../../shared/ui/count-cards';
 import { PageHeader } from '../../../shared/ui/page-header';
 import { confirmAction } from '../../../shared/ui/confirm.dialog';
 import { promptText } from '../../../shared/ui/prompt.dialog';
@@ -63,6 +63,7 @@ import {
   EmployeeFilters,
   EmployeeRow,
   EmployeeStatus,
+  EmployeeSummary,
   NO_FILTERS,
   STATUS_LABELS,
 } from '../employees.models';
@@ -120,7 +121,6 @@ interface FilterChip {
   imports: [
     ProjectLabelPipe,
     AgGridAngular,
-    DecimalPipe,
     FormsModule,
     RouterLink,
     MatButtonModule,
@@ -134,6 +134,7 @@ interface FilterChip {
     MatSelectModule,
     SelectSearch,
     MatTooltipModule,
+    CountCards,
     PageHeader,
   ],
   templateUrl: './employees.page.html',
@@ -162,6 +163,40 @@ export class EmployeesPage {
   protected readonly canTransfer = computed(() => this.auth.can('hr.edit'));
   /** Induction filter and column: only for users who may see the HSE part. */
   protected readonly canSeeHse = computed(() => this.auth.can('hse.view'));
+
+  // ---------------------------------------------------------------- number cards
+  protected readonly summary = signal<EmployeeSummary | null>(null);
+  private readonly summaryReload = signal(0);
+  protected readonly cards = computed<CountCard[]>(() => {
+    const s = this.summary();
+    const cards: CountCard[] = [
+      { label: 'Employees', value: s?.total ?? null, icon: 'groups' },
+      { label: 'Active', value: s?.active ?? null, icon: 'check_circle', tone: 'valid' },
+    ];
+    if (this.canSeeHse()) {
+      cards.push(
+        {
+          label: 'Induction missing',
+          value: s?.induction_missing ?? null,
+          icon: 'help',
+          tone: 'missing',
+        },
+        {
+          label: 'Induction overdue',
+          value: s?.induction_overdue ?? null,
+          icon: 'error',
+          tone: 'overdue',
+        },
+      );
+    }
+    cards.push({
+      label: 'ID missing',
+      value: s?.id_missing ?? null,
+      icon: 'badge',
+      tone: 'missing',
+    });
+    return cards;
+  });
 
   // ---------------------------------------------------------------- filters
   protected readonly searchText = signal('');
@@ -416,6 +451,16 @@ export class EmployeesPage {
       untracked(() => this.filters.update((f) => ({ ...f, project: id ? [id] : [] })));
     });
 
+    // The number cards follow the same filters as the list.
+    effect((onCleanup) => {
+      this.summaryReload();
+      const sub = this.gateway.summary(this.filters()).subscribe({
+        next: (s) => this.summary.set(s),
+        error: () => this.summary.set(null),
+      });
+      onCleanup(() => sub.unsubscribe());
+    });
+
     // Any filter change reloads from the first row.
     effect(() => {
       this.filters();
@@ -479,6 +524,7 @@ export class EmployeesPage {
             this.snackBar.open(`${row.full_name} deleted`, undefined, { duration: 3000 });
             this.api?.deselectAll();
             this.api?.purgeInfiniteCache();
+            this.summaryReload.update((n) => n + 1);
           },
           error: (err: unknown) =>
             this.snackBar.open(apiErrorMessage(err, 'Could not delete the employee.'), 'Close', {
@@ -588,6 +634,7 @@ export class EmployeesPage {
         });
         this.api?.deselectAll();
         this.api?.purgeInfiniteCache();
+        this.summaryReload.update((n) => n + 1);
       });
   }
 

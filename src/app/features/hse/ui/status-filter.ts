@@ -47,17 +47,21 @@ export const COMPLIANCE_FILTERS: readonly Omit<StatusFilterOption, 'count'>[] = 
     </div>
   `,
   styles: `
+    :host {
+      flex: 1 1 100%;
+    }
     .tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
     }
     .tab {
-      display: inline-flex;
+      display: grid;
+      grid-template-columns: auto 1fr;
       align-items: center;
-      gap: 6px;
-      height: 36px;
-      padding: 0 12px 0 10px;
+      gap: 4px 8px;
+      padding: 12px 16px;
+      text-align: left;
       border-radius: 8px;
       border: 1px solid var(--mat-sys-outline-variant);
       background: var(--mat-sys-surface);
@@ -84,13 +88,9 @@ export const COMPLIANCE_FILTERS: readonly Omit<StatusFilterOption, 'count'>[] = 
       color: var(--tone);
     }
     .count {
-      min-width: 20px;
-      padding: 0 6px;
-      border-radius: 999px;
-      background: var(--mat-sys-surface-container-high);
-      font-size: 12px;
+      grid-column: 1 / -1;
+      font: 600 28px/34px var(--app-font);
       font-variant-numeric: tabular-nums;
-      text-align: center;
     }
     [data-tone='neutral'] {
       --tone: var(--mat-sys-on-surface-variant);

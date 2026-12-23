@@ -213,6 +213,16 @@ export interface EmployeeQuery extends EmployeeFilters {
   readonly direction: 'asc' | 'desc' | null;
 }
 
+/** Numbers for the cards above the list (GET /employees/summary). */
+export interface EmployeeSummary {
+  readonly total: number;
+  readonly active: number;
+  readonly id_missing: number;
+  /** null when the user may not see inductions. */
+  readonly induction_missing: number | null;
+  readonly induction_overdue: number | null;
+}
+
 export interface PageMeta {
   readonly current_page: number;
   readonly per_page: number;

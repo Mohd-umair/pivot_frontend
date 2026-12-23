@@ -36,7 +36,7 @@ export type KpiTone = 'neutral' | 'valid' | 'due' | 'overdue' | 'missing';
       display: flex;
       gap: 16px;
       align-items: flex-start;
-      padding: 20px;
+      padding: 12px 16px;
       border-radius: 8px;
       background: var(--mat-sys-surface);
       border: 1px solid var(--mat-sys-outline-variant);
