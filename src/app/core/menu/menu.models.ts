@@ -1,7 +1,7 @@
 /**
  * One sidebar row from GET /api/v1/me/menu (Laravel MenuService).
  * The API has already removed rows the user may not see, and empty sections/groups.
- *   section: heading such as "RECORDS"; holds children, not clickable
+ *   section: plain heading above its children; not clickable
  *   group:   expandable parent ("Admin" > Users, Roles ...); not clickable
  *   link:    Angular route (`route`) or external page (`external_url`)
  */
@@ -21,14 +21,19 @@ export interface MenuNode {
 
 /**
  * Collapsed (icon-only) rail: a group cannot expand there, so its links are
- * shown directly in its place. Sections stay (drawn as dividers).
+ * shown directly in its place. Top-level groups become sections, and sections
+ * stay: both are drawn as dividers, so the icons still read as blocks.
  */
-export function flattenGroups(nodes: readonly MenuNode[]): MenuNode[] {
-  return nodes.flatMap((node) => {
-    if (node.type === 'group') return flattenGroups(node.children);
-    if (node.type === 'section') return [{ ...node, children: flattenGroups(node.children) }];
-    return [node];
-  });
+export function railNodes(nodes: readonly MenuNode[]): MenuNode[] {
+  return nodes.map((node) =>
+    node.type === 'link'
+      ? node
+      : { ...node, type: 'section', children: flattenGroups(node.children) },
+  );
+}
+
+function flattenGroups(nodes: readonly MenuNode[]): MenuNode[] {
+  return nodes.flatMap((node) => (node.type === 'link' ? [node] : flattenGroups(node.children)));
 }
 
 /** True when `url` is the link's route or a page below it (/employees/123 under /employees). */
@@ -41,6 +46,11 @@ export function routeMatches(route: string | null, url: string): boolean {
 /** Does any link under this node point at the current page? (Opens its group.) */
 export function containsUrl(node: MenuNode, url: string): boolean {
   return node.children.some((child) => routeMatches(child.route, url) || containsUrl(child, url));
+}
+
+/** Is there a link to this page anywhere in the menu? */
+export function hasRoute(nodes: readonly MenuNode[], route: string): boolean {
+  return nodes.some((node) => node.route === route || hasRoute(node.children, route));
 }
 
 /** Ids of the groups from the top down to the first group that `matches` ([] when none does). */

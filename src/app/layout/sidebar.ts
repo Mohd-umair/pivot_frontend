@@ -18,7 +18,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/ro
 import { filter, map } from 'rxjs';
 
 import { MenuService } from '../core/menu/menu.service';
-import { MenuNode, containsUrl, flattenGroups, groupPath } from '../core/menu/menu.models';
+import { MenuNode, containsUrl, railNodes, groupPath } from '../core/menu/menu.models';
 
 /**
  * Sidebar drawn from the database menu (GET /me/menu), any depth:
@@ -175,6 +175,7 @@ import { MenuNode, containsUrl, flattenGroups, groupPath } from '../core/menu/me
       --mat-list-list-item-trailing-icon-color: var(--app-nav-fg);
       --mat-list-list-item-hover-label-text-color: #fff;
       --mat-list-list-item-hover-leading-icon-color: #fff;
+      --mat-list-list-item-focus-label-text-color: #fff;
       --mat-list-list-item-hover-state-layer-color: #fff;
       --mat-list-list-item-focus-state-layer-color: #fff;
       --mat-list-list-item-label-text-weight: 500;
@@ -183,6 +184,7 @@ import { MenuNode, containsUrl, flattenGroups, groupPath } from '../core/menu/me
     mat-nav-list a[mat-list-item] {
       margin: 0 12px;
       width: auto;
+      padding-inline-end: 8px; /* room for the longest labels inside a group */
       border-radius: 8px;
     }
     .nav-section-title {
@@ -229,6 +231,7 @@ import { MenuNode, containsUrl, flattenGroups, groupPath } from '../core/menu/me
     }
     /* The list's trailing slot sets a text font; keep the icon font there. */
     .nav-meta-icon {
+      color: var(--app-nav-fg) !important;
       font-family: 'Material Symbols Rounded' !important;
       font-size: 20px !important;
       width: 20px;
@@ -253,7 +256,7 @@ export class Sidebar {
 
   /** Icon-only rail cannot expand groups, so their links are shown inline there. */
   protected readonly nodes = computed(() =>
-    this.collapsed() ? flattenGroups(this.menu.items()) : this.menu.items(),
+    this.collapsed() ? railNodes(this.menu.items()) : this.menu.items(),
   );
 
   private readonly url = toSignal(

@@ -1,4 +1,5 @@
 import { Permission } from '../core/auth/auth.models';
+import { MenuNode, hasRoute } from '../core/menu/menu.models';
 
 export interface NavItem {
   readonly label: string;
@@ -8,6 +9,8 @@ export interface NavItem {
   readonly permissions: readonly Permission[];
   /** The permission must be granted on all projects (company-wide). */
   readonly companyWide?: boolean;
+  /** Listed only while the sidebar has this link (an admin can hide it there). */
+  readonly followsMenu?: boolean;
 }
 
 export interface NavSection {
@@ -29,17 +32,18 @@ export const NAVIGATION: readonly NavSection[] = [
         route: '/dashboard',
         permissions: ['employees.view'],
       },
+      { label: 'Employees', icon: 'badge', route: '/employees', permissions: ['employees.view'] },
     ],
   },
   {
-    title: 'Records',
+    title: 'Attendance',
     items: [
-      { label: 'Employees', icon: 'badge', route: '/employees', permissions: ['employees.view'] },
       {
         label: 'At another site',
         icon: 'wrong_location',
         route: '/attendance/other-site',
         permissions: ['attendance.view'],
+        followsMenu: true,
         companyWide: true,
       },
       {
@@ -47,7 +51,13 @@ export const NAVIGATION: readonly NavSection[] = [
         icon: 'move_location',
         route: '/attendance/transfers',
         permissions: ['transfers.approve'],
+        followsMenu: true,
       },
+    ],
+  },
+  {
+    title: 'Records',
+    items: [
       {
         label: 'Inductions',
         icon: 'school',
@@ -66,6 +76,68 @@ export const NAVIGATION: readonly NavSection[] = [
         icon: 'medical_services',
         route: '/medical',
         permissions: ['medical.view'],
+      },
+    ],
+  },
+  {
+    title: 'PPE',
+    items: [
+      {
+        label: 'Issue PPE',
+        icon: 'assignment_ind',
+        route: '/ppe/issue',
+        permissions: ['ppe.issue'],
+      },
+      {
+        label: 'Expiring PPE',
+        icon: 'event_busy',
+        route: '/ppe/expiring',
+        permissions: ['ppe.view'],
+      },
+      {
+        label: 'Subcontractor PPE',
+        icon: 'engineering',
+        route: '/ppe/subcontractors',
+        permissions: ['ppe.view'],
+      },
+      {
+        label: 'PPE register',
+        icon: 'menu_book',
+        route: '/ppe/register',
+        permissions: ['ppe.view'],
+      },
+      {
+        label: 'Monthly PPE report',
+        icon: 'calendar_month',
+        route: '/ppe/monthly',
+        permissions: ['ppe.view'],
+      },
+      {
+        label: 'Project stock',
+        icon: 'local_shipping',
+        route: '/ppe/allotments',
+        permissions: ['ppe.view'],
+      },
+      {
+        label: 'PPE items',
+        icon: 'inventory_2',
+        route: '/ppe/settings',
+        permissions: ['ppe.settings'],
+        companyWide: true,
+      },
+      {
+        label: 'PPE reasons',
+        icon: 'rule',
+        route: '/ppe/reasons',
+        permissions: ['ppe.settings'],
+        companyWide: true,
+      },
+      {
+        label: 'Standard kits',
+        icon: 'checklist',
+        route: '/ppe/kits',
+        permissions: ['ppe.settings'],
+        companyWide: true,
       },
     ],
   },
@@ -95,7 +167,7 @@ export const NAVIGATION: readonly NavSection[] = [
     ],
   },
   {
-    title: 'Administration',
+    title: 'Admin',
     items: [
       {
         label: 'Admin',
@@ -114,3 +186,11 @@ export const NAVIGATION: readonly NavSection[] = [
     ],
   },
 ];
+
+/** The static menu without the links that are hidden in the sidebar. */
+export function navigationInMenu(menu: readonly MenuNode[]): readonly NavSection[] {
+  return NAVIGATION.map((s) => ({
+    ...s,
+    items: s.items.filter((i) => !i.followsMenu || hasRoute(menu, i.route)),
+  }));
+}
