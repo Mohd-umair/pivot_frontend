@@ -18,6 +18,8 @@ export type Permission =
   | 'menu.manage'
   | 'audit.view'
   | 'erp.sync'
+  | 'attendance.view'
+  | 'attendance.devices'
   | 'ppe.view'
   | 'ppe.issue'
   | 'ppe.settings'

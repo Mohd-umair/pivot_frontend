@@ -113,6 +113,14 @@ export const ADMIN_ROUTES: Routes = [
         canMatch: [permissionGuard('erp.sync')],
         loadComponent: () => import('./erp-sync/erp-sync.page').then((m) => m.ErpSyncPage),
       },
+      {
+        path: 'punch-devices',
+        title: title('Punch devices'),
+        data: { help: 'admin.punch-devices' },
+        canMatch: [permissionGuard('attendance.devices')],
+        loadComponent: () =>
+          import('../attendance/punch-devices.page').then((m) => m.PunchDevicesPage),
+      },
     ],
   },
 ];
