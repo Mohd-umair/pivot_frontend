@@ -48,6 +48,11 @@ export function containsUrl(node: MenuNode, url: string): boolean {
   return node.children.some((child) => routeMatches(child.route, url) || containsUrl(child, url));
 }
 
+/** Is there a link to this page anywhere in the menu? */
+export function hasRoute(nodes: readonly MenuNode[], route: string): boolean {
+  return nodes.some((node) => node.route === route || hasRoute(node.children, route));
+}
+
 /** Ids of the groups from the top down to the first group that `matches` ([] when none does). */
 export function groupPath(
   nodes: readonly MenuNode[],

@@ -1,4 +1,5 @@
 import { Permission } from '../core/auth/auth.models';
+import { MenuNode, hasRoute } from '../core/menu/menu.models';
 
 export interface NavItem {
   readonly label: string;
@@ -8,6 +9,8 @@ export interface NavItem {
   readonly permissions: readonly Permission[];
   /** The permission must be granted on all projects (company-wide). */
   readonly companyWide?: boolean;
+  /** Listed only while the sidebar has this link (an admin can hide it there). */
+  readonly followsMenu?: boolean;
 }
 
 export interface NavSection {
@@ -40,6 +43,7 @@ export const NAVIGATION: readonly NavSection[] = [
         icon: 'wrong_location',
         route: '/attendance/other-site',
         permissions: ['attendance.view'],
+        followsMenu: true,
         companyWide: true,
       },
       {
@@ -47,6 +51,7 @@ export const NAVIGATION: readonly NavSection[] = [
         icon: 'move_location',
         route: '/attendance/transfers',
         permissions: ['transfers.approve'],
+        followsMenu: true,
       },
     ],
   },
@@ -181,3 +186,11 @@ export const NAVIGATION: readonly NavSection[] = [
     ],
   },
 ];
+
+/** The static menu without the links that are hidden in the sidebar. */
+export function navigationInMenu(menu: readonly MenuNode[]): readonly NavSection[] {
+  return NAVIGATION.map((s) => ({
+    ...s,
+    items: s.items.filter((i) => !i.followsMenu || hasRoute(menu, i.route)),
+  }));
+}

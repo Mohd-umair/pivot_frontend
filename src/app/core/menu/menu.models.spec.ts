@@ -1,4 +1,4 @@
-import { MenuNode, containsUrl, groupPath, railNodes, routeMatches } from './menu.models';
+import { MenuNode, containsUrl, groupPath, hasRoute, railNodes, routeMatches } from './menu.models';
 
 const link = (id: number, route: string): MenuNode => ({
   id,
@@ -43,6 +43,11 @@ describe('menu helpers', () => {
     expect(groupPath(all, (g) => g.id === 20)).toEqual([20]);
     expect(groupPath(all, (g) => containsUrl(g, '/admin/settings'))).toEqual([2, 4]);
     expect(groupPath(all, (g) => containsUrl(g, '/dashboard'))).toEqual([]);
+  });
+
+  it('knows whether a page is linked anywhere in the menu', () => {
+    expect(hasRoute(menu, '/admin/settings')).toBe(true);
+    expect(hasRoute(menu, '/admin/punch-devices')).toBe(false);
   });
 
   it('shows the links of every group in the collapsed rail, one block per top-level group', () => {

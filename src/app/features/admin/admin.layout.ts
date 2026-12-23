@@ -3,7 +3,8 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { AuthService } from '../../core/auth/auth.service';
-import { ADMIN_SECTIONS } from './admin.sections';
+import { MenuService } from '../../core/menu/menu.service';
+import { sectionsInMenu } from './admin.sections';
 
 /** Administration area: one tab per section the user may open. */
 @Component({
@@ -31,8 +32,9 @@ import { ADMIN_SECTIONS } from './admin.sections';
 })
 export class AdminLayout {
   private readonly auth = inject(AuthService);
+  private readonly menu = inject(MenuService);
   // auth.can() reads session signals, so this recomputes when the session changes.
   protected readonly sections = computed(() =>
-    ADMIN_SECTIONS.filter((s) => this.auth.can(s.permission)),
+    sectionsInMenu(this.menu.items()).filter((s) => this.auth.can(s.permission)),
   );
 }

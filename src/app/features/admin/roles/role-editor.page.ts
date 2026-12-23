@@ -25,6 +25,9 @@ import { filter, forkJoin, of } from 'rxjs';
 
 import { Permission } from '../../../core/auth/auth.models';
 import { AuthService } from '../../../core/auth/auth.service';
+import { MenuService } from '../../../core/menu/menu.service';
+import { navigationInMenu } from '../../../layout/navigation';
+import { sectionsInMenu } from '../admin.sections';
 import { apiErrorMessage, apiFieldErrors } from '../../../shared/http/api-error';
 import { confirmAction } from '../../../shared/ui/confirm.dialog';
 import { AlertBanner } from '../../../shared/ui/alert-banner';
@@ -91,6 +94,7 @@ export class RoleEditorPage {
   private readonly gateway = inject(RolesGateway);
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
+  private readonly menu = inject(MenuService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -208,7 +212,12 @@ export class RoleEditorPage {
     this.dialog.open<RolePreviewDialog, RolePreviewData>(RolePreviewDialog, {
       data: {
         roleName: this.form.controls.name.value.trim(),
-        preview: previewRole(this.selected(), this.catalog()),
+        preview: previewRole(
+          this.selected(),
+          this.catalog(),
+          navigationInMenu(this.menu.items()),
+          sectionsInMenu(this.menu.items()),
+        ),
       },
     });
   }
