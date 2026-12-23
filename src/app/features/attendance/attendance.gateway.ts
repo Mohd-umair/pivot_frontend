@@ -11,9 +11,12 @@ import {
   PunchDevice,
   PunchDevicePayload,
   PunchDevicesAnswer,
+  TransferRequestPage,
+  TransferRequestQuery,
+  TransferRequestRow,
 } from './attendance.models';
 
-/** Punch devices (attendance.devices) and workers at another site (attendance.view). */
+/** Punch devices (attendance.devices), workers at another site (attendance.view), transfer requests (transfers.approve). */
 export abstract class AttendanceGateway {
   abstract devices(): Observable<PunchDevicesAnswer>;
   abstract updateDevice(id: string, payload: PunchDevicePayload): Observable<PunchDevice>;
@@ -27,6 +30,14 @@ export abstract class AttendanceGateway {
     perPage: number,
   ): Observable<OtherSitePage>;
   abstract downloadOtherSite(query: OtherSiteQuery): Observable<DownloadedFile>;
+  abstract transferRequests(
+    query: TransferRequestQuery,
+    page: number,
+    perPage: number,
+  ): Observable<TransferRequestPage>;
+  /** OK: transfers the worker to `project` from today. */
+  abstract approveTransfer(id: string, project: string): Observable<TransferRequestRow>;
+  abstract rejectTransfer(id: string, note: string): Observable<TransferRequestRow>;
 }
 
 function queryParams(q: OtherSiteQuery): HttpParams {
@@ -77,6 +88,40 @@ export class HttpAttendanceGateway extends AttendanceGateway {
     return this.http.get<OtherSitePage>(this.url.to('attendance/other-site'), {
       params: queryParams(query).set('page', page).set('per_page', perPage),
     });
+  }
+
+  transferRequests(
+    q: TransferRequestQuery,
+    page: number,
+    perPage: number,
+  ): Observable<TransferRequestPage> {
+    let params = new HttpParams().set('list', q.list).set('page', page).set('per_page', perPage);
+    if (q.project) params = params.set('project', q.project);
+    if (q.search.trim()) params = params.set('search', q.search.trim());
+    return this.http.get<TransferRequestPage>(this.url.to('attendance/transfer-requests'), {
+      params,
+    });
+  }
+
+  approveTransfer(id: string, project: string): Observable<TransferRequestRow> {
+    return this.decide(id, 'approve', { project });
+  }
+
+  rejectTransfer(id: string, note: string): Observable<TransferRequestRow> {
+    return this.decide(id, 'reject', { note: note.trim() || null });
+  }
+
+  private decide(
+    id: string,
+    action: 'approve' | 'reject',
+    body: object,
+  ): Observable<TransferRequestRow> {
+    return this.http
+      .post<Envelope<TransferRequestRow>>(
+        this.url.to(`attendance/transfer-requests/${encodeURIComponent(id)}/${action}`),
+        body,
+      )
+      .pipe(map((r) => r.data));
   }
 
   downloadOtherSite(query: OtherSiteQuery): Observable<DownloadedFile> {

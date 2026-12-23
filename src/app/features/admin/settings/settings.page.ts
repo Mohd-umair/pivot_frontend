@@ -47,7 +47,7 @@ import { AlertRule, AlertRuleOptions, SettingItem } from './settings.models';
   template: `
     <app-page-header
       title="Settings"
-      subtitle="Compliance thresholds and the daily alert emails. Every change is audited."
+      subtitle="Limits and the daily alert emails. Every change is audited."
     />
 
     @if (error(); as message) {
@@ -58,8 +58,8 @@ import { AlertRule, AlertRuleOptions, SettingItem } from './settings.models';
     }
 
     <section class="panel" aria-labelledby="general-title">
-      <h2 id="general-title" class="panel__title">Compliance thresholds</h2>
-      <p class="panel__subtitle">Used for every status, dashboard and alert.</p>
+      <h2 id="general-title" class="panel__title">Limits</h2>
+      <p class="panel__subtitle">The line next to each number says where it is used.</p>
       <form class="settings" (ngSubmit)="saveSettings()">
         @for (s of settings(); track s.key) {
           <div class="setting">

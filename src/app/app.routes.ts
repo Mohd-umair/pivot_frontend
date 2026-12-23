@@ -60,6 +60,16 @@ export const routes: Routes = [
           import('./features/attendance/other-site.page').then((m) => m.OtherSitePage),
       },
       {
+        path: 'attendance/transfers',
+        title: 'Transfer requests · Induction Records',
+        data: { help: 'attendance.transfers' },
+        canMatch: [permissionGuard('transfers.approve')],
+        loadComponent: () =>
+          import('./features/attendance/transfer-requests.page').then(
+            (m) => m.TransferRequestsPage,
+          ),
+      },
+      {
         path: 'import',
         title: 'Import HR list · Induction Records',
         data: { help: 'import' },

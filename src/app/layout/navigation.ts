@@ -43,6 +43,12 @@ export const NAVIGATION: readonly NavSection[] = [
         companyWide: true,
       },
       {
+        label: 'Transfer requests',
+        icon: 'move_location',
+        route: '/attendance/transfers',
+        permissions: ['transfers.approve'],
+      },
+      {
         label: 'Inductions',
         icon: 'school',
         route: '/inductions',
