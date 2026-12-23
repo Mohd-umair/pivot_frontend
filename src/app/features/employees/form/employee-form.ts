@@ -73,8 +73,14 @@ export function buildEmployeeForm(fb: FormBuilder) {
 
 export type EmployeeForm = ReturnType<typeof buildEmployeeForm>;
 
-/** Edit mode: employee no is fixed; the project changes only through a transfer. */
+/**
+ * Edit mode: employee no is fixed; the project changes only through a transfer.
+ * Documents and contacts are edited on the profile, so their (required) blank
+ * rows are dropped: they are not on screen and would block saving.
+ */
 export function enterEditMode(form: EmployeeForm): void {
+  form.controls.documents.clear();
+  form.controls.contacts.clear();
   form.controls.personal.controls.employee_no.disable();
   form.controls.assignment.controls.project.disable();
   form.controls.assignment.controls.start_date.disable();

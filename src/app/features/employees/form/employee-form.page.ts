@@ -170,12 +170,11 @@ export class EmployeeFormPage implements HasUnsavedChanges {
   });
 
   constructor() {
-    if (this.mode() === 'create') {
-      this.documents.push(documentGroup(this.fb, 'passport'));
-      this.documents.push(documentGroup(this.fb, 'emirates_id'));
-    }
+    // The route id is not known yet here, so start as "create"; enterEditMode drops these again.
+    this.documents.push(documentGroup(this.fb, 'passport'));
+    this.documents.push(documentGroup(this.fb, 'emirates_id'));
 
-    // The form is built for the mode at creation; the route reuses the component per id.
+    // Switch to edit once the id is set; the route reuses the component per id.
     effect(() => {
       const id = this.id();
       if (!id) return;
@@ -268,6 +267,7 @@ export class EmployeeFormPage implements HasUnsavedChanges {
   protected submit(): void {
     this.form.markAllAsTouched();
     if (this.form.invalid) {
+      this.error.set('Not saved yet: some fields need attention.');
       this.goToFirstInvalidStep();
       return;
     }
