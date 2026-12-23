@@ -52,6 +52,14 @@ export const routes: Routes = [
           import('./features/employees/employees.routes').then((m) => m.EMPLOYEE_ROUTES),
       },
       {
+        path: 'attendance/other-site',
+        title: 'At another site · Induction Records',
+        data: { help: 'attendance.other-site' },
+        canMatch: [companyWideGuard('attendance.view')],
+        loadComponent: () =>
+          import('./features/attendance/other-site.page').then((m) => m.OtherSitePage),
+      },
+      {
         path: 'import',
         title: 'Import HR list · Induction Records',
         data: { help: 'import' },
@@ -218,6 +226,7 @@ export const routes: Routes = [
             'menu.manage',
             'audit.view',
             'erp.sync',
+            'attendance.devices',
           ),
         ],
         loadChildren: () => import('./features/admin/admin.routes').then((m) => m.ADMIN_ROUTES),

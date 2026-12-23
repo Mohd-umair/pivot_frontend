@@ -36,6 +36,13 @@ export const NAVIGATION: readonly NavSection[] = [
     items: [
       { label: 'Employees', icon: 'badge', route: '/employees', permissions: ['employees.view'] },
       {
+        label: 'At another site',
+        icon: 'wrong_location',
+        route: '/attendance/other-site',
+        permissions: ['attendance.view'],
+        companyWide: true,
+      },
+      {
         label: 'Inductions',
         icon: 'school',
         route: '/inductions',
@@ -95,6 +102,7 @@ export const NAVIGATION: readonly NavSection[] = [
           'menu.manage',
           'audit.view',
           'erp.sync',
+          'attendance.devices',
         ],
       },
     ],

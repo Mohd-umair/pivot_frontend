@@ -24,6 +24,7 @@ import {
 } from './core/notifications/notifications.gateway';
 import { HttpMenuGateway, MenuGateway } from './core/menu/menu.gateway';
 import { HttpProjectGateway, ProjectGateway } from './core/project/project.gateway';
+import { AttendanceGateway, HttpAttendanceGateway } from './features/attendance/attendance.gateway';
 import { DashboardGateway, HttpDashboardGateway } from './features/dashboard/dashboard.gateway';
 import { EmployeesGateway, HttpEmployeesGateway } from './features/employees/employees.gateway';
 import { HseGateway, HttpHseGateway } from './features/hse/hse.gateway';
@@ -45,6 +46,7 @@ export function appConfig(config: AppConfig): ApplicationConfig {
     providers: [
       { provide: APP_CONFIG, useValue: config },
       { provide: PpeGateway, useClass: HttpPpeGateway },
+      { provide: AttendanceGateway, useClass: HttpAttendanceGateway },
       provideBrowserGlobalErrorListeners(),
       provideZonelessChangeDetection(),
       // PWA: caches the app shell only (ngsw-config.json); API responses are never cached.

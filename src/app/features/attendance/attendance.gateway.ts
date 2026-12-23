@@ -1,0 +1,99 @@
+import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable, catchError, from, map, switchMap, throwError } from 'rxjs';
+
+import { ApiUrl } from '../../core/http/api-url';
+import { DownloadedFile, fileNameFrom, withJsonBody } from '../reports/reports.gateway';
+import {
+  AttendanceSyncStatus,
+  OtherSitePage,
+  OtherSiteQuery,
+  PunchDevice,
+  PunchDevicePayload,
+  PunchDevicesAnswer,
+} from './attendance.models';
+
+/** Punch devices (attendance.devices) and workers at another site (attendance.view). */
+export abstract class AttendanceGateway {
+  abstract devices(): Observable<PunchDevicesAnswer>;
+  abstract updateDevice(id: string, payload: PunchDevicePayload): Observable<PunchDevice>;
+  /** Sets the suggested projects on devices that have none; answers how many. */
+  abstract useSuggestions(): Observable<number>;
+  /** "Update now": queued, answers at once. */
+  abstract sync(): Observable<AttendanceSyncStatus>;
+  abstract otherSite(
+    query: OtherSiteQuery,
+    page: number,
+    perPage: number,
+  ): Observable<OtherSitePage>;
+  abstract downloadOtherSite(query: OtherSiteQuery): Observable<DownloadedFile>;
+}
+
+function queryParams(q: OtherSiteQuery): HttpParams {
+  let params = new HttpParams().set('min_days', q.min_days);
+  if (q.project) params = params.set('project', q.project);
+  if (q.search.trim()) params = params.set('search', q.search.trim());
+  return params;
+}
+
+interface Envelope<T> {
+  readonly data: T;
+}
+
+@Injectable()
+export class HttpAttendanceGateway extends AttendanceGateway {
+  private readonly http = inject(HttpClient);
+  private readonly url = inject(ApiUrl);
+
+  devices(): Observable<PunchDevicesAnswer> {
+    return this.http.get<PunchDevicesAnswer>(this.url.to('admin/attendance/devices'));
+  }
+
+  updateDevice(id: string, payload: PunchDevicePayload): Observable<PunchDevice> {
+    return this.http
+      .patch<Envelope<PunchDevice>>(
+        this.url.to(`admin/attendance/devices/${encodeURIComponent(id)}`),
+        payload,
+      )
+      .pipe(map((r) => r.data));
+  }
+
+  useSuggestions(): Observable<number> {
+    return this.http
+      .post<Envelope<{ readonly set: number }>>(
+        this.url.to('admin/attendance/devices/suggestions'),
+        {},
+      )
+      .pipe(map((r) => r.data.set));
+  }
+
+  sync(): Observable<AttendanceSyncStatus> {
+    return this.http
+      .post<Envelope<AttendanceSyncStatus>>(this.url.to('admin/attendance/sync'), {})
+      .pipe(map((r) => r.data));
+  }
+
+  otherSite(query: OtherSiteQuery, page: number, perPage: number): Observable<OtherSitePage> {
+    return this.http.get<OtherSitePage>(this.url.to('attendance/other-site'), {
+      params: queryParams(query).set('page', page).set('per_page', perPage),
+    });
+  }
+
+  downloadOtherSite(query: OtherSiteQuery): Observable<DownloadedFile> {
+    return this.http
+      .get(this.url.to('attendance/other-site.xlsx'), {
+        params: queryParams(query),
+        responseType: 'blob',
+        observe: 'response',
+      })
+      .pipe(
+        map((res: HttpResponse<Blob>) => ({
+          blob: res.body ?? new Blob(),
+          fileName: fileNameFrom(res.headers.get('content-disposition')) ?? 'at-another-site.xlsx',
+        })),
+        catchError((err: unknown) =>
+          from(withJsonBody(err)).pipe(switchMap((e) => throwError(() => e))),
+        ),
+      );
+  }
+}
