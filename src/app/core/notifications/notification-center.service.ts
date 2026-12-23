@@ -3,7 +3,7 @@ import { EMPTY, Observable, catchError, switchMap, tap, timer } from 'rxjs';
 
 import { NotificationsGateway } from './notifications.gateway';
 
-/** How often the bell asks for the unread count (alerts arrive once a morning). */
+/** How often the bell asks for the unread count (alerts come each morning, transfer requests after an attendance update). */
 export const BELL_POLL_MS = 5 * 60_000;
 
 /** The number on the bell, shared by the top bar and the alerts dialog. */

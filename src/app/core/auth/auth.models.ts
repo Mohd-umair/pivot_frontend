@@ -20,6 +20,7 @@ export type Permission =
   | 'erp.sync'
   | 'attendance.view'
   | 'attendance.devices'
+  | 'transfers.approve'
   | 'ppe.view'
   | 'ppe.issue'
   | 'ppe.settings'

@@ -1,4 +1,5 @@
 import { Project } from '../../core/project/project.models';
+import { EmployeeSummary } from '../../shared/employee/employee-details';
 
 /** Mirrors backend App\Http\Resources\Attendance\* and AttendanceSyncRunner::status(). */
 
@@ -80,4 +81,40 @@ export function deviceState(d: PunchDevice): DeviceState {
 export function suggestible(devices: readonly PunchDevice[]): number {
   return devices.filter((d) => deviceState(d) === 'needs_project' && (d.suggested?.length ?? 0) > 0)
     .length;
+}
+
+export type TransferList = 'waiting' | 'decided' | 'erp';
+
+/** Raised from punches; the worker moves only when someone presses OK. */
+export interface TransferRequestRow {
+  readonly id: string;
+  readonly status: 'pending' | 'approved' | 'rejected' | 'withdrawn';
+  readonly employee: EmployeeSummary & {
+    readonly id: string;
+    /** false: the worker is still on a project this user cannot see. */
+    readonly can_open: boolean;
+  };
+  readonly from_project: Project | null;
+  readonly to_project: Project | null;
+  readonly site: { readonly device: string; readonly projects: readonly Project[] };
+  /** Where this user may send the worker. */
+  readonly choices: readonly Project[];
+  readonly days: number;
+  readonly since: string;
+  readonly last_punch_at: string;
+  readonly decided_at: string | null;
+  readonly decided_by: string | null;
+  readonly note: string | null;
+}
+
+export interface TransferRequestQuery {
+  readonly list: TransferList;
+  readonly project: string | null;
+  readonly search: string;
+}
+
+export interface TransferRequestPage {
+  readonly data: readonly TransferRequestRow[];
+  readonly meta: { readonly total: number };
+  readonly totals: { readonly waiting: number; readonly erp: number };
 }

@@ -13,8 +13,9 @@ import { displayDate } from '../../util/dates';
 import { Pill } from '../pill';
 
 /**
- * The bell's list: each morning's alerts for the user, newest first. Opening
- * an alert marks it read; a worker row opens that worker's profile.
+ * The bell's list: each morning's alerts and new transfer requests, newest
+ * first. Opening an alert marks it read; a worker row opens that worker's
+ * profile, or the transfer request.
  */
 @Component({
   selector: 'app-alerts-dialog',
@@ -30,7 +31,7 @@ import { Pill } from '../pill';
         <p role="alert" class="error">{{ error() }}</p>
       }
       @if (!loading() && !error() && items().length === 0) {
-        <p class="empty">No alerts yet. New alerts come every morning.</p>
+        <p class="empty">No alerts yet.</p>
       }
 
       @for (n of items(); track n.id) {
