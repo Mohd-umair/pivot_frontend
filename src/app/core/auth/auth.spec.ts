@@ -1,7 +1,10 @@
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Observable, of } from 'rxjs';
+import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { Observable, of, throwError } from 'rxjs';
 
-import { safeReturnUrl } from './auth.guards';
+import { authGuard, companyWideGuard, permissionGuard, safeReturnUrl } from './auth.guards';
 import { AuthGateway } from './auth.gateway';
 import { CurrentUser } from './auth.models';
 import { AuthService } from './auth.service';
@@ -71,5 +74,61 @@ describe('safeReturnUrl (open-redirect protection)', () => {
     [null, '/'],
   ])('%s -> %s', (input, expected) => {
     expect(safeReturnUrl(input)).toBe(expected);
+  });
+});
+
+@Component({ template: '' })
+class Blank {}
+
+describe('guards on a link opened directly', () => {
+  async function open(url: string, me: () => Observable<CurrentUser>): Promise<string> {
+    class Gateway extends FakeGateway {
+      override me(): Observable<CurrentUser> {
+        return me();
+      }
+    }
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AuthGateway, useClass: Gateway },
+        provideRouter([
+          { path: 'login', component: Blank },
+          {
+            path: '',
+            canActivate: [authGuard],
+            children: [
+              {
+                path: 'employees/:id',
+                canMatch: [permissionGuard('employees.view')],
+                component: Blank,
+              },
+              { path: 'imports', canMatch: [companyWideGuard('import.run')], component: Blank },
+              { path: 'forbidden', component: Blank },
+              { path: '**', component: Blank },
+            ],
+          },
+        ]),
+      ],
+    });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url);
+    return TestBed.inject(Router).url;
+  }
+
+  const signedOut = () => throwError(() => new Error('401'));
+
+  it('sends a signed-out user to login, keeping the link they opened', async () => {
+    expect(await open('/employees/01ABC', signedOut)).toBe('/login?returnUrl=%2Femployees%2F01ABC');
+  });
+
+  it('does the same for a company-wide page', async () => {
+    expect(await open('/imports', signedOut)).toBe('/login?returnUrl=%2Fimports');
+  });
+
+  it('opens the page for a signed-in user who holds the permission', async () => {
+    expect(await open('/employees/01ABC', () => of(user))).toBe('/employees/01ABC');
+  });
+
+  it('shows No access to a signed-in user without the permission', async () => {
+    expect(await open('/imports', () => of(user))).toBe('/forbidden');
   });
 });
