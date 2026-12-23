@@ -1,4 +1,4 @@
-import { MenuNode, containsUrl, flattenGroups, groupPath, routeMatches } from './menu.models';
+import { MenuNode, containsUrl, groupPath, railNodes, routeMatches } from './menu.models';
 
 const link = (id: number, route: string): MenuNode => ({
   id,
@@ -45,9 +45,14 @@ describe('menu helpers', () => {
     expect(groupPath(all, (g) => containsUrl(g, '/dashboard'))).toEqual([]);
   });
 
-  it('flattens groups for the collapsed rail but keeps sections', () => {
-    const flat = flattenGroups(menu);
-    expect(flat.map((n) => n.id)).toEqual([1, 10]);
-    expect(flat[1].children.map((n) => n.id)).toEqual([3, 5]);
+  it('shows the links of every group in the collapsed rail, one block per top-level group', () => {
+    const rail = railNodes([...menu, admin]);
+    expect(rail.map((n) => [n.id, n.type])).toEqual([
+      [1, 'link'],
+      [10, 'section'],
+      [2, 'section'],
+    ]);
+    expect(rail[1].children.map((n) => n.id)).toEqual([3, 5]);
+    expect(rail[2].children.map((n) => n.id)).toEqual([3, 5]);
   });
 });
