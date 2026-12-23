@@ -136,7 +136,7 @@ const EMPTY: Record<TransferList, string> = {
             <tbody>
               @for (r of rows(); track r.id) {
                 <tr>
-                  <td>
+                  <td class="wrap name">
                     @if (r.employee.can_open) {
                       <a class="row-link" [routerLink]="['/employees', r.employee.id]">{{
                         r.employee.full_name
@@ -148,8 +148,8 @@ const EMPTY: Record<TransferList, string> = {
                   </td>
                   @if (list() === 'waiting') {
                     <td class="wrap">{{ r.employee.position?.title ?? '—' }}</td>
-                    <td>{{ short(r.employee.project) }}</td>
-                    <td class="wrap">
+                    <td class="wrap">{{ short(r.employee.project) }}</td>
+                    <td class="wrap site">
                       <div>{{ sites(r) }}</div>
                       <div class="muted small">{{ r.site.device }}</div>
                     </td>
@@ -181,8 +181,8 @@ const EMPTY: Record<TransferList, string> = {
                       </div>
                     </td>
                   } @else {
-                    <td>{{ short(r.from_project) }}</td>
-                    <td>{{ r.to_project ? short(r.to_project) : sites(r) }}</td>
+                    <td class="wrap">{{ short(r.from_project) }}</td>
+                    <td class="wrap">{{ r.to_project ? short(r.to_project) : sites(r) }}</td>
                     @if (list() === 'decided') {
                       <td class="wrap">
                         <app-pill [tone]="r.status === 'approved' ? 'success' : 'neutral'">{{
@@ -193,7 +193,7 @@ const EMPTY: Record<TransferList, string> = {
                         }
                       </td>
                     }
-                    <td>{{ r.decided_by ?? '—' }}</td>
+                    <td class="wrap">{{ r.decided_by ?? '—' }}</td>
                     <td class="nowrap">{{ dateTime(r.decided_at) }}</td>
                   }
                 </tr>
@@ -214,7 +214,7 @@ const EMPTY: Record<TransferList, string> = {
       }
     </section>
   `,
-  styleUrls: ['../admin/admin.scss', '../hse/ui/register.scss'],
+  styleUrls: ['../admin/admin.scss', '../hse/ui/register.scss', './attendance-table.scss'],
   styles: `
     .hint {
       margin: 0 0 12px;
@@ -222,16 +222,6 @@ const EMPTY: Record<TransferList, string> = {
     }
     .muted {
       color: var(--mat-sys-on-surface-variant);
-    }
-    .small {
-      font-size: 12px;
-    }
-    .nowrap {
-      white-space: nowrap;
-    }
-    .data-table td.wrap {
-      min-width: 130px;
-      max-width: 240px;
     }
     .decide {
       display: flex;

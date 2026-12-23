@@ -1,0 +1,45 @@
+/*
+ * Tables of the attendance pages. ERP names can be very long, so text cells
+ * wrap instead of pushing the last columns out of the card. When the screen is
+ * still too narrow, the table scrolls and the buttons stay in view.
+ */
+.data-table th {
+  white-space: normal;
+}
+.data-table td.wrap {
+  min-width: 100px;
+  max-width: 220px;
+  overflow-wrap: break-word;
+}
+.data-table td.name {
+  min-width: 150px;
+  max-width: 280px;
+}
+/* Device names such as "P-155 - Face - L2" stay on one line. */
+.data-table td.site {
+  min-width: 132px;
+}
+.data-table .actions {
+  position: sticky;
+  right: 0;
+  background: var(--app-card-bg);
+}
+.data-table th.actions {
+  background: var(--mat-sys-surface-container-low);
+}
+.nowrap {
+  white-space: nowrap;
+}
+.small {
+  font-size: 12px;
+}
+@media (max-width: 1440px) {
+  .data-table th,
+  .data-table td {
+    padding-inline: 10px;
+  }
+  .data-table th:first-child,
+  .data-table td:first-child {
+    padding-left: 16px;
+  }
+}

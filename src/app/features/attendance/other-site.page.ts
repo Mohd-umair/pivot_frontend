@@ -154,21 +154,21 @@ const DAY_CHOICES = [1, 2, 3, 5, 7] as const;
             <tbody>
               @for (r of rows(); track r.employee.id) {
                 <tr>
-                  <td>
+                  <td class="wrap name">
                     <a class="row-link" [routerLink]="['/employees', r.employee.id]">{{
                       r.employee.full_name
                     }}</a>
                     <div class="mono muted small">{{ r.employee.employee_no }}</div>
                   </td>
                   <td class="wrap">{{ r.employee.position ?? '—' }}</td>
-                  <td>
+                  <td class="wrap">
                     @if (r.project; as p) {
                       <span [matTooltip]="p.name">{{ short(p) }}</span>
                     } @else {
                       <span class="muted">No project</span>
                     }
                   </td>
-                  <td class="wrap">
+                  <td class="wrap site">
                     <div>{{ sites(r) }}</div>
                     <div class="muted small">{{ r.site.device }}</div>
                   </td>
@@ -197,7 +197,7 @@ const DAY_CHOICES = [1, 2, 3, 5, 7] as const;
       }
     </section>
   `,
-  styleUrls: ['../admin/admin.scss', '../hse/ui/register.scss'],
+  styleUrls: ['../admin/admin.scss', '../hse/ui/register.scss', './attendance-table.scss'],
   styles: `
     .summary {
       display: flex;
@@ -213,16 +213,6 @@ const DAY_CHOICES = [1, 2, 3, 5, 7] as const;
     }
     .muted {
       color: var(--mat-sys-on-surface-variant);
-    }
-    .small {
-      font-size: 12px;
-    }
-    .nowrap {
-      white-space: nowrap;
-    }
-    .data-table td.wrap {
-      min-width: 130px;
-      max-width: 240px;
     }
   `,
 })
