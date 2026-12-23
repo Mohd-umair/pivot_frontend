@@ -12,7 +12,7 @@ import { apiErrorMessage } from '../../shared/http/api-error';
 import { SelectSearch } from '../../shared/ui/select-search.directive';
 import { ProjectLabelPipe } from '../../shared/util/project-label';
 import { AttendanceGateway } from './attendance.gateway';
-import { PunchDevice } from './attendance.models';
+import { PunchDevice, movedQuestion } from './attendance.models';
 
 export interface PunchDeviceDialogData {
   readonly device: PunchDevice;
@@ -43,6 +43,9 @@ export interface PunchDeviceDialogData {
             <p class="dialog-error" role="alert">{{ message }}</p>
           }
           <p class="serial">Serial number {{ data.device.serial }}</p>
+          @if (data.device.maybe_moved; as hint) {
+            <p class="moved">{{ question(hint) }}</p>
+          }
           <mat-form-field subscriptSizing="dynamic">
             <mat-label>Projects</mat-label>
             <mat-select formControlName="projects" multiple>
@@ -69,6 +72,10 @@ export interface PunchDeviceDialogData {
     </form>
   `,
   styles: `
+    .moved {
+      margin: 0 0 12px;
+      color: var(--tone-warning);
+    }
     .serial {
       margin: 0 0 12px;
       font-size: 13px;
@@ -78,6 +85,7 @@ export interface PunchDeviceDialogData {
 })
 export class PunchDeviceDialog {
   protected readonly data = inject<PunchDeviceDialogData>(MAT_DIALOG_DATA);
+  protected readonly question = movedQuestion;
   private readonly gateway = inject(AttendanceGateway);
   private readonly ref = inject<MatDialogRef<PunchDeviceDialog, boolean>>(MatDialogRef);
 

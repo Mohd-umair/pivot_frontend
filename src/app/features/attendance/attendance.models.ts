@@ -1,5 +1,6 @@
 import { Project } from '../../core/project/project.models';
 import { EmployeeSummary } from '../../shared/employee/employee-details';
+import { projectShort } from '../../shared/util/project-label';
 
 /** Mirrors backend App\Http\Resources\Attendance\* and AttendanceSyncRunner::status(). */
 
@@ -12,6 +13,13 @@ export interface AttendanceSyncStatus {
   readonly unknown_people: number;
   readonly scheduled: boolean;
   readonly every_minutes: number;
+}
+
+export interface MovedHint {
+  readonly workers: number;
+  readonly others: number;
+  /** Where most of the others belong, biggest first. */
+  readonly projects: readonly Project[];
 }
 
 export interface PunchDevice {
@@ -27,6 +35,8 @@ export interface PunchDevice {
   /** Renamed after its projects were set. */
   readonly name_changed: boolean;
   readonly clock_wrong: boolean;
+  /** Most workers there belong to other projects; absent in the answer to a save. */
+  readonly maybe_moved?: MovedHint | null;
   readonly last_punch_at: string | null;
 }
 
@@ -77,6 +87,11 @@ export type DeviceState = 'ready' | 'needs_project' | 'not_counted';
 export function deviceState(d: PunchDevice): DeviceState {
   if (!d.counted) return 'not_counted';
   return d.projects.length > 0 ? 'ready' : 'needs_project';
+}
+
+/** "8 of 12 workers here belong to P172. Was this machine moved?" */
+export function movedQuestion(h: MovedHint): string {
+  return `${h.others} of ${h.workers} workers here belong to other projects, mostly ${h.projects.map(projectShort).join(', ')}. Was this machine moved?`;
 }
 
 /** Counted devices without a project whose name says which one: what "Use suggestions" would set. */

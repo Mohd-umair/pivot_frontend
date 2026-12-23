@@ -33,6 +33,7 @@ import {
   DeviceState,
   PunchDevice,
   deviceState,
+  movedQuestion,
   suggestible,
 } from './attendance.models';
 import { PunchDeviceDialog, PunchDeviceDialogData } from './punch-device.dialog';
@@ -110,6 +111,7 @@ const STATE: Record<DeviceState, { label: string; tone: Tone }> = {
           <mat-select [value]="state()" (valueChange)="state.set($event)">
             <mat-option [value]="null">All devices ({{ devices().length }})</mat-option>
             <mat-option value="needs_project">Needs a project ({{ waiting() }})</mat-option>
+            <mat-option value="maybe_moved">Maybe moved ({{ movedCount() }})</mat-option>
             <mat-option value="ready">Ready</mat-option>
             <mat-option value="not_counted">Not counted</mat-option>
           </mat-select>
@@ -162,13 +164,19 @@ const STATE: Record<DeviceState, { label: string; tone: Tone }> = {
                     <div class="mono muted small">{{ d.serial }}</div>
                   </td>
                   <td>{{ d.area ?? '—' }}</td>
-                  <td class="wrap">
+                  <td class="wrap projects">
                     @if (d.projects.length > 0) {
                       <span [matTooltip]="names(d.projects)">{{ codes(d.projects) }}</span>
                     } @else if (d.counted && d.suggested?.length) {
                       <span class="muted">Suggested: {{ codes(suggestedOf(d)) }}</span>
                     } @else {
                       —
+                    }
+                    @if (d.maybe_moved; as hint) {
+                      <div class="moved small">
+                        <mat-icon aria-hidden="true">help</mat-icon>
+                        <span>{{ question(hint) }}</span>
+                      </div>
                     }
                   </td>
                   <td>
@@ -228,6 +236,22 @@ const STATE: Record<DeviceState, { label: string; tone: Tone }> = {
       font-size: 13px;
       color: var(--mat-sys-on-surface-variant);
     }
+    .moved {
+      display: flex;
+      gap: 6px;
+      margin-top: 4px;
+      color: var(--tone-warning);
+    }
+    .moved mat-icon {
+      flex: none;
+      width: 16px;
+      height: 16px;
+      font-size: 16px;
+    }
+    .data-table td.projects {
+      min-width: 200px;
+      max-width: 320px;
+    }
     .pills {
       display: inline-flex;
       flex-wrap: wrap;
@@ -248,17 +272,20 @@ export class PunchDevicesPage {
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly search = signal('');
-  protected readonly state = signal<DeviceState | null>(null);
+  protected readonly state = signal<DeviceState | 'maybe_moved' | null>(null);
 
   protected readonly running = computed(() => this.sync()?.running ?? false);
   protected readonly suggestions = computed(() => suggestible(this.devices()));
   protected readonly waiting = computed(
     () => this.devices().filter((d) => deviceState(d) === 'needs_project').length,
   );
+  protected readonly movedCount = computed(
+    () => this.devices().filter((d) => d.maybe_moved).length,
+  );
   protected readonly shown = computed(() =>
     this.devices().filter(
       (d) =>
-        (this.state() === null || deviceState(d) === this.state()) &&
+        this.matchesState(d) &&
         matchesSearch(`${d.name ?? ''} ${d.serial} ${this.names(d.projects)}`, this.search()),
     ),
   );
@@ -268,6 +295,13 @@ export class PunchDevicesPage {
   }
 
   protected readonly when = displayDateTime;
+  protected readonly question = movedQuestion;
+
+  private matchesState(d: PunchDevice): boolean {
+    const state = this.state();
+    if (state === 'maybe_moved') return !!d.maybe_moved;
+    return state === null || deviceState(d) === state;
+  }
 
   protected stateOf(d: PunchDevice): { label: string; tone: Tone } {
     return STATE[deviceState(d)];
