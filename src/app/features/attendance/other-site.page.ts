@@ -101,13 +101,31 @@ const DAY_CHOICES = [1, 2, 3, 5, 7] as const;
     }
 
     @if (answer(); as a) {
-      <p class="summary" aria-live="polite">
-        <app-pill tone="info">{{ a.totals.away | number }} at another site</app-pill>
-        <app-pill tone="warning">{{ a.totals.two_days | number }} for 2 days or more</app-pill>
+      <div class="summary" aria-live="polite">
+        <p class="stat">
+          <strong>{{ a.totals.away | number }}</strong>
+          <span>
+            {{ a.totals.away === 1 ? 'worker' : 'workers' }} last punched at a project that is not
+            their own.
+          </span>
+        </p>
+        <p class="stat">
+          <strong>{{ a.totals.request | number }}</strong>
+          <span>
+            of them did this for {{ a.request_days }} {{ a.request_days === 1 ? 'day' : 'days' }} or
+            more in a row. Only these get a transfer request.
+            @if (canApprove()) {
+              <a class="row-link" routerLink="/attendance/transfers">Open Transfer requests</a>
+            }
+          </span>
+        </p>
         @if (a.sync.last_success_at; as at) {
-          <span class="muted">Punches updated {{ dateTime(at) }}</span>
+          <p class="read muted">
+            The app last read the punch machines on {{ dateTime(at) }}. Later punches are not
+            counted yet.
+          </p>
         }
-      </p>
+      </div>
       @if (a.devices_without_project > 0) {
         <p class="hint">
           {{ a.devices_without_project }}
@@ -154,26 +172,27 @@ const DAY_CHOICES = [1, 2, 3, 5, 7] as const;
             <tbody>
               @for (r of rows(); track r.employee.id) {
                 <tr>
-                  <td>
+                  <td class="wrap name">
                     <a class="row-link" [routerLink]="['/employees', r.employee.id]">{{
                       r.employee.full_name
                     }}</a>
                     <div class="mono muted small">{{ r.employee.employee_no }}</div>
                   </td>
                   <td class="wrap">{{ r.employee.position ?? '—' }}</td>
-                  <td>
+                  <td class="wrap">
                     @if (r.project; as p) {
                       <span [matTooltip]="p.name">{{ short(p) }}</span>
                     } @else {
                       <span class="muted">No project</span>
                     }
                   </td>
-                  <td class="wrap">
+                  <td class="wrap site">
                     <div>{{ sites(r) }}</div>
                     <div class="muted small">{{ r.site.device }}</div>
                   </td>
                   <td>
-                    <app-pill [tone]="r.days >= 2 ? 'warning' : 'neutral'"
+                    <app-pill
+                      [tone]="r.days >= (answer()?.request_days ?? 2) ? 'warning' : 'neutral'"
                       >{{ r.days }} {{ r.days === 1 ? 'day' : 'days' }}</app-pill
                     >
                   </td>
@@ -197,14 +216,38 @@ const DAY_CHOICES = [1, 2, 3, 5, 7] as const;
       }
     </section>
   `,
-  styleUrls: ['../admin/admin.scss', '../hse/ui/register.scss'],
+  styleUrls: ['../admin/admin.scss', '../hse/ui/register.scss', './attendance-table.scss'],
   styles: `
     .summary {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin: 0 0 16px;
+      font-size: 14px;
+    }
+    .stat {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
-      margin: 0 0 12px;
+      gap: 14px;
+      margin: 0;
+      padding: 12px 16px;
+      border: 1px solid var(--app-card-border);
+      border-radius: var(--app-card-radius);
+      background: var(--app-card-bg);
+    }
+    .stat strong {
+      font-size: 26px;
+      line-height: 1.2;
+      font-variant-numeric: tabular-nums;
+    }
+    @media (max-width: 800px) {
+      .summary {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+    .read {
+      grid-column: 1 / -1;
+      margin: 0;
       font-size: 13px;
     }
     .hint {
@@ -213,16 +256,6 @@ const DAY_CHOICES = [1, 2, 3, 5, 7] as const;
     }
     .muted {
       color: var(--mat-sys-on-surface-variant);
-    }
-    .small {
-      font-size: 12px;
-    }
-    .nowrap {
-      white-space: nowrap;
-    }
-    .data-table td.wrap {
-      min-width: 130px;
-      max-width: 240px;
     }
   `,
 })
@@ -252,6 +285,7 @@ export class OtherSitePage {
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly downloading = signal(false);
+  protected readonly canApprove = computed(() => this.auth.can('transfers.approve'));
   protected readonly canSetDevices = computed(() => this.auth.can('attendance.devices'));
 
   private readonly query = computed<OtherSiteQuery>(() => ({

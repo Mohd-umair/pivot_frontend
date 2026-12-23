@@ -157,7 +157,7 @@ const STATE: Record<DeviceState, { label: string; tone: Tone }> = {
             <tbody>
               @for (d of shown(); track d.id) {
                 <tr>
-                  <td>
+                  <td class="wrap name">
                     <div>{{ d.name ?? 'No name' }}</div>
                     <div class="mono muted small">{{ d.serial }}</div>
                   </td>
@@ -216,7 +216,7 @@ const STATE: Record<DeviceState, { label: string; tone: Tone }> = {
       </p>
     }
   `,
-  styleUrls: ['../admin/admin.scss', '../hse/ui/register.scss'],
+  styleUrls: ['../admin/admin.scss', '../hse/ui/register.scss', './attendance-table.scss'],
   styles: `
     .status {
       margin: -8px 0 16px;
@@ -228,24 +228,10 @@ const STATE: Record<DeviceState, { label: string; tone: Tone }> = {
       font-size: 13px;
       color: var(--mat-sys-on-surface-variant);
     }
-    .small {
-      font-size: 12px;
-    }
-    .nowrap,
-    td.actions {
-      white-space: nowrap;
-    }
-    td.actions {
-      text-align: right;
-    }
     .pills {
       display: inline-flex;
       flex-wrap: wrap;
       gap: 6px;
-    }
-    .data-table td.wrap {
-      min-width: 140px;
-      max-width: 260px;
     }
   `,
 })

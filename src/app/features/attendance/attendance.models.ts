@@ -65,7 +65,9 @@ export interface OtherSiteQuery {
 export interface OtherSitePage {
   readonly data: readonly OtherSiteRow[];
   readonly meta: { readonly total: number };
-  readonly totals: { readonly away: number; readonly two_days: number };
+  /** `request`: away long enough for a transfer request (`request_days` or more in a row). */
+  readonly totals: { readonly away: number; readonly request: number };
+  readonly request_days: number;
   readonly devices_without_project: number;
   readonly sync: AttendanceSyncStatus;
 }
