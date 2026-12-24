@@ -1,8 +1,17 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
@@ -14,15 +23,36 @@ import { Card } from '../../../shared/ui/card';
 import { confirmAction } from '../../../shared/ui/confirm.dialog';
 import { PageHeader } from '../../../shared/ui/page-header';
 import { Pill } from '../../../shared/ui/pill';
+import { matchesSearch } from '../../../shared/ui/select-search.directive';
 import { PpeGateway } from '../ppe.gateway';
 import { PPE_CATEGORIES, PPE_UNITS, PpeImportCounts, PpeItem, PpeItemVariant } from '../ppe.models';
 import { PpeImportDialog } from './ppe-import.dialog';
 import { PpeItemDialog, PpeVariantDialog, PpeVariantDialogData } from './ppe-settings.dialogs';
 
+function categoryLabel(v: PpeItemVariant): string {
+  return PPE_CATEGORIES.find((c) => c.value === v.category)?.label ?? 'Anyone';
+}
+
+/**
+ * The variants of an item to show for a search, or null when the item does not
+ * match. Every typed word must be found. When the item name has them all, the
+ * whole item shows; otherwise only the variants whose colour, size, "For" or
+ * ERP item code (together with the item name) have them.
+ */
+export function searchVariants(item: PpeItem, query: string): readonly PpeItemVariant[] | null {
+  const words = query.split(/\s+/).filter(Boolean);
+  const found = (text: string) => words.every((word) => matchesSearch(text, word));
+  if (found(item.name)) return item.variants;
+  const variants = item.variants.filter((v) =>
+    found([item.name, v.colour, v.size, categoryLabel(v), v.erp_item_code].join(' ')),
+  );
+  return variants.length > 0 ? variants : null;
+}
+
 /**
  * PPE settings (/ppe/settings, needs ppe.settings company-wide): every PPE item
  * with its validity, and its variants (colour, size, labour/staff) with ERP codes.
- * One card per item; click a card to open it.
+ * One card per item; click a card to open it. The search box filters the cards.
  */
 @Component({
   selector: 'app-ppe-settings-page',
@@ -30,7 +60,9 @@ import { PpeItemDialog, PpeVariantDialog, PpeVariantDialogData } from './ppe-set
   imports: [
     Card,
     MatButtonModule,
+    MatFormFieldModule,
     MatIconModule,
+    MatInputModule,
     MatMenuModule,
     MatProgressBarModule,
     MatSlideToggleModule,
@@ -52,6 +84,21 @@ import { PpeItemDialog, PpeVariantDialog, PpeVariantDialogData } from './ppe-set
       </button>
     </app-page-header>
 
+    <div class="register-filters">
+      <mat-form-field class="register-search" subscriptSizing="dynamic">
+        <mat-icon matPrefix aria-hidden="true">search</mat-icon>
+        <mat-label>Search item, colour, size or ERP code</mat-label>
+        <input
+          matInput
+          type="search"
+          maxlength="100"
+          autocomplete="off"
+          [value]="search()"
+          (input)="search.set($any($event.target).value)"
+        />
+      </mat-form-field>
+    </div>
+
     <div style="min-height: 4px">
       @if (loading()) {
         <mat-progress-bar mode="indeterminate" aria-label="Loading PPE items" />
@@ -66,9 +113,13 @@ import { PpeItemDialog, PpeVariantDialog, PpeVariantDialogData } from './ppe-set
     @if (!loading() && items().length === 0 && !error()) {
       <p class="empty">No PPE items yet. Click New item to add the first one.</p>
     }
+    @if (items().length > 0 && shown().length === 0) {
+      <p class="empty" role="status">No PPE items match your search.</p>
+    }
 
     <div class="items">
-      @for (item of items(); track item.id) {
+      @for (row of shown(); track row.item.id) {
+        @let item = row.item;
         <app-card
           [title]="item.name"
           collapsible
@@ -87,7 +138,13 @@ import { PpeItemDialog, PpeVariantDialog, PpeVariantDialogData } from './ppe-set
           @if (openId() === item.id) {
             <div class="item-bar">
               <span class="muted">
-                Unit: {{ unitLabel(item) }} · {{ item.variants.length }} variant(s)
+                Unit: {{ unitLabel(item) }} ·
+                @if (row.variants.length < item.variants.length) {
+                  {{ row.variants.length }} of {{ item.variants.length }} variant(s) match your
+                  search
+                } @else {
+                  {{ item.variants.length }} variant(s)
+                }
               </span>
               <span class="item-actions">
                 <mat-slide-toggle
@@ -142,7 +199,7 @@ import { PpeItemDialog, PpeVariantDialog, PpeVariantDialogData } from './ppe-set
                     </tr>
                   </thead>
                   <tbody>
-                    @for (v of item.variants; track v.id) {
+                    @for (v of row.variants; track v.id) {
                       <tr>
                         <td>{{ v.colour ?? '–' }}</td>
                         <td>{{ v.size ?? '–' }}</td>
@@ -186,7 +243,11 @@ import { PpeItemDialog, PpeVariantDialog, PpeVariantDialogData } from './ppe-set
       }
     </div>
   `,
+  styleUrl: '../../hse/ui/register.scss',
   styles: `
+    .register-search {
+      flex-basis: 380px;
+    }
     .items {
       display: grid;
       gap: 12px;
@@ -216,6 +277,14 @@ export class PpeSettingsPage {
   protected readonly items = signal<readonly PpeItem[]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
+  protected readonly search = signal('');
+  /** The items that match the search, each with its matching variants. */
+  protected readonly shown = computed(() =>
+    this.items().flatMap((item) => {
+      const variants = searchVariants(item, this.search());
+      return variants ? [{ item, variants }] : [];
+    }),
+  );
   /** The one open card (null = all folded). */
   protected readonly openId = signal<string | null>(null);
 
@@ -237,9 +306,7 @@ export class PpeSettingsPage {
     return PPE_UNITS.find((u) => u.value === item.unit)?.label ?? item.unit;
   }
 
-  protected categoryLabel(v: PpeItemVariant): string {
-    return PPE_CATEGORIES.find((c) => c.value === v.category)?.label ?? 'Anyone';
-  }
+  protected readonly categoryLabel = categoryLabel;
 
   protected editItem(item?: PpeItem): void {
     this.dialog
@@ -250,6 +317,8 @@ export class PpeSettingsPage {
       .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
       .subscribe((saved) => {
         this.toast(item ? 'Item saved' : 'Item added');
+        // A new item must be seen, even when it does not match the search.
+        if (!item) this.search.set('');
         this.openId.set(saved.id);
         this.load();
       });
@@ -281,6 +350,7 @@ export class PpeSettingsPage {
       .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
         this.toast(variant ? 'Variant saved' : 'Variant added');
+        if (!variant) this.search.set('');
         this.load();
       });
   }
