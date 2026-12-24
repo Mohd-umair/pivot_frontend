@@ -2,9 +2,17 @@ import { describe, expect, it } from 'vitest';
 
 import { PpeItemOption } from '../../hse/hse.models';
 import { PpeWorkerItem } from '../ppe.models';
-import { heldCountLabels, heldLabel, itemCodes, matchesItem, variantText } from './ppe-give-form';
+import {
+  heldCountLabels,
+  heldLabel,
+  itemCodes,
+  matchesItem,
+  sizeTotals,
+  workerNames,
+} from './ppe-give-form';
 import { savedText } from './ppe-issue.page';
 import { selectAllLabel } from './ppe-worker-picker';
+import { WorkerSize, emptyFirst, startSize, variantText } from './ppe-worker-sizes';
 
 const held = (status: PpeWorkerItem['status'], expires_on: string | null) =>
   ({ status, last: { expires_on } }) as PpeWorkerItem;
@@ -51,6 +59,60 @@ describe('Issue PPE tick list', () => {
     expect(matchesItem(shoes, 'SHOE 42')).toBe(true);
     expect(matchesItem(shoes, '0079')).toBe(true);
     expect(matchesItem(shoes, 'helmet')).toBe(false);
+  });
+
+  describe('size per worker', () => {
+    const variant = (id: string, label: string, size: string) => ({
+      id,
+      label,
+      size,
+      colour: null,
+      erp_item_code: null,
+    });
+    const shoes: PpeItemOption = {
+      id: 'i',
+      name: 'Safety shoes',
+      validity_days: 180,
+      variants: [
+        variant('l42', 'Labour, 42', '42'),
+        variant('s42', 'Staff, 42', '42'),
+        variant('l43', 'Labour, 43', '43'),
+      ],
+    };
+    const worker = (last: { variant: string | null; size: string } | null) => ({
+      id: 'w',
+      employee_no: '13724',
+      full_name: 'Ali',
+      last: last && { ...last, label: last.size, issued_on: '2026-01-12' },
+    });
+    const row = (full_name: string, v: string, qty = 1): WorkerSize => ({
+      ...startSize(shoes, worker(null), qty),
+      full_name,
+      variant: v,
+    });
+
+    it('starts with the size the worker got last', () => {
+      expect(startSize(shoes, worker({ variant: 's42', size: '42' }), 2)).toMatchObject({
+        variant: 's42',
+        last: '42, 12-Jan-2026',
+        qty: 2,
+      });
+      expect(startSize(shoes, worker(null), 1)).toMatchObject({ variant: '', last: '' });
+    });
+
+    it('finds a size that is not on offer any more by its text, only when that is clear', () => {
+      expect(startSize(shoes, worker({ variant: 'old', size: '43' }), 1).variant).toBe('l43');
+      expect(startSize(shoes, worker({ variant: null, size: '42' }), 1).variant).toBe('');
+      const plain = { ...shoes, variants: [] };
+      expect(startSize(plain, worker({ variant: null, size: 'XL' }), 1).size).toBe('XL');
+    });
+
+    it('puts empty rows first, names them and adds up the sizes', () => {
+      const rows = [row('Ali', 'l42'), row('Sam', ''), row('Ehsan', 'l42', 2), row('Omar', 'l43')];
+      expect(emptyFirst(rows).map((r) => r.full_name)).toEqual(['Sam', 'Ali', 'Ehsan', 'Omar']);
+      expect(workerNames(rows, 2)).toBe('Ali (13724), Sam (13724) and 2 more');
+      expect(sizeTotals(shoes, rows)).toBe('Labour, 42 × 3; No size × 1; Labour, 43 × 1');
+    });
   });
 
   it('counts what several workers have of an item', () => {

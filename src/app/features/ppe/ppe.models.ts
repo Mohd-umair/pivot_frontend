@@ -304,6 +304,19 @@ export interface PpeHeldCount {
   readonly overdue: number;
 }
 
+/** A chosen worker and what they got last of one item; null = never. */
+export interface PpeWorkerLastSize {
+  readonly id: string;
+  readonly employee_no: string;
+  readonly full_name: string;
+  readonly last: {
+    readonly variant: string | null;
+    readonly label: string | null;
+    readonly size: string | null;
+    readonly issued_on: string;
+  } | null;
+}
+
 /** The same new PPE for one or more workers. */
 export interface PpeBulkIssuePayload {
   readonly employees: readonly string[];
@@ -318,6 +331,13 @@ export interface PpeBulkIssuePayload {
     readonly variant: string | null;
     readonly qty: number;
     readonly size: string | null;
+    /** Workers with their own colour / size and quantity instead of the line's. */
+    readonly workers?: readonly {
+      readonly employee: string;
+      readonly variant: string | null;
+      readonly size: string | null;
+      readonly qty: number;
+    }[];
   }[];
 }
 

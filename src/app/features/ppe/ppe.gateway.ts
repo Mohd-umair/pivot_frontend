@@ -10,6 +10,7 @@ import {
   PpeBulkIssuePayload,
   PpeBulkIssueResult,
   PpeHeldCount,
+  PpeWorkerLastSize,
   PpeWorkerIds,
   PpeWorkerPage,
   PpeAllotmentPage,
@@ -72,6 +73,11 @@ export abstract class PpeGateway {
   abstract workerFilters(): Observable<WorkerFilterOptions>;
   /** How many of these workers hold each item. */
   abstract held(employees: readonly string[]): Observable<readonly PpeHeldCount[]>;
+  /** The chosen workers with what each got last of this item. */
+  abstract lastSizes(
+    employees: readonly string[],
+    item: string,
+  ): Observable<readonly PpeWorkerLastSize[]>;
   /** The same PPE for one or more workers; all are saved, or none. */
   abstract giveToWorkers(issue: PpeBulkIssuePayload): Observable<PpeBulkIssueResult>;
   /** Each PPE item for one worker: status and when it was last given. */
@@ -231,6 +237,11 @@ export class HttpPpeGateway extends PpeGateway {
   workerFilters(): Observable<WorkerFilterOptions> {
     return this.http
       .get<Envelope<WorkerFilterOptions>>(this.url.to('ppe/workers/filters'))
+      .pipe(map((r) => r.data));
+  }
+  lastSizes(employees: readonly string[], item: string): Observable<readonly PpeWorkerLastSize[]> {
+    return this.http
+      .post<Envelope<PpeWorkerLastSize[]>>(this.url.to('ppe/workers/sizes'), { employees, item })
       .pipe(map((r) => r.data));
   }
   held(employees: readonly string[]): Observable<readonly PpeHeldCount[]> {

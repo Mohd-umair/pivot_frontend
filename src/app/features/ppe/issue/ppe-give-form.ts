@@ -46,24 +46,28 @@ import { EMPTY_HSE_OPTIONS, PpeItemOption } from '../../hse/hse.models';
 import { textOrNull } from '../../hse/profile/hse-base';
 import { PpeGateway } from '../ppe.gateway';
 import { PpeBulkIssueResult, PpeHeldCount, PpeStillValid, PpeWorkerItem } from '../ppe.models';
+import {
+  MAX_QTY,
+  PpeWorkerSizes,
+  WorkerSize,
+  emptyFirst,
+  hasNoSize,
+  startSize,
+  variantText,
+} from './ppe-worker-sizes';
 
 const MAX_LINES = 30;
-const MAX_QTY = 50;
 /** An item with more codes than this shows the first one and how many more there are. */
 const MAX_CODES = 3;
 
-/** One item to give: its colour / size and quantity. */
+/** One item to give: its colour / size and quantity, for everyone or (workers) per worker. */
 type Line = FormGroup<{
   item: FormControl<string>;
   variant: FormControl<string>;
   size: FormControl<string>;
   qty: FormControl<number>;
+  workers: FormControl<readonly WorkerSize[] | null>;
 }>;
-
-/** "Labour, 42 (010622010079)"; a colour / size without an ERP code has no brackets. */
-export function variantText(v: PpeItemOption['variants'][number]): string {
-  return v.erp_item_code ? `${v.label} (${v.erp_item_code})` : v.label;
-}
 
 /** The item's codes in brackets for next to its name (all = every code); '' when it has none. */
 export function itemCodes(item: PpeItemOption, all = false): string {
@@ -87,6 +91,22 @@ export function heldLabel(held: PpeWorkerItem | undefined): { text: string; tone
     default:
       return { text: 'Never given', tone: 'neutral' };
   }
+}
+
+/** "Ali (13724), Samuel (02391) and 4 more" */
+export function workerNames(rows: readonly WorkerSize[], max = 3): string {
+  const names = rows.slice(0, max).map((r) => `${r.full_name} (${r.employee_no})`);
+  return names.join(', ') + (rows.length > max ? ` and ${rows.length - max} more` : '');
+}
+
+/** "Labour, 42 × 12, Labour, 43 × 3": pieces per colour / size, for a last look before Save. */
+export function sizeTotals(item: PpeItemOption, rows: readonly WorkerSize[]): string {
+  const totals = new Map<string, number>();
+  for (const r of rows) {
+    const text = item.variants.find((v) => v.id === r.variant)?.label ?? (r.size || 'No size');
+    totals.set(text, (totals.get(text) ?? 0) + r.qty);
+  }
+  return [...totals].map(([text, n]) => `${text} × ${n}`).join('; ');
 }
 
 /** Same cap as the API (PpeBulkIssueRequest). */
@@ -131,7 +151,8 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
  * workers) is the page's own content. Step 2 lists every PPE item with what the
  * workers have of it; ticking one opens its colour / size and quantity, and an
  * item can be given in several colours or sizes. Step 3 is the reason and Save:
- * every worker gets all ticked items, as one PPE issue each. The steps on top
+ * every worker gets all ticked items, as one PPE issue each. For several workers
+ * an item has one size for everyone, or a list with a size per worker. The steps on top
  * can be opened in any order; Next and Save say what is missing.
  */
 @Component({
@@ -149,6 +170,7 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
     MatStepperModule,
     NgTemplateOutlet,
     Pill,
+    PpeWorkerSizes,
     ReactiveFormsModule,
     SelectSearch,
   ],
@@ -166,8 +188,8 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
           >
         } @else if (workers().length > 0) {
           <span
-            >For <strong>{{ workers().length }} workers</strong>. Each one gets everything you tick,
-            in the same colour / size and quantity.</span
+            >For <strong>{{ workers().length }} workers</strong>. Each one gets everything you
+            tick.</span
           >
         } @else {
           <span class="muted">No worker chosen yet</span>
@@ -279,10 +301,15 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
                   </div>
                   <div class="picks">
                     @for (line of picked; track line) {
+                      @let own = line.controls.workers.value;
                       <div class="pick" [formGroup]="line">
                         @if (p.variants.length > 0) {
                           <mat-form-field subscriptSizing="dynamic">
-                            <mat-label>Colour / size</mat-label>
+                            <mat-label>{{
+                              workers().length > 1 && picked.length === 1
+                                ? 'Size for everyone'
+                                : 'Colour / size'
+                            }}</mat-label>
                             <mat-select formControlName="variant">
                               @for (v of p.variants; track v.id) {
                                 <mat-option [value]="v.id">{{ variantText(v) }}</mat-option>
@@ -295,38 +322,42 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
                           </mat-form-field>
                         } @else {
                           <mat-form-field subscriptSizing="dynamic">
-                            <mat-label>Size (if any)</mat-label>
+                            <mat-label>{{
+                              workers().length > 1 ? 'Size for everyone (if any)' : 'Size (if any)'
+                            }}</mat-label>
                             <input matInput formControlName="size" maxlength="20" />
                             <mat-error appFieldError />
                           </mat-form-field>
                         }
-                        <div class="qty" role="group" [attr.aria-label]="'Quantity of ' + p.name">
-                          <button
-                            mat-icon-button
-                            type="button"
-                            aria-label="One less"
-                            [disabled]="line.controls.qty.value <= 1"
-                            (click)="addQty(line, -1)"
-                          >
-                            <mat-icon>remove</mat-icon>
-                          </button>
-                          <input
-                            type="number"
-                            min="1"
-                            [max]="maxQty"
-                            formControlName="qty"
-                            aria-label="Quantity"
-                          />
-                          <button
-                            mat-icon-button
-                            type="button"
-                            aria-label="One more"
-                            [disabled]="line.controls.qty.value >= maxQty"
-                            (click)="addQty(line, 1)"
-                          >
-                            <mat-icon>add</mat-icon>
-                          </button>
-                        </div>
+                        @if (!own) {
+                          <div class="qty" role="group" [attr.aria-label]="'Quantity of ' + p.name">
+                            <button
+                              mat-icon-button
+                              type="button"
+                              aria-label="One less"
+                              [disabled]="line.controls.qty.value <= 1"
+                              (click)="addQty(line, -1)"
+                            >
+                              <mat-icon>remove</mat-icon>
+                            </button>
+                            <input
+                              type="number"
+                              min="1"
+                              [max]="maxQty"
+                              formControlName="qty"
+                              aria-label="Quantity"
+                            />
+                            <button
+                              mat-icon-button
+                              type="button"
+                              aria-label="One more"
+                              [disabled]="line.controls.qty.value >= maxQty"
+                              (click)="addQty(line, 1)"
+                            >
+                              <mat-icon>add</mat-icon>
+                            </button>
+                          </div>
+                        }
                         @if (picked.length > 1) {
                           <button
                             mat-icon-button
@@ -344,14 +375,62 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
                           [control]="line.controls.qty"
                         />
                       </div>
+                      @if (own) {
+                        <div class="own">
+                          @if (empty(own); as n) {
+                            <span>{{ n }} of {{ own.length }} workers have no size yet.</span>
+                            @if (line.controls.variant.value || line.controls.size.value) {
+                              <button mat-stroked-button type="button" (click)="fillEmpty(line)">
+                                Fill empty sizes with {{ sizeOf(line, p) }}
+                              </button>
+                            }
+                          } @else {
+                            <span class="muted">Every worker has a size.</span>
+                          }
+                          <button mat-button type="button" (click)="sameForAll(line)">
+                            Same size for everyone
+                          </button>
+                        </div>
+                        <mat-error
+                          class="wide"
+                          appFieldError
+                          [messages]="{ missing: 'Choose a size for the workers marked in red.' }"
+                          [control]="line.controls.workers"
+                        />
+                      } @else if (
+                        workers().length > 1 && picked.length === 1 && p.variants.length !== 1
+                      ) {
+                        <button
+                          mat-button
+                          type="button"
+                          [disabled]="loadingSizes()"
+                          (click)="sizePerWorker(line)"
+                        >
+                          <mat-icon>straighten</mat-icon>
+                          Set size per worker
+                        </button>
+                      }
                     }
-                    @if (picked.length > 0 && p.variants.length !== 1 && !full()) {
+                    @if (
+                      picked.length > 0 &&
+                      p.variants.length !== 1 &&
+                      !full() &&
+                      !picked[0].controls.workers.value
+                    ) {
                       <button mat-button type="button" (click)="add(p)">
                         <mat-icon>add</mat-icon>
                         {{ p.variants.length > 0 ? 'Another colour / size' : 'Another size' }}
                       </button>
                     }
                   </div>
+                  @if (picked[0]?.controls?.workers?.value; as own) {
+                    <app-ppe-worker-sizes
+                      [item]="p"
+                      [rows]="own"
+                      (rowsChange)="picked[0].controls.workers.setValue($event)"
+                      [showMissing]="picked[0].controls.workers.touched"
+                    />
+                  }
                 </li>
               }
             </ul>
@@ -372,7 +451,7 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
             <ul class="summary" aria-label="Items to give">
               @for (row of summary(); track $index) {
                 <li>
-                  <strong>{{ row.name }}</strong> {{ row.detail }} × {{ row.qty }}
+                  <strong>{{ row.name }}</strong> {{ row.detail }}
                 </li>
               }
             </ul>
@@ -606,6 +685,16 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
     .qty input::-webkit-inner-spin-button {
       appearance: none;
     }
+    .own {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 12px;
+    }
+    app-ppe-worker-sizes {
+      grid-column: 2 / -1;
+      margin: 4px 0 8px;
+    }
     .details {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -625,6 +714,9 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
       }
     }
     @media (max-width: 600px) {
+      app-ppe-worker-sizes {
+        grid-column: 1 / -1;
+      }
       .pick {
         grid-template-columns: auto 1fr;
       }
@@ -657,6 +749,7 @@ export class PpeGiveForm {
   /** Workers the API said still hold a valid item: the user chooses to skip or give. */
   protected readonly stillValid = signal<readonly PpeStillValid[]>([]);
   protected readonly maxNames = 8;
+  protected readonly loadingSizes = signal(false);
   protected readonly itemText = signal('');
   protected readonly show = signal<'all' | 'ticked' | 'needed'>('all');
   protected readonly STEP = STEP;
@@ -713,8 +806,10 @@ export class PpeGiveForm {
       const variant = item?.variants.find((v) => v.id === l.variant);
       return {
         name: item?.name ?? '',
-        detail: variant ? variantText(variant) : (l.size ?? ''),
-        qty: l.qty ?? 1,
+        detail:
+          item && l.workers
+            ? `size per worker: ${sizeTotals(item, l.workers)}`
+            : `${variant ? variantText(variant) : (l.size ?? '')} × ${l.qty ?? 1}`,
       };
     }),
   );
@@ -738,6 +833,13 @@ export class PpeGiveForm {
         this.error.set(null);
       });
     });
+
+    // Back at the items with other workers: the size lists follow the ticked workers.
+    const choosing = computed(() => this.step() === STEP.worker);
+    effect(() => {
+      this.workers();
+      if (!choosing()) untracked(() => this.syncSizes());
+    });
   }
 
   protected goTo(step: number): void {
@@ -749,6 +851,7 @@ export class PpeGiveForm {
     const step = this.step();
     if (step === STEP.items) this.lines.markAllAsTouched();
     const problem = step === STEP.worker ? this.workerProblem() : this.itemsProblem();
+    if (problem && step === STEP.items) this.showMissingSizes();
     this.error.set(problem);
     if (problem && step === STEP.items) this.showAll(); // the item may be filtered out
     if (!problem) this.goTo(step + 1);
@@ -771,6 +874,16 @@ export class PpeGiveForm {
 
   private itemsProblem(): string | null {
     if (this.lines.length === 0) return 'Tick at least one item.';
+    const other = this.outOfStep();
+    if (other.length > 0) {
+      this.syncSizes();
+      return `Loading the workers of: ${this.names((l) => other.includes(l))}. Try again in a moment.`;
+    }
+    const noSize = this.lines.controls.find((l) => l.controls.workers.hasError('missing'));
+    if (noSize) {
+      const rows = (noSize.controls.workers.value ?? []).filter(hasNoSize);
+      return `Choose a size of ${this.names((l) => l === noSize)} for: ${workerNames(rows)}.`;
+    }
     return this.lines.invalid
       ? `Check the colour / size and quantity of: ${this.names((l) => l.invalid)}.`
       : null;
@@ -843,6 +956,104 @@ export class PpeGiveForm {
     qty.setValue(Math.min(MAX_QTY, Math.max(1, (Number(qty.value) || 1) + step)));
   }
 
+  protected empty(rows: readonly WorkerSize[]): number {
+    return rows.filter(hasNoSize).length;
+  }
+
+  /** The size for everyone, in words. */
+  protected sizeOf(line: Line, item: PpeItemOption): string {
+    const { variant, size } = line.controls;
+    return item.variants.find((v) => v.id === variant.value)?.label ?? size.value;
+  }
+
+  /** Opens the list with a size per worker: the one they got last, or empty. */
+  protected sizePerWorker(line: Line): void {
+    const item = this.itemOf(line);
+    const ids = this.workers();
+    if (!item || this.loadingSizes()) return;
+    this.loadingSizes.set(true);
+    this.ppe.lastSizes(ids, item.id).subscribe({
+      next: (workers) => {
+        this.loadingSizes.set(false);
+        if (ids !== this.workers()) return this.syncSizes(); // others were ticked meanwhile
+        const kept = new Map(line.controls.workers.value?.map((r) => [r.id, r]));
+        const rows = workers.map(
+          (w) => kept.get(w.id) ?? startSize(item, w, Number(line.controls.qty.value) || 1),
+        );
+        this.setSizes(line, emptyFirst(rows));
+        this.syncSizes(); // the next list, if any
+      },
+      error: (err: unknown) => {
+        this.loadingSizes.set(false);
+        this.error.set(apiErrorMessage(err, 'Could not load the workers.'));
+      },
+    });
+  }
+
+  /** Closes the list: the line's own colour / size and quantity count again. */
+  protected sameForAll(line: Line): void {
+    this.setSizes(line, null);
+  }
+
+  /** The size for everyone, for the workers who have none yet. */
+  protected fillEmpty(line: Line): void {
+    const { variant, size, workers } = line.controls;
+    workers.setValue(
+      (workers.value ?? []).map((r) =>
+        hasNoSize(r) ? { ...r, variant: variant.value, size: size.value.trim() } : r,
+      ),
+    );
+  }
+
+  private setSizes(line: Line, rows: readonly WorkerSize[] | null): void {
+    const { variant, workers } = line.controls;
+    const choose = (this.itemOf(line)?.variants.length ?? 0) > 0;
+    // With a list, the size for everyone is only a help to fill it.
+    variant.setValidators(choose && !rows ? Validators.required : null);
+    variant.updateValueAndValidity({ emitEvent: false });
+    workers.setValidators(
+      choose ? (c) => ((c.value ?? []).some(hasNoSize) ? { missing: true } : null) : null,
+    );
+    workers.markAsUntouched();
+    workers.setValue(rows);
+  }
+
+  /** Lines whose size list is not for exactly the ticked workers. */
+  private outOfStep(): Line[] {
+    const ids = new Set(this.workers());
+    return this.lines.controls.filter((l) => {
+      const rows = l.controls.workers.value;
+      return rows !== null && (rows.length !== ids.size || rows.some((r) => !ids.has(r.id)));
+    });
+  }
+
+  /** Other workers were ticked: sizes already chosen stay, new workers are added. */
+  private syncSizes(): void {
+    const line = this.outOfStep()[0];
+    const ids = this.workers();
+    if (!line || ids.length === 0) return;
+    if (ids.length > 1) return this.sizePerWorker(line);
+    // One worker left: an ordinary line again, with that worker's size.
+    const row = line.controls.workers.value?.find((r) => r.id === ids[0]);
+    if (row) line.patchValue({ variant: row.variant, size: row.size, qty: row.qty });
+    this.sameForAll(line);
+    this.syncSizes();
+  }
+
+  /** The workers without a size come first in their list. */
+  private showMissingSizes(): void {
+    for (const { controls } of this.lines.controls) {
+      if (controls.workers.hasError('missing')) {
+        // No event: that would clear the message about them.
+        controls.workers.setValue(emptyFirst(controls.workers.value ?? []), { emitEvent: false });
+      }
+    }
+  }
+
+  private itemOf(line: Line): PpeItemOption | undefined {
+    return this.options().ppe_items.find((i) => i.id === line.controls.item.value);
+  }
+
   private newLine(item: PpeItemOption): Line {
     const only = item.variants.length === 1 ? item.variants[0].id : ''; // nothing to choose
     return this.fb.group({
@@ -850,6 +1061,7 @@ export class PpeGiveForm {
       variant: [only, item.variants.length > 0 ? Validators.required : []],
       size: '',
       qty: [1, [Validators.required, Validators.min(1), Validators.max(MAX_QTY)]],
+      workers: [null as readonly WorkerSize[] | null],
     });
   }
 
@@ -868,7 +1080,10 @@ export class PpeGiveForm {
     this.form.markAllAsTouched();
     const noWorker = this.workerProblem();
     const problem = noWorker ?? this.itemsProblem();
-    if (problem) this.goTo(noWorker ? STEP.worker : STEP.items);
+    if (problem) {
+      this.goTo(noWorker ? STEP.worker : STEP.items);
+      this.showMissingSizes();
+    }
     this.error.set(problem);
     if (problem || this.form.invalid || this.saving()) return;
     if (this.stillValid().length > 0 && !this.form.controls.still_valid.value) {
@@ -891,6 +1106,20 @@ export class PpeGiveForm {
         items: v.items.map((l) => {
           const item = this.options().ppe_items.find((i) => i.id === l.item);
           const variant = item?.variants.find((x) => x.id === l.variant) ?? null;
+          if (l.workers) {
+            return {
+              item: l.item,
+              variant: null,
+              qty: 1,
+              size: null,
+              workers: l.workers.map((r) => ({
+                employee: r.id,
+                variant: r.variant || null,
+                size: textOrNull(r.size),
+                qty: r.qty,
+              })),
+            };
+          }
           return {
             item: l.item,
             variant: variant?.id ?? null,
