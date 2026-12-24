@@ -241,13 +241,13 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
                   (input)="itemText.set($any($event.target).value)"
                 />
               </mat-form-field>
-              <mat-form-field class="show" subscriptSizing="dynamic">
-                <mat-label>Show</mat-label>
+              <mat-form-field subscriptSizing="dynamic">
+                <mat-label>Which items to show</mat-label>
                 <mat-select [value]="show()" (selectionChange)="show.set($event.value)">
                   <mat-option value="all">All items</mat-option>
-                  <mat-option value="ticked">Ticked items</mat-option>
+                  <mat-option value="ticked">Only items I ticked</mat-option>
                   <mat-option value="needed" [disabled]="workers().length === 0"
-                    >Expired, due soon or never given</mat-option
+                    >Only items they need (expired, due soon or never given)</mat-option
                   >
                 </mat-select>
               </mat-form-field>
@@ -536,22 +536,20 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
   `,
   styles: `
     .find {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 12px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 12px;
       margin: 12px 0 8px;
     }
     .for mat-icon {
       flex: none;
     }
     .find mat-form-field {
-      flex: 0 1 320px;
       --mat-form-field-container-height: 40px;
       --mat-form-field-container-vertical-padding: 8px;
     }
-    .find .show {
-      flex-basis: 280px;
+    .find button {
+      justify-self: start;
     }
     .held {
       display: flex;
@@ -714,6 +712,9 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
       }
     }
     @media (max-width: 600px) {
+      .find {
+        grid-template-columns: minmax(0, 1fr);
+      }
       app-ppe-worker-sizes {
         grid-column: 1 / -1;
       }
