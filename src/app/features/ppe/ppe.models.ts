@@ -1,3 +1,4 @@
+import { EmployeeRow, PageMeta } from '../employees/employees.models';
 import { PpeIssue } from '../hse/hse.models';
 
 /** Mirrors the backend's PpeItemResource / PpeItemVariantResource (snake_case, ULID ids). */
@@ -281,6 +282,77 @@ export interface PpeKitPayload {
 
 /** One PPE item for one worker; mirrors PpeWorkerStatusResource. */
 export type PpeStatus = 'valid' | 'due_soon' | 'overdue' | 'missing';
+
+/** One page of the workers the user may give PPE to. */
+export interface PpeWorkerPage {
+  readonly data: readonly EmployeeRow[];
+  readonly meta: PageMeta;
+}
+
+/** "Select all": the first `limit` matching worker ids, and how many match in all. */
+export interface PpeWorkerIds {
+  readonly ids: readonly string[];
+  readonly total: number;
+  readonly limit: number;
+}
+
+/** How many of the chosen workers hold an item; the others were never given it. */
+export interface PpeHeldCount {
+  readonly item: string;
+  readonly valid: number;
+  readonly due_soon: number;
+  readonly overdue: number;
+}
+
+/** A chosen worker and what they got last of one item; null = never. */
+export interface PpeWorkerLastSize {
+  readonly id: string;
+  readonly employee_no: string;
+  readonly full_name: string;
+  readonly last: {
+    readonly variant: string | null;
+    readonly label: string | null;
+    readonly size: string | null;
+    readonly issued_on: string;
+  } | null;
+}
+
+/** The same new PPE for one or more workers. */
+export interface PpeBulkIssuePayload {
+  readonly employees: readonly string[];
+  readonly issued_on: string;
+  readonly reason: string;
+  readonly deduction_amount: number | null;
+  readonly remarks: string | null;
+  /** For workers who still hold a valid item; null = the API asks (422 with `still_valid`). */
+  readonly still_valid: 'skip' | 'give' | null;
+  readonly items: readonly {
+    readonly item: string;
+    readonly variant: string | null;
+    readonly qty: number;
+    readonly size: string | null;
+    /** Workers with their own colour / size and quantity instead of the line's. */
+    readonly workers?: readonly {
+      readonly employee: string;
+      readonly variant: string | null;
+      readonly size: string | null;
+      readonly qty: number;
+    }[];
+  }[];
+}
+
+export interface PpeBulkIssueResult {
+  readonly workers: number;
+  /** Workers who got nothing because they still hold all of it. */
+  readonly skipped: number;
+}
+
+/** A chosen worker who still holds something, from the 422 answer. */
+export interface PpeStillValid {
+  readonly employee_no: string;
+  readonly full_name: string;
+  readonly items: readonly { readonly name: string; readonly valid_until: string }[];
+}
 
 export interface PpeWorkerItem {
   readonly item: {

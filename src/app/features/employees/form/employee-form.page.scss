@@ -1,75 +1,6 @@
-/* Full-width wizard: steps across the top, content fills the page, actions stay in view. */
-.wizard {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  min-height: calc(100dvh - 220px);
-  padding: 0;
-  overflow: visible;
-}
-.wizard mat-stepper {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  background: transparent;
-}
-
-/* Step header: one row across the page, kept visible while scrolling long steps. */
-:host ::ng-deep .wizard .mat-horizontal-stepper-header-container {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  padding: 8px 16px 0;
-  border-bottom: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 8px 8px 0 0;
-  background: var(--mat-sys-surface);
-}
-:host ::ng-deep .wizard .mat-horizontal-stepper-wrapper {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-:host ::ng-deep .wizard .mat-horizontal-stepper-header-container {
-  flex: none;
-}
-:host ::ng-deep .wizard .mat-horizontal-content-container {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  padding: 24px 24px 0;
-}
-/* The open step fills the height, so its actions sit at the bottom of the card. */
-:host ::ng-deep .wizard .mat-horizontal-stepper-content-current {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-
 /* Document copy: a compact drop zone, not a full-width banner. */
 .repeat app-file-upload.single {
   max-width: 560px;
-}
-
-/* Narrow screens: keep the numbered dots, show only the current step's label. */
-@media (max-width: 700px) {
-  :host ::ng-deep .wizard .mat-step-header:not([aria-selected='true']) .mat-step-label {
-    display: none;
-  }
-  :host ::ng-deep .wizard .mat-step-header[aria-selected='true'] .mat-step-label {
-    min-width: 120px;
-    white-space: normal;
-    text-align: center;
-  }
-  :host ::ng-deep .wizard .mat-step-text-label {
-    white-space: normal;
-    overflow: visible;
-  }
-  :host ::ng-deep .wizard .mat-horizontal-stepper-header-container {
-    padding: 4px 0 0;
-  }
-  :host ::ng-deep .wizard .mat-horizontal-content-container {
-    padding: 16px 16px 0;
-  }
 }
 
 .fields {
@@ -130,27 +61,8 @@
   margin-bottom: 8px;
 }
 
-/* Back / Next / Save: pinned to the bottom of the screen while the step is long. */
-.step-actions {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin: auto -24px 0;
-  padding: 12px 24px;
-  border-top: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 0 0 8px 8px;
-  background: var(--mat-sys-surface);
-}
 @media (max-width: 700px) {
   .passport-copies {
     grid-template-columns: 1fr;
-  }
-
-  .step-actions {
-    margin: auto -16px 0;
-    padding: 12px 16px;
   }
 }

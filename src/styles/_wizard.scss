@@ -1,0 +1,98 @@
+/*
+ * Pages that work as a horizontal wizard (Add employee, Issue PPE):
+ * <div class="panel wizard"><mat-stepper>, each step ending in .step-actions.
+ */
+/* Full-width wizard: steps across the top, content fills the page, actions stay in view. */
+.wizard {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: calc(100dvh - 220px);
+  padding: 0;
+  overflow: visible;
+}
+.wizard mat-stepper {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: transparent;
+}
+
+/* Step header: one row across the page, kept visible while scrolling long steps. */
+.wizard .mat-horizontal-stepper-header-container {
+  position: sticky;
+  top: 64px; /* below the top bar */
+  z-index: 2;
+  padding: 8px 16px 0;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 8px 8px 0 0;
+  background: var(--mat-sys-surface);
+}
+.wizard .mat-horizontal-stepper-wrapper {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.wizard .mat-horizontal-stepper-header-container {
+  flex: none;
+}
+.wizard .mat-horizontal-content-container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 24px 0;
+}
+/* Not hidden: that would stop .step-actions from sticking to the bottom of the screen. */
+.wizard .mat-horizontal-content-container,
+.wizard .mat-horizontal-stepper-content {
+  overflow: clip;
+}
+/* The open step fills the height, so its actions sit at the bottom of the card. */
+.wizard .mat-horizontal-stepper-content-current {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Narrow screens: keep the numbered dots, show only the current step's label. */
+@media (max-width: 700px) {
+  .wizard .mat-step-header:not([aria-selected='true']) .mat-step-label {
+    display: none;
+  }
+  .wizard .mat-step-header[aria-selected='true'] .mat-step-label {
+    min-width: 120px;
+    white-space: normal;
+    text-align: center;
+  }
+  .wizard .mat-step-text-label {
+    white-space: normal;
+    overflow: visible;
+  }
+  .wizard .mat-horizontal-stepper-header-container {
+    padding: 4px 0 0;
+  }
+  .wizard .mat-horizontal-content-container {
+    padding: 16px 16px 0;
+  }
+}
+
+/* Back / Next / Save: pinned to the bottom of the screen while the step is long. */
+.step-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: auto -24px 0;
+  padding: 12px 24px;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 0 0 8px 8px;
+  background: var(--mat-sys-surface);
+}
+@media (max-width: 700px) {
+  .step-actions {
+    margin: auto -16px 0;
+    padding: 12px 16px;
+  }
+}

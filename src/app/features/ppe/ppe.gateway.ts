@@ -3,9 +3,16 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, from, map, switchMap, throwError } from 'rxjs';
 
 import { ApiUrl } from '../../core/http/api-url';
+import { WorkerFilterOptions, WorkerFilterValue } from '../../shared/employee/worker-filters';
 import { DownloadedFile, fileNameFrom, withJsonBody } from '../reports/reports.gateway';
 import {
   PpeAllotment,
+  PpeBulkIssuePayload,
+  PpeBulkIssueResult,
+  PpeHeldCount,
+  PpeWorkerLastSize,
+  PpeWorkerIds,
+  PpeWorkerPage,
   PpeAllotmentPage,
   PpeAllotmentPayload,
   PpeImport,
@@ -56,6 +63,23 @@ export abstract class PpeGateway {
   abstract createKit(kit: PpeKitPayload): Observable<PpeKit>;
   abstract updateKit(id: string, kit: Partial<PpeKitPayload>): Observable<PpeKit>;
   abstract removeKit(id: string): Observable<void>;
+  /** Workers the user may give PPE to. */
+  abstract workers(
+    filters: WorkerFilterValue,
+    page: number,
+    perPage: number,
+  ): Observable<PpeWorkerPage>;
+  abstract workerIds(filters: WorkerFilterValue): Observable<PpeWorkerIds>;
+  abstract workerFilters(): Observable<WorkerFilterOptions>;
+  /** How many of these workers hold each item. */
+  abstract held(employees: readonly string[]): Observable<readonly PpeHeldCount[]>;
+  /** The chosen workers with what each got last of this item. */
+  abstract lastSizes(
+    employees: readonly string[],
+    item: string,
+  ): Observable<readonly PpeWorkerLastSize[]>;
+  /** The same PPE for one or more workers; all are saved, or none. */
+  abstract giveToWorkers(issue: PpeBulkIssuePayload): Observable<PpeBulkIssueResult>;
   /** Each PPE item for one worker: status and when it was last given. */
   abstract workerStatus(employeeId: string): Observable<readonly PpeWorkerItem[]>;
   /** Every item given, newest first, with totals for the same filters. */
@@ -198,6 +222,37 @@ export class HttpPpeGateway extends PpeGateway {
   }
   removeKit(id: string): Observable<void> {
     return this.http.delete<unknown>(this.kitPath(id)).pipe(map(() => undefined));
+  }
+  workers(filters: WorkerFilterValue, page: number, perPage: number): Observable<PpeWorkerPage> {
+    const params = workerParams(filters).set('page', page).set('per_page', perPage);
+    return this.http.get<PpeWorkerPage>(this.url.to('ppe/workers'), { params });
+  }
+  workerIds(filters: WorkerFilterValue): Observable<PpeWorkerIds> {
+    return this.http
+      .get<Envelope<PpeWorkerIds>>(this.url.to('ppe/workers/ids'), {
+        params: workerParams(filters),
+      })
+      .pipe(map((r) => r.data));
+  }
+  workerFilters(): Observable<WorkerFilterOptions> {
+    return this.http
+      .get<Envelope<WorkerFilterOptions>>(this.url.to('ppe/workers/filters'))
+      .pipe(map((r) => r.data));
+  }
+  lastSizes(employees: readonly string[], item: string): Observable<readonly PpeWorkerLastSize[]> {
+    return this.http
+      .post<Envelope<PpeWorkerLastSize[]>>(this.url.to('ppe/workers/sizes'), { employees, item })
+      .pipe(map((r) => r.data));
+  }
+  held(employees: readonly string[]): Observable<readonly PpeHeldCount[]> {
+    return this.http
+      .post<Envelope<PpeHeldCount[]>>(this.url.to('ppe/workers/held'), { employees })
+      .pipe(map((r) => r.data));
+  }
+  giveToWorkers(issue: PpeBulkIssuePayload): Observable<PpeBulkIssueResult> {
+    return this.http
+      .post<Envelope<PpeBulkIssueResult>>(this.url.to('ppe/bulk-issues'), issue)
+      .pipe(map((r) => r.data));
   }
   workerStatus(employeeId: string): Observable<readonly PpeWorkerItem[]> {
     return this.http
@@ -428,6 +483,17 @@ function registerParams(query: PpeRegisterQuery): HttpParams {
   if (search !== '') params = params.set('search', search);
   if (query.deductions_only) params = params.set('deductions_only', 1);
   if (query.workers) params = params.set('workers', query.workers);
+  return params;
+}
+
+/** Only the filters that are set. */
+function workerParams(f: WorkerFilterValue): HttpParams {
+  let params = new HttpParams();
+  for (const key of ['employee_no', 'name', 'contract_type', 'project'] as const) {
+    const value = f[key]?.trim();
+    if (value) params = params.set(key, value);
+  }
+  for (const id of f.position) params = params.append('position[]', id);
   return params;
 }
 
