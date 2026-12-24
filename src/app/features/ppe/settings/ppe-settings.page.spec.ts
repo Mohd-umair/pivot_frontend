@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { PpeItem, PpeItemVariant } from '../ppe.models';
-import { searchVariants } from './ppe-settings.page';
+import { itemSavedMessage, searchVariants } from './ppe-settings.page';
 
 const variant = (id: string, over: Partial<PpeItemVariant>): PpeItemVariant => ({
   id,
@@ -46,5 +46,13 @@ describe('PPE items search', () => {
   it('hides an item when one of the words is not found', () => {
     expect(ids('helmet')).toBeNull();
     expect(ids('black 42')).toBeNull();
+  });
+});
+
+describe('PPE item saved message', () => {
+  it('says how many items already given got a new expiry date', () => {
+    expect(itemSavedMessage({ ...shoes, given_updated: 0 })).toBe('Item saved');
+    expect(itemSavedMessage({ ...shoes, given_updated: 1 })).toContain('for 1 item already given');
+    expect(itemSavedMessage({ ...shoes, given_updated: 120 })).toContain('for 120 items');
   });
 });

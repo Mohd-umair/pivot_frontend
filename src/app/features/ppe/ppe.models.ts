@@ -47,6 +47,16 @@ export interface PpeItemPayload {
   readonly is_active: boolean;
 }
 
+/** A change to an item; PPE already given keeps its expiry date unless apply_to_given. */
+export interface PpeItemChange extends Partial<PpeItemPayload> {
+  readonly apply_to_given?: boolean;
+}
+
+export interface SavedPpeItem extends PpeItem {
+  /** PPE already given whose expiry date changed. */
+  readonly given_updated: number;
+}
+
 export interface PpeVariantPayload {
   readonly colour: string | null;
   readonly size: string | null;
