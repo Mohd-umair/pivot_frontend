@@ -14,12 +14,15 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { debounceTime } from 'rxjs';
 
+import { CONTRACT_LABELS, ContractType } from './employee-status';
 import { ProjectLabelPipe } from '../util/project-label';
 
 /** What the filter row holds; the API does the filtering, over every page. */
 export interface WorkerFilterValue {
   readonly employee_no: string;
   readonly name: string;
+  /** Labour or Staff; only on lists that show this filter (`types`). */
+  readonly contract_type?: ContractType | null;
   /** Position ids; empty = every position. */
   readonly position: readonly string[];
   /** Project id; null = every project the user can see. */
@@ -46,11 +49,18 @@ export interface WorkerFilterOptions {
 export const EMPTY_WORKER_FILTER_OPTIONS: WorkerFilterOptions = { projects: [], positions: [] };
 
 export function hasWorkerFilters(f: WorkerFilterValue): boolean {
-  return !!f.employee_no.trim() || !!f.name.trim() || f.position.length > 0 || !!f.project;
+  return (
+    !!f.employee_no.trim() ||
+    !!f.name.trim() ||
+    !!f.contract_type ||
+    f.position.length > 0 ||
+    !!f.project
+  );
 }
 
 /**
- * Filter row for lists of workers: employee no, name, position and project.
+ * Filter row for lists of workers: employee no, name, position and project,
+ * and employee type where the list asks for it.
  * Typed text is passed on after a short pause; the dropdowns at once.
  */
 @Component({
@@ -86,6 +96,20 @@ export function hasWorkerFilters(f: WorkerFilterValue): boolean {
         (input)="name.set($any($event.target).value)"
       />
     </mat-form-field>
+    @if (types()) {
+      <mat-form-field subscriptSizing="dynamic">
+        <mat-label>Employee type</mat-label>
+        <mat-select
+          [value]="value().contract_type ?? null"
+          (selectionChange)="patch({ contract_type: $event.value })"
+        >
+          <mat-option [value]="null">All types</mat-option>
+          @for (t of contractTypes; track t[0]) {
+            <mat-option [value]="t[0]">{{ t[1] }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    }
     <mat-form-field class="wide" subscriptSizing="dynamic">
       <mat-label>Position</mat-label>
       <mat-select
@@ -123,8 +147,8 @@ export function hasWorkerFilters(f: WorkerFilterValue): boolean {
       margin-bottom: 16px;
     }
     mat-form-field {
-      flex: 0 1 160px;
-      min-width: 140px;
+      flex: 0 1 180px;
+      min-width: 180px;
       --mat-form-field-container-height: 40px;
       --mat-form-field-container-vertical-padding: 8px;
     }
@@ -142,7 +166,11 @@ export function hasWorkerFilters(f: WorkerFilterValue): boolean {
 })
 export class WorkerFilters {
   readonly options = input<WorkerFilterOptions>(EMPTY_WORKER_FILTER_OPTIONS);
+  /** Also filter on employee type (Labour / Staff). */
+  readonly types = input(false);
   readonly value = model<WorkerFilterValue>(NO_WORKER_FILTERS);
+
+  protected readonly contractTypes = Object.entries(CONTRACT_LABELS);
 
   // Text as typed. It follows `value` only when that text itself changes there.
   private readonly savedNo = computed(() => this.value().employee_no);

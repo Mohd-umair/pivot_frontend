@@ -1,4 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { STEPPER_GLOBAL_OPTIONS, StepperSelectionEvent } from '@angular/cdk/stepper';
 import {
   ChangeDetectionStrategy,
@@ -11,6 +12,7 @@ import {
   model,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -27,6 +29,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatRadioModule } from '@angular/material/radio';
 import { MatSelectModule } from '@angular/material/select';
 import { MatStepper, MatStepperModule } from '@angular/material/stepper';
 import { catchError, of } from 'rxjs';
@@ -41,7 +44,8 @@ import { Employee } from '../../employees/employees.models';
 import { HseGateway } from '../../hse/hse.gateway';
 import { EMPTY_HSE_OPTIONS, PpeItemOption } from '../../hse/hse.models';
 import { textOrNull } from '../../hse/profile/hse-base';
-import { PpeWorkerItem } from '../ppe.models';
+import { PpeGateway } from '../ppe.gateway';
+import { PpeBulkIssueResult, PpeHeldCount, PpeStillValid, PpeWorkerItem } from '../ppe.models';
 
 const MAX_LINES = 30;
 const MAX_QTY = 50;
@@ -85,16 +89,50 @@ export function heldLabel(held: PpeWorkerItem | undefined): { text: string; tone
   }
 }
 
+/** Same cap as the API (PpeBulkIssueRequest). */
+export const MAX_WORKERS = 500;
+
+/** Every word typed is in the item's name, or in the code, colour or size of one of its variants. */
+export function matchesItem(item: PpeItemOption, text: string): boolean {
+  const all = [item.name, ...item.variants.map(variantText)].join(' ').toLowerCase();
+  return text
+    .toLowerCase()
+    .split(/\s+/)
+    .every((word) => all.includes(word));
+}
+
+/** What several workers have of one item, one coloured label per state that occurs. */
+export function heldCountLabels(
+  held: PpeHeldCount | undefined,
+  workers: number,
+): { text: string; tone: Tone }[] {
+  const { valid = 0, due_soon = 0, overdue = 0 } = held ?? {};
+  const never = Math.max(0, workers - valid - due_soon - overdue);
+  const labels: [number, string, Tone][] = [
+    [valid, 'valid', 'success'],
+    [due_soon, 'due soon', 'warning'],
+    [overdue, 'expired', 'danger'],
+    [never, 'never given', 'neutral'],
+  ];
+  return labels.filter(([n]) => n > 0).map(([n, text, tone]) => ({ text: `${n} ${text}`, tone }));
+}
+
+/** The workers in a 422 answer that asks what to do with items that are still valid. */
+function stillValidWorkers(err: unknown): readonly PpeStillValid[] {
+  const body = err instanceof HttpErrorResponse && err.status === 422 ? err.error : null;
+  return (body as { still_valid?: readonly PpeStillValid[] } | null)?.still_valid ?? [];
+}
+
 /** The wizard's steps, in order. */
 export const STEP = { worker: 0, items: 1, save: 2 } as const;
 
 /**
- * The Issue PPE wizard, one step on screen at a time. Step 1 (choosing the
- * worker) is the page's own content. Step 2 lists every PPE item with what the
- * worker has of it; ticking one opens its colour / size and quantity, and an
+ * The Issue PPE wizard, one step on screen at a time. Step 1 (ticking the
+ * workers) is the page's own content. Step 2 lists every PPE item with what the
+ * workers have of it; ticking one opens its colour / size and quantity, and an
  * item can be given in several colours or sizes. Step 3 is the reason and Save:
- * all ticked items become one PPE issue. The steps on top can be opened in any
- * order; Next and Save say what is missing.
+ * every worker gets all ticked items, as one PPE issue each. The steps on top
+ * can be opened in any order; Next and Save say what is missing.
  */
 @Component({
   selector: 'app-ppe-give-form',
@@ -106,6 +144,7 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    MatRadioModule,
     MatSelectModule,
     MatStepperModule,
     NgTemplateOutlet,
@@ -124,6 +163,11 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
         @if (employee(); as e) {
           <span
             >For <strong>{{ e.full_name }}</strong> ({{ e.employee_no }})</span
+          >
+        } @else if (workers().length > 0) {
+          <span
+            >For <strong>{{ workers().length }} workers</strong>. Each one gets everything you tick,
+            in the same colour / size and quantity.</span
           >
         } @else {
           <span class="muted">No worker chosen yet</span>
@@ -150,7 +194,7 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
       >
         <!-- The open step shows its number, not a pencil; finished ones show a tick. -->
         <ng-template matStepperIcon="edit" let-index="index">{{ index + 1 }}</ng-template>
-        <mat-step label="Worker" [completed]="!!employee()">
+        <mat-step label="Workers" [completed]="workers().length > 0">
           <ng-content />
           <div class="step-actions">
             <ng-container [ngTemplateOutlet]="problem" />
@@ -158,14 +202,40 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
           </div>
         </mat-step>
 
-        <mat-step
-          [label]="canGive() ? 'Items' : 'What they have'"
-          [completed]="lineValues().length > 0 && lines.valid"
-        >
+        <mat-step label="Items" [completed]="lineValues().length > 0 && lines.valid">
           <ng-container [ngTemplateOutlet]="forWorker" />
           @if (options().ppe_items.length === 0) {
             <p class="empty">No PPE items are set up yet.</p>
           } @else {
+            <div class="find" role="search" aria-label="Filter items">
+              <mat-form-field subscriptSizing="dynamic">
+                <mat-icon matPrefix aria-hidden="true">search</mat-icon>
+                <mat-label>Search item, code, colour or size</mat-label>
+                <input
+                  matInput
+                  autocomplete="off"
+                  maxlength="100"
+                  [value]="itemText()"
+                  (input)="itemText.set($any($event.target).value)"
+                />
+              </mat-form-field>
+              <mat-form-field class="show" subscriptSizing="dynamic">
+                <mat-label>Show</mat-label>
+                <mat-select [value]="show()" (selectionChange)="show.set($event.value)">
+                  <mat-option value="all">All items</mat-option>
+                  <mat-option value="ticked">Ticked items</mat-option>
+                  <mat-option value="needed" [disabled]="workers().length === 0"
+                    >Expired, due soon or never given</mat-option
+                  >
+                </mat-select>
+              </mat-form-field>
+              @if (itemText() || show() !== 'all') {
+                <button mat-button type="button" (click)="showAll()">
+                  <mat-icon>filter_alt_off</mat-icon>
+                  Clear filters
+                </button>
+              }
+            </div>
             <div class="row row--head" aria-hidden="true">
               <span></span>
               <span>Item</span>
@@ -173,12 +243,12 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
               <span class="picks">Colour / size (code) and quantity</span>
             </div>
             <ul class="items">
-              @for (p of options().ppe_items; track p.id) {
+              @for (p of items(); track p.id) {
                 @let picked = linesOf(p.id);
                 <li class="row" [class.row--on]="picked.length > 0">
                   <mat-checkbox
                     [checked]="picked.length > 0"
-                    [disabled]="!canGive() || (picked.length === 0 && full())"
+                    [disabled]="picked.length === 0 && full()"
                     (change)="tick(p, $event.checked)"
                     [aria-label]="p.name"
                   />
@@ -186,7 +256,7 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
                     type="button"
                     class="name"
                     tabindex="-1"
-                    [disabled]="!canGive() || (picked.length === 0 && full())"
+                    [disabled]="picked.length === 0 && full()"
                     (click)="tick(p, picked.length === 0)"
                   >
                     {{ p.name }}
@@ -200,6 +270,10 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
                       <app-pill [tone]="held.tone">{{ held.text }}</app-pill>
                       @if (held.detail) {
                         <span class="muted detail">{{ held.detail }}</span>
+                      }
+                    } @else if (workers().length > 1) {
+                      @for (h of heldByMany(p.id); track h.tone) {
+                        <app-pill [tone]="h.tone">{{ h.text }}</app-pill>
                       }
                     }
                   </div>
@@ -281,16 +355,14 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
                 </li>
               }
             </ul>
-          }
-          @if (!canGive()) {
-            <p class="empty">You can see this worker's PPE, but not give PPE on their project.</p>
+            @if (items().length === 0) {
+              <p class="empty">No items match these filters.</p>
+            }
           }
           <div class="step-actions">
             <ng-container [ngTemplateOutlet]="problem" />
             <button mat-button type="button" (click)="goTo(STEP.worker)">Back</button>
-            @if (canGive()) {
-              <button mat-flat-button type="button" (click)="next()">Next</button>
-            }
+            <button mat-flat-button type="button" (click)="next()">Next</button>
           </div>
         </mat-step>
 
@@ -328,7 +400,9 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
                 />
                 <mat-hint>{{
                   reason()?.deduction_amount === null
-                    ? 'The worker pays for this. Type the amount.'
+                    ? workers().length > 1
+                      ? 'Each worker pays this. Type the amount.'
+                      : 'The worker pays for this. Type the amount.'
                     : 'Empty = the usual ' + reason()?.deduction_amount + ' AED.'
                 }}</mat-hint>
                 <mat-error appFieldError />
@@ -346,20 +420,33 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
             </mat-form-field>
           </div>
 
-          @if (stillValid()) {
-            <mat-checkbox formControlName="give_anyway">
-              Give anyway (still valid: {{ stillValid() }})
-            </mat-checkbox>
+          @if (stillValid().length > 0) {
+            <div class="still" role="group" aria-labelledby="still-valid-title">
+              <p id="still-valid-title">
+                <strong>
+                  {{ stillValid().length }}
+                  {{ stillValid().length === 1 ? 'worker still has' : 'workers still have' }} a
+                  valid item. What should happen?
+                </strong>
+              </p>
+              <ul>
+                @for (w of stillValid().slice(0, maxNames); track w.employee_no) {
+                  <li>{{ w.full_name }} ({{ w.employee_no }}): {{ stillValidText(w) }}</li>
+                }
+                @if (stillValid().length > maxNames) {
+                  <li>and {{ stillValid().length - maxNames }} more</li>
+                }
+              </ul>
+              <mat-radio-group formControlName="still_valid" aria-labelledby="still-valid-title">
+                <mat-radio-button value="skip">Skip these items for them</mat-radio-button>
+                <mat-radio-button value="give">Give anyway</mat-radio-button>
+              </mat-radio-group>
+            </div>
           }
           <div class="step-actions">
             <ng-container [ngTemplateOutlet]="problem" />
             <button mat-button type="button" (click)="goTo(STEP.items)">Back</button>
-            <button
-              mat-flat-button
-              type="button"
-              [disabled]="saving() || !canGive()"
-              (click)="submit()"
-            >
+            <button mat-flat-button type="button" [disabled]="saving()" (click)="submit()">
               <mat-icon>check</mat-icon>
               {{ saveLabel() }}
             </button>
@@ -369,6 +456,49 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
     </div>
   `,
   styles: `
+    .find {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin: 12px 0 8px;
+    }
+    .for mat-icon {
+      flex: none;
+    }
+    .find mat-form-field {
+      flex: 0 1 320px;
+      --mat-form-field-container-height: 40px;
+      --mat-form-field-container-vertical-padding: 8px;
+    }
+    .find .show {
+      flex-basis: 280px;
+    }
+    .held {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .held .detail {
+      flex-basis: 100%;
+    }
+    .still {
+      margin-bottom: 8px;
+      padding: 12px 16px;
+      border: 1px solid var(--app-card-border);
+      border-radius: 8px;
+    }
+    .still p {
+      margin: 0;
+    }
+    .still ul {
+      margin: 8px 0;
+      padding-left: 20px;
+      line-height: 24px;
+    }
+    .still mat-radio-button {
+      margin-right: 16px;
+    }
     :host {
       display: block;
       scroll-margin-top: 80px; /* below the top bar */
@@ -506,25 +636,29 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
 })
 export class PpeGiveForm {
   private readonly gateway = inject(HseGateway);
+  private readonly ppe = inject(PpeGateway);
   private readonly fb = inject(FormBuilder).nonNullable;
 
-  /** The chosen worker's id. Another worker starts an empty form; the first one keeps what was typed. */
-  readonly employeeId = input<string | null>(null);
-  /** The worker once loaded; null = nobody chosen yet. */
+  /** Ids of the ticked workers. */
+  readonly workers = input<readonly string[]>([]);
+  /** The worker, once loaded, when exactly one is ticked. */
   readonly employee = input<Employee | null>(null);
   /** What the worker already holds: shown next to each item. */
   readonly status = input<readonly PpeWorkerItem[]>([]);
-  /** false = the user may only look at this worker's PPE. */
-  readonly canGive = input(true);
-  readonly saved = output();
+  /** For several workers: how many of them hold each item. */
+  readonly counts = input<readonly PpeHeldCount[]>([]);
+  readonly saved = output<PpeBulkIssueResult>();
   /** The open step (see STEP). */
   readonly step = model<number>(STEP.worker);
 
   protected readonly today = businessToday();
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
-  /** Names of the items the API said are still valid: offer "Give anyway". */
-  protected readonly stillValid = signal('');
+  /** Workers the API said still hold a valid item: the user chooses to skip or give. */
+  protected readonly stillValid = signal<readonly PpeStillValid[]>([]);
+  protected readonly maxNames = 8;
+  protected readonly itemText = signal('');
+  protected readonly show = signal<'all' | 'ticked' | 'needed'>('all');
   protected readonly STEP = STEP;
   protected readonly maxQty = MAX_QTY;
   protected readonly variantText = variantText;
@@ -541,7 +675,7 @@ export class PpeGiveForm {
     reason: ['', Validators.required],
     deduction_amount: [null as number | null, [Validators.min(0), Validators.max(99999.99)]],
     remarks: [''],
-    give_anyway: [false],
+    still_valid: [null as 'skip' | 'give' | null],
   });
   protected readonly lines = this.form.controls.items;
 
@@ -554,6 +688,16 @@ export class PpeGiveForm {
 
   protected readonly lineValues = toSignal(this.lines.valueChanges, {
     initialValue: this.lines.value,
+  });
+  /** The items that match the search box and Show. */
+  protected readonly items = computed(() => {
+    const show = this.show();
+    const ticked = new Set(this.lineValues().map((l) => l.item));
+    return this.options().ppe_items.filter(
+      (i) =>
+        matchesItem(i, this.itemText()) &&
+        (show === 'all' || (show === 'ticked' ? ticked.has(i.id) : this.needed(i.id))),
+    );
   });
   protected readonly full = computed(() => this.lineValues().length >= MAX_LINES);
   protected readonly saveLabel = computed(() => {
@@ -578,15 +722,21 @@ export class PpeGiveForm {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly stepper = viewChild.required(MatStepper);
   private readonly formDirective = viewChild.required(FormGroupDirective);
-  private lastEmployeeId: string | null = null;
 
   constructor() {
+    // A changed item takes the message about the old one away.
     effect(() => {
-      const id = this.employeeId();
-      if (id === this.lastEmployeeId) return;
-      if (this.lastEmployeeId !== null) this.startAgain();
-      this.lastEmployeeId = id;
-      this.error.set(null);
+      this.lineValues();
+      untracked(() => this.error.set(null));
+    });
+
+    // Other workers: the answer about still valid items was for the last ones.
+    effect(() => {
+      this.workers();
+      untracked(() => {
+        this.askAgain();
+        this.error.set(null);
+      });
     });
   }
 
@@ -600,6 +750,7 @@ export class PpeGiveForm {
     if (step === STEP.items) this.lines.markAllAsTouched();
     const problem = step === STEP.worker ? this.workerProblem() : this.itemsProblem();
     this.error.set(problem);
+    if (problem && step === STEP.items) this.showAll(); // the item may be filtered out
     if (!problem) this.goTo(step + 1);
   }
 
@@ -613,7 +764,9 @@ export class PpeGiveForm {
   }
 
   private workerProblem(): string | null {
-    return this.employee() ? null : 'Choose the worker first.';
+    const n = this.workers().length;
+    if (n === 0) return 'Tick at least one worker.';
+    return n > MAX_WORKERS ? `Tick at most ${MAX_WORKERS} workers at a time.` : null;
   }
 
   private itemsProblem(): string | null {
@@ -639,6 +792,36 @@ export class PpeGiveForm {
     };
   }
 
+  /** Several workers: how many have the item valid, due soon, expired, or never had it. */
+  protected heldByMany(itemId: string): { text: string; tone: Tone }[] {
+    return heldCountLabels(
+      this.counts().find((c) => c.item === itemId),
+      this.workers().length,
+    );
+  }
+
+  /** At least one chosen worker does not have the item, or not for long. */
+  private needed(itemId: string): boolean {
+    if (this.workers().length > 1) {
+      return (this.counts().find((c) => c.item === itemId)?.valid ?? 0) < this.workers().length;
+    }
+    return this.status().find((s) => s.item.id === itemId)?.status !== 'valid';
+  }
+
+  protected showAll(): void {
+    this.itemText.set('');
+    this.show.set('all');
+  }
+
+  protected stillValidText(w: PpeStillValid): string {
+    return w.items.map((i) => `${i.name}, valid until ${displayDate(i.valid_until)}`).join('; ');
+  }
+
+  private askAgain(): void {
+    this.stillValid.set([]);
+    this.form.controls.still_valid.setValue(null);
+  }
+
   protected tick(item: PpeItemOption, on: boolean): void {
     if (on) this.add(item);
     else for (const line of this.linesOf(item.id)) this.remove(line);
@@ -646,12 +829,12 @@ export class PpeGiveForm {
 
   protected add(item: PpeItemOption): void {
     this.error.set(null);
+    this.askAgain();
     this.lines.push(this.newLine(item));
   }
 
   protected remove(line: Line): void {
-    this.stillValid.set(''); // asked again if it still applies
-    this.form.controls.give_anyway.setValue(false);
+    this.askAgain();
     this.lines.removeAt(this.lines.controls.indexOf(line));
   }
 
@@ -675,32 +858,36 @@ export class PpeGiveForm {
     this.lines.clear();
     this.formDirective().resetForm(); // also forgets that Save was pressed
     this.error.set(null);
-    this.stillValid.set('');
+    this.stillValid.set([]);
+    this.showAll();
     this.saving.set(false);
   }
 
   protected submit(): void {
     this.clearServerErrors();
     this.form.markAllAsTouched();
-    const employee = this.employee();
     const noWorker = this.workerProblem();
     const problem = noWorker ?? this.itemsProblem();
     if (problem) this.goTo(noWorker ? STEP.worker : STEP.items);
     this.error.set(problem);
-    if (!employee || problem || this.form.invalid || this.saving()) return;
+    if (problem || this.form.invalid || this.saving()) return;
+    if (this.stillValid().length > 0 && !this.form.controls.still_valid.value) {
+      this.error.set('Choose what should happen with the items that are still valid.');
+      return;
+    }
 
     const v = this.form.getRawValue();
     const deducts = this.reason()?.deducts ?? false;
     this.saving.set(true);
-    this.gateway
-      .addRecord(employee.id, 'ppe-issues', {
-        issue_type: 'new',
+    this.ppe
+      .giveToWorkers({
+        employees: this.workers(),
         issued_on: v.issued_on,
         reason: v.reason,
         deduction_amount:
           deducts && v.deduction_amount !== null ? Number(v.deduction_amount) : null,
         remarks: textOrNull(v.remarks),
-        give_anyway: v.give_anyway,
+        still_valid: v.still_valid,
         items: v.items.map((l) => {
           const item = this.options().ppe_items.find((i) => i.id === l.item);
           const variant = item?.variants.find((x) => x.id === l.variant) ?? null;
@@ -713,22 +900,31 @@ export class PpeGiveForm {
         }),
       })
       .subscribe({
-        next: () => {
+        next: (result) => {
           this.startAgain();
           this.goTo(STEP.worker);
-          this.saved.emit();
+          this.saved.emit(result);
         },
         error: (err: unknown) => {
-          const fields = apiFieldErrors(err);
+          this.saving.set(false);
+          const held = stillValidWorkers(err);
+          if (held.length > 0) {
+            this.stillValid.set(held);
+            return;
+          }
+          const { employees, still_valid, ...fields } = apiFieldErrors(err);
+          if (employees ?? still_valid) {
+            if (employees) this.goTo(STEP.worker);
+            this.error.set(employees ?? still_valid);
+            return;
+          }
           const unmatched = applyServerErrors(this.form, fields);
-          this.stillValid.set(
-            this.names((_, i) => !!fields[`items.${i}.item`]?.startsWith('Still valid')),
-          );
           // Anything else wrong with an item is shown on the item itself.
-          const onItems = Object.entries(fields).some(
-            ([key, m]) => key.startsWith('items.') && !m.startsWith('Still valid'),
-          );
-          if (onItems) this.goTo(STEP.items);
+          const onItems = Object.keys(fields).some((key) => key.startsWith('items.'));
+          if (onItems) {
+            this.showAll();
+            this.goTo(STEP.items);
+          }
           this.error.set(
             unmatched[0] ??
               (onItems
@@ -737,7 +933,6 @@ export class PpeGiveForm {
                   ? null
                   : apiErrorMessage(err)),
           );
-          this.saving.set(false);
         },
       });
   }
@@ -751,7 +946,7 @@ export class PpeGiveForm {
       .join(', ');
   }
 
-  /** Messages from the last save must not block the next one (e.g. after ticking Give anyway). */
+  /** Messages from the last save must not block the next one. */
   private clearServerErrors(): void {
     const { items, ...rest } = this.form.controls;
     const controls = [
