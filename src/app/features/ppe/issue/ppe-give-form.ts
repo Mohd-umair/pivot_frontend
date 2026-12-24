@@ -41,6 +41,8 @@ import { PpeWorkerItem } from '../ppe.models';
 
 const MAX_LINES = 30;
 const MAX_QTY = 50;
+/** An item with more codes than this shows the first one and how many more there are. */
+const MAX_CODES = 3;
 
 /** One item to give: its colour / size and quantity. */
 type Line = FormGroup<{
@@ -53,6 +55,15 @@ type Line = FormGroup<{
 /** "Labour, 42 (010622010079)"; a colour / size without an ERP code has no brackets. */
 export function variantText(v: PpeItemOption['variants'][number]): string {
   return v.erp_item_code ? `${v.label} (${v.erp_item_code})` : v.label;
+}
+
+/** The item's codes in brackets for next to its name (all = every code); '' when it has none. */
+export function itemCodes(item: PpeItemOption, all = false): string {
+  const codes = [...new Set(item.variants.flatMap((v) => v.erp_item_code || []))];
+  if (codes.length === 0) return '';
+  return all || codes.length <= MAX_CODES
+    ? `(${codes.join(', ')})`
+    : `(${codes[0]} +${codes.length - 1} more)`;
 }
 
 /** What the worker has of one item, as a coloured label. */
@@ -123,6 +134,9 @@ export function heldLabel(held: PpeWorkerItem | undefined): { text: string; tone
                   (click)="tick(p, picked.length === 0)"
                 >
                   {{ p.name }}
+                  @if (itemCodes(p); as codes) {
+                    <span class="codes" [title]="itemCodes(p, true)">{{ codes }}</span>
+                  }
                 </button>
                 <div class="held">
                   @if (employee()) {
@@ -315,6 +329,10 @@ export function heldLabel(held: PpeWorkerItem | undefined): { text: string; tone
       text-align: start;
       cursor: pointer;
     }
+    .codes {
+      font-weight: 400;
+      color: var(--app-label);
+    }
     .detail {
       display: block;
       margin-top: 2px;
@@ -417,6 +435,7 @@ export class PpeGiveForm {
   protected readonly stillValid = signal('');
   protected readonly maxQty = MAX_QTY;
   protected readonly variantText = variantText;
+  protected readonly itemCodes = itemCodes;
   protected readonly options = toSignal(
     this.gateway.options().pipe(catchError(() => of(EMPTY_HSE_OPTIONS))),
     { initialValue: EMPTY_HSE_OPTIONS },
