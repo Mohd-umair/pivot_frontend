@@ -8,8 +8,9 @@
   margin-bottom: 16px;
 }
 .register-filters__group {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
 }
@@ -51,14 +52,10 @@
   padding-right: 0;
 }
 .data-table tbody tr.selected {
-  background: color-mix(in srgb, var(--mat-sys-primary) 6%, transparent);
-}
-.data-table td {
-  white-space: nowrap;
+  background: color-mix(in srgb, var(--mat-sys-primary) 6%, var(--app-card-bg));
 }
 .data-table td.wrap {
-  white-space: normal;
-  min-width: 200px;
+  min-width: 100px;
 }
 mat-paginator {
   border-top: 1px solid var(--mat-sys-outline-variant);

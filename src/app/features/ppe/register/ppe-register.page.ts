@@ -199,7 +199,7 @@ import { PpeRegisterImportDialog, PpeRegisterImportDialogData } from './ppe-regi
             <tbody>
               @for (l of rows(); track $index) {
                 <tr>
-                  <td>{{ date(l.issued_on) }}</td>
+                  <td class="nowrap">{{ date(l.issued_on) }}</td>
                   <td>
                     @if (l.project; as p) {
                       <span [matTooltip]="p.name">{{ p.code }}</span>
@@ -246,7 +246,7 @@ import { PpeRegisterImportDialog, PpeRegisterImportDialogData } from './ppe-regi
                       >
                     }
                   </td>
-                  <td>
+                  <td class="nowrap">
                     @if (l.returned_on) {
                       <span class="muted">Returned {{ date(l.returned_on) }}</span>
                     } @else {
@@ -291,7 +291,7 @@ import { PpeRegisterImportDialog, PpeRegisterImportDialogData } from './ppe-regi
       font-size: 12px;
     }
     .data-table td.wrap {
-      min-width: 120px;
+      min-width: 100px;
       max-width: 220px;
     }
   `,

@@ -142,7 +142,7 @@ const LISTS: readonly (Omit<StatusFilterOption, 'count' | 'value'> & {
                     }
                   </td>
                   <td>{{ r.position ?? '—' }}</td>
-                  <td>
+                  <td class="nowrap">
                     {{
                       date(type() === 'pre_employment' ? r.joining_date : r.last_induction_on) ||
                         '—'

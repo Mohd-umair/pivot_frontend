@@ -118,7 +118,7 @@
             <th scope="col">Blood group</th>
             <th scope="col">Tag</th>
             <th scope="col">Issued</th>
-            <th scope="col"><span class="sr-only">Actions</span></th>
+            <th scope="col" class="actions"><span class="sr-only">Actions</span></th>
           </tr>
         </thead>
         <tbody>
@@ -157,8 +157,8 @@
                   <app-pill tone="neutral" dot>No tag</app-pill>
                 }
               </td>
-              <td>{{ date(r.helmet_tag?.issued_at) || '—' }}</td>
-              <td class="actions-col">
+              <td class="nowrap">{{ date(r.helmet_tag?.issued_at) || '—' }}</td>
+              <td class="actions actions-col">
                 <button
                   mat-icon-button
                   type="button"

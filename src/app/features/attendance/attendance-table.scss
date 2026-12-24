@@ -1,11 +1,7 @@
 /*
- * Tables of the attendance pages. ERP names can be very long, so text cells
- * wrap instead of pushing the last columns out of the card. When the screen is
- * still too narrow, the table scrolls and the buttons stay in view.
+ * Tables of the attendance pages: column widths for the very long ERP names.
+ * Wrapping, scrolling and the fixed buttons are global (src/styles/_ui.scss).
  */
-.data-table th {
-  white-space: normal;
-}
 .data-table td.wrap {
   min-width: 100px;
   max-width: 220px;
@@ -19,27 +15,6 @@
 .data-table td.site {
   min-width: 132px;
 }
-.data-table .actions {
-  position: sticky;
-  right: 0;
-  background: var(--app-card-bg);
-}
-.data-table th.actions {
-  background: var(--mat-sys-surface-container-low);
-}
-.nowrap {
-  white-space: nowrap;
-}
 .small {
   font-size: 12px;
-}
-@media (max-width: 1440px) {
-  .data-table th,
-  .data-table td {
-    padding-inline: 10px;
-  }
-  .data-table th:first-child,
-  .data-table td:first-child {
-    padding-left: 16px;
-  }
 }

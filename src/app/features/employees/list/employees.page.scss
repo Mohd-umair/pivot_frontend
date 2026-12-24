@@ -40,6 +40,19 @@
   display: flex;
   align-items: center;
 }
+/* Long names, positions and projects: up to three lines inside the 56 px row. */
+.grid-host ::ng-deep .cell-wrap {
+  display: flex;
+  align-items: center;
+  line-height: 16px;
+  white-space: normal;
+}
+.grid-host ::ng-deep .wrapped-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
 .grid-host ::ng-deep .cell-actions {
   padding-inline: 4px;
 }

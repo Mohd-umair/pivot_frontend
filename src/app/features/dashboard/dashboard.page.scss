@@ -305,14 +305,18 @@
   font-weight: 500;
   text-align: left;
   max-width: 280px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .project-table .num {
   text-align: right;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+@media (max-width: 1600px) {
+  .project-table thead th,
+  .project-table td,
+  .project-table tbody th {
+    padding-inline: 10px;
+  }
 }
 .project-table thead th.num {
   text-align: right;

@@ -170,10 +170,10 @@ export class InductionDialog extends HseRecordDialog<'inductions'> {
               @for (i of rows(); track i.id; let first = $first) {
                 <tr [class.history-row]="!first">
                   <td>{{ labels[i.induction_type] }}</td>
-                  <td>{{ date(i.conducted_on) }}</td>
+                  <td class="nowrap">{{ date(i.conducted_on) }}</td>
                   <td>{{ i.conducted_by ?? '—' }}</td>
                   <td>{{ i.project?.code ?? '—' }}</td>
-                  <td>{{ date(i.next_refresher_due) || '—' }}</td>
+                  <td class="nowrap">{{ date(i.next_refresher_due) || '—' }}</td>
                   <td>
                     @if (first) {
                       <app-compliance [status]="employee().compliance?.induction_status" />

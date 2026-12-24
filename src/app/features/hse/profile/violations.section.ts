@@ -197,7 +197,7 @@ export class ViolationDialog extends HseRecordDialog<'violations'> {
             <tbody>
               @for (v of rows(); track v.id) {
                 <tr>
-                  <td>{{ date(v.occurred_on) }}</td>
+                  <td class="nowrap">{{ date(v.occurred_on) }}</td>
                   <td>{{ v.violation_type.name }}</td>
                   <td>
                     <span class="tag" [attr.data-level]="v.warning_level">
@@ -206,7 +206,7 @@ export class ViolationDialog extends HseRecordDialog<'violations'> {
                     </span>
                   </td>
                   <td>
-                    <div class="clamp" [title]="v.description ?? ''">
+                    <div class="clamp">
                       {{ v.description ?? '—' }}
                     </div>
                   </td>

@@ -71,7 +71,7 @@
           <tbody>
             @for (s of screenings(); track s.id) {
               <tr>
-                <td>{{ date(s.screened_on) }}</td>
+                <td class="nowrap">{{ date(s.screened_on) }}</td>
                 <td>{{ typeLabels[s.screening_type] }}</td>
                 <td><app-screening-result [result]="s.result" /></td>
                 <td class="notes">{{ s.observations ?? '—' }}</td>
@@ -153,7 +153,7 @@
               <tr [class.history-row]="!d.is_active">
                 <td>{{ d.disease_type.name }}</td>
                 <td>{{ categories[d.disease_type.category] }}</td>
-                <td>{{ date(d.diagnosed_on) || '—' }}</td>
+                <td class="nowrap">{{ date(d.diagnosed_on) || '—' }}</td>
                 <td>
                   @if (d.is_active) {
                     <span class="tag tag--active"

@@ -81,7 +81,7 @@ import { ViolationsSection } from './violations.section';
                       i.report_no
                     }}</a>
                   </td>
-                  <td>{{ dateTime(i.occurred_at) }}</td>
+                  <td class="nowrap">{{ dateTime(i.occurred_at) }}</td>
                   <td>{{ i.incident_type.name }}</td>
                   <td>{{ self(i)?.injury_type?.name ?? '—' }}</td>
                   <td class="num">{{ self(i)?.lost_days ?? 0 }}</td>

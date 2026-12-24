@@ -73,7 +73,7 @@ import { PpeBulkIssueResult, PpeRegisterLine } from '../ppe.models';
                 <td class="wrap">{{ itemText(l) }}</td>
                 <td>{{ l.size ?? '—' }}</td>
                 <td class="num">{{ l.qty }}</td>
-                <td>{{ date(l.expires_on) || 'No expiry' }}</td>
+                <td class="nowrap">{{ date(l.expires_on) || 'No expiry' }}</td>
               </tr>
             }
           </tbody>

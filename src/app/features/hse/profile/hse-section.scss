@@ -29,9 +29,11 @@
   background: color-mix(in srgb, var(--status-overdue) 14%, transparent);
   color: var(--status-overdue);
 }
+/* A tag in a table cell may take a second line when its text is long (PPE item names). */
+.chips .tag {
+  white-space: normal;
+}
 .clamp {
+  min-width: 140px;
   max-width: 360px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }

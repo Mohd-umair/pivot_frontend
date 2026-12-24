@@ -185,8 +185,8 @@ const DAY_CHOICES = [7, 15, 30, 60, 90] as const;
                       <span class="muted">· {{ l.size }}</span>
                     }
                   </td>
-                  <td>{{ date(l.issued_on) }}</td>
-                  <td>{{ date(l.expires_on) }}</td>
+                  <td class="nowrap">{{ date(l.issued_on) }}</td>
+                  <td class="nowrap">{{ date(l.expires_on) }}</td>
                   <td>
                     <app-pill [tone]="l.status === 'expired' ? 'danger' : 'warning'">{{
                       statusText(l)
@@ -236,7 +236,7 @@ const DAY_CHOICES = [7, 15, 30, 60, 90] as const;
       font-size: 12px;
     }
     .data-table td.wrap {
-      min-width: 120px;
+      min-width: 100px;
       max-width: 240px;
     }
     .data-table td.actions {
