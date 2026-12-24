@@ -314,6 +314,9 @@ export interface PpeWorkerLastSize {
     readonly label: string | null;
     readonly size: string | null;
     readonly issued_on: string;
+    readonly status: 'valid' | 'due_soon' | 'overdue';
+    /** 0 = expires today, negative = expired; null = never expires. */
+    readonly days_left: number | null;
   } | null;
 }
 

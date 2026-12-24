@@ -403,12 +403,14 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
                             Same size for everyone
                           </button>
                         </div>
-                        <mat-error
-                          class="wide"
-                          appFieldError
-                          [messages]="{ missing: 'Choose a size for the workers marked in red.' }"
-                          [control]="line.controls.workers"
-                        />
+                        @if (line.controls.workers.touched) {
+                          <mat-error
+                            class="wide"
+                            appFieldError
+                            [messages]="{ missing: 'Choose a size for the workers marked in red.' }"
+                            [control]="line.controls.workers"
+                          />
+                        }
                       } @else if (
                         workers().length > 1 && picked.length === 1 && p.variants.length !== 1
                       ) {
@@ -702,8 +704,8 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
       gap: 4px 12px;
     }
     app-ppe-worker-sizes {
-      grid-column: 2 / -1;
-      margin: 4px 0 8px;
+      grid-column: 1 / -1;
+      margin: 4px 0 8px 8px;
     }
     .details {
       display: grid;
@@ -726,9 +728,6 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
     @media (max-width: 600px) {
       .find {
         grid-template-columns: minmax(0, 1fr);
-      }
-      app-ppe-worker-sizes {
-        grid-column: 1 / -1;
       }
       .pick {
         grid-template-columns: auto 1fr;

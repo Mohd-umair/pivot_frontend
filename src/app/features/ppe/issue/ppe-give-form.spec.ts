@@ -14,7 +14,7 @@ import {
 } from './ppe-give-form';
 import { savedText } from './ppe-issue.page';
 import { selectAllLabel } from './ppe-worker-picker';
-import { WorkerSize, emptyFirst, startSize, variantText } from './ppe-worker-sizes';
+import { WorkerSize, emptyFirst, lastStatus, startSize, variantText } from './ppe-worker-sizes';
 
 const held = (status: PpeWorkerItem['status'], expires_on: string | null) =>
   ({ status, last: { expires_on } }) as PpeWorkerItem;
@@ -85,12 +85,30 @@ describe('Issue PPE tick list', () => {
       id: 'w',
       employee_no: '13724',
       full_name: 'Ali',
-      last: last && { ...last, label: last.size, issued_on: '2026-01-12' },
+      last: last && {
+        ...last,
+        label: last.size,
+        issued_on: '2026-01-12',
+        status: 'valid' as const,
+        days_left: 20,
+      },
     });
     const row = (full_name: string, v: string, qty = 1): WorkerSize => ({
       ...startSize(shoes, worker(null), qty),
       full_name,
       variant: v,
+    });
+
+    it('says how long the last one is still valid', () => {
+      const text = (status: 'valid' | 'due_soon' | 'overdue', days_left: number | null) =>
+        lastStatus({ variant: null, label: null, size: null, issued_on: '', status, days_left })
+          .text;
+      expect(text('valid', 180)).toBe('Valid, expires in 180 days');
+      expect(text('valid', null)).toBe('Valid, no expiry');
+      expect(text('due_soon', 1)).toBe('Expires in 1 day');
+      expect(text('due_soon', 0)).toBe('Expires today');
+      expect(text('overdue', -5)).toBe('Expired 5 days ago');
+      expect(lastStatus(null).text).toBe('Never given');
     });
 
     it('starts with the size the worker got last', () => {
