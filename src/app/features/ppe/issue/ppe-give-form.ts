@@ -109,6 +109,18 @@ export function sizeTotals(item: PpeItemOption, rows: readonly WorkerSize[]): st
   return [...totals].map(([text, n]) => `${text} × ${n}`).join('; ');
 }
 
+/** How many of these workers still hold every ticked item, so skipping leaves them with nothing. */
+export function gettingNothing(held: readonly PpeStillValid[], items: number): number {
+  return held.filter((w) => w.items.length >= items).length;
+}
+
+/** "Save for 10 employees": those who really get something. */
+export function saveText(workers: number, skipped: number): string {
+  if (workers === 0) return 'Save';
+  const n = workers - skipped;
+  return `Save for ${n} ${n === 1 ? 'employee' : 'employees'}`;
+}
+
 /** Same cap as the API (PpeBulkIssueRequest). */
 export const MAX_WORKERS = 500;
 
@@ -241,13 +253,13 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
                   (input)="itemText.set($any($event.target).value)"
                 />
               </mat-form-field>
-              <mat-form-field class="show" subscriptSizing="dynamic">
-                <mat-label>Show</mat-label>
+              <mat-form-field subscriptSizing="dynamic">
+                <mat-label>Which items to show</mat-label>
                 <mat-select [value]="show()" (selectionChange)="show.set($event.value)">
                   <mat-option value="all">All items</mat-option>
-                  <mat-option value="ticked">Ticked items</mat-option>
+                  <mat-option value="ticked">Only items I ticked</mat-option>
                   <mat-option value="needed" [disabled]="workers().length === 0"
-                    >Expired, due soon or never given</mat-option
+                    >Only items they need (expired, due soon or never given)</mat-option
                   >
                 </mat-select>
               </mat-form-field>
@@ -536,22 +548,20 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
   `,
   styles: `
     .find {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 12px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 12px;
       margin: 12px 0 8px;
     }
     .for mat-icon {
       flex: none;
     }
     .find mat-form-field {
-      flex: 0 1 320px;
       --mat-form-field-container-height: 40px;
       --mat-form-field-container-vertical-padding: 8px;
     }
-    .find .show {
-      flex-basis: 280px;
+    .find button {
+      justify-self: start;
     }
     .held {
       display: flex;
@@ -714,6 +724,9 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
       }
     }
     @media (max-width: 600px) {
+      .find {
+        grid-template-columns: minmax(0, 1fr);
+      }
       app-ppe-worker-sizes {
         grid-column: 1 / -1;
       }
@@ -779,6 +792,9 @@ export class PpeGiveForm {
     () => this.options().ppe_reasons.find((r) => r.id === this.reasonId()) ?? null,
   );
 
+  private readonly choice = toSignal(this.form.controls.still_valid.valueChanges, {
+    initialValue: null,
+  });
   protected readonly lineValues = toSignal(this.lines.valueChanges, {
     initialValue: this.lines.value,
   });
@@ -795,8 +811,9 @@ export class PpeGiveForm {
   protected readonly full = computed(() => this.lineValues().length >= MAX_LINES);
   protected readonly saveLabel = computed(() => {
     if (this.saving()) return 'Saving…';
-    const n = new Set(this.lineValues().map((l) => l.item)).size;
-    return n === 0 ? 'Save' : `Save ${n} ${n === 1 ? 'item' : 'items'}`;
+    const items = new Set(this.lineValues().map((l) => l.item)).size;
+    const skipped = this.choice() === 'skip' ? gettingNothing(this.stillValid(), items) : 0;
+    return saveText(this.workers().length, skipped);
   });
 
   /** What will be given, for a last look before Save. */
