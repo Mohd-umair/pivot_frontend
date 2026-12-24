@@ -39,6 +39,7 @@ import { applyServerErrors } from '../../../shared/forms/server-errors';
 import { apiErrorMessage, apiFieldErrors } from '../../../shared/http/api-error';
 import { Pill, Tone } from '../../../shared/ui/pill';
 import { SelectSearch } from '../../../shared/ui/select-search.directive';
+import { Toast } from '../../../shared/ui/toast';
 import { businessToday, displayDate } from '../../../shared/util/dates';
 import { Employee } from '../../employees/employees.models';
 import { HseGateway } from '../../hse/hse.gateway';
@@ -741,6 +742,7 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
 export class PpeGiveForm {
   private readonly gateway = inject(HseGateway);
   private readonly ppe = inject(PpeGateway);
+  private readonly toast = inject(Toast);
   private readonly fb = inject(FormBuilder).nonNullable;
 
   /** Ids of the ticked workers. */
@@ -1155,12 +1157,13 @@ export class PpeGiveForm {
           const held = stillValidWorkers(err);
           if (held.length > 0) {
             this.stillValid.set(held);
+            this.toast.error('Not saved yet. Choose what to do with the items still valid.');
             return;
           }
           const { employees, still_valid, ...fields } = apiFieldErrors(err);
           if (employees ?? still_valid) {
             if (employees) this.goTo(STEP.worker);
-            this.error.set(employees ?? still_valid);
+            this.fail(employees ?? still_valid);
             return;
           }
           const unmatched = applyServerErrors(this.form, fields);
@@ -1170,16 +1173,22 @@ export class PpeGiveForm {
             this.showAll();
             this.goTo(STEP.items);
           }
-          this.error.set(
+          const message =
             unmatched[0] ??
-              (onItems
-                ? 'Not saved: check the items marked in red.'
-                : Object.keys(fields).length
-                  ? null
-                  : apiErrorMessage(err)),
-          );
+            (onItems
+              ? 'Check the items marked in red.'
+              : Object.keys(fields).length
+                ? null
+                : apiErrorMessage(err));
+          this.fail(message);
         },
       });
+  }
+
+  /** Not saved: a toast, and the reason above the buttons unless it is on a field. */
+  private fail(reason: string | null): void {
+    this.error.set(reason);
+    this.toast.error(`Not saved. ${reason ?? 'Check the fields marked in red.'}`);
   }
 
   /** Names of the ticked items that match, for messages away from the list. */

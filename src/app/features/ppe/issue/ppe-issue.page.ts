@@ -8,21 +8,25 @@ import {
   untracked,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { apiErrorMessage } from '../../../shared/http/api-error';
 import { PageHeader } from '../../../shared/ui/page-header';
+import { Toast } from '../../../shared/ui/toast';
 import { EmployeesGateway } from '../../employees/employees.gateway';
 import { Employee } from '../../employees/employees.models';
 import { PpeSection } from '../../hse/profile/ppe.section';
 import { PpeGateway } from '../ppe.gateway';
 import { PpeBulkIssueResult, PpeHeldCount, PpeWorkerItem } from '../ppe.models';
 import { PpeGiveForm, STEP } from './ppe-give-form';
+import { PpeGivenList } from './ppe-given-list';
 import { PpeWorkerPicker } from './ppe-worker-picker';
 
 /** "PPE saved for 18 workers. 2 were skipped: ..." */
-export function savedText(result: PpeBulkIssueResult, name?: string): string {
+export function savedText(
+  result: Pick<PpeBulkIssueResult, 'workers' | 'skipped'>,
+  name?: string,
+): string {
   const { workers, skipped } = result;
   const who = workers === 1 ? (name ?? '1 worker') : `${workers} workers`;
   if (skipped === 0) return `PPE saved for ${who}.`;
@@ -34,12 +38,13 @@ export function savedText(result: PpeBulkIssueResult, name?: string): string {
  * 1 tick one or many workers, 2 tick the items to give, 3 reason and Save. The
  * wizard is PpeGiveForm; this page keeps the ticked workers and loads what they
  * already have. With exactly one worker ticked, their PPE history is below
- * step 1. ?employee=<id> opens step 2 for that worker.
+ * step 1. ?employee=<id> opens step 2 for that worker. After a save the wizard
+ * gives way to the list of what was given to whom, until Issue more PPE.
  */
 @Component({
   selector: 'app-ppe-issue-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatIconModule, PageHeader, PpeGiveForm, PpeSection, PpeWorkerPicker],
+  imports: [MatIconModule, PageHeader, PpeGiveForm, PpeGivenList, PpeSection, PpeWorkerPicker],
   template: `
     <app-page-header title="Issue PPE" subtitle="Tick the workers, tick the items, then save." />
 
@@ -50,7 +55,13 @@ export function savedText(result: PpeBulkIssueResult, name?: string): string {
       </div>
     }
 
+    @if (result(); as given) {
+      <app-ppe-given-list [result]="given" (again)="result.set(null)" />
+    }
+
+    <!-- Hidden, not removed: the worker filters stay for the next issue. -->
     <app-ppe-give-form
+      [hidden]="result() !== null"
       [workers]="workers()"
       [employee]="employee()"
       [status]="status()"
@@ -61,13 +72,16 @@ export function savedText(result: PpeBulkIssueResult, name?: string): string {
       <app-ppe-worker-picker [(selected)]="selected" [employee]="employee()" />
     </app-ppe-give-form>
 
-    @if (step() === 0) {
+    @if (step() === 0 && !result()) {
       @if (employee(); as e) {
         <app-ppe-section class="part" [employee]="e" (changed)="loadStatus(e.id)" />
       }
     }
   `,
   styles: `
+    [hidden] {
+      display: none;
+    }
     .part {
       display: block;
       margin-top: 16px;
@@ -79,7 +93,7 @@ export class PpeIssuePage {
   private readonly ppe = inject(PpeGateway);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly snackBar = inject(MatSnackBar);
+  private readonly toast = inject(Toast);
 
   /** A link with a worker in it (Expiring PPE > Give PPE) starts at the items. */
   private readonly linked = this.route.snapshot.queryParamMap.get('employee');
@@ -94,6 +108,8 @@ export class PpeIssuePage {
   protected readonly status = signal<readonly PpeWorkerItem[]>([]);
   protected readonly counts = signal<readonly PpeHeldCount[]>([]);
   protected readonly error = signal<string | null>(null);
+  /** The last save, shown until Issue more PPE. */
+  protected readonly result = signal<PpeBulkIssueResult | null>(null);
 
   constructor() {
     // Exactly one worker: their details and what they have, item by item.
@@ -135,9 +151,10 @@ export class PpeIssuePage {
     });
   }
 
-  /** Saved: step 1 again with nothing ticked, ready for the next workers. */
+  /** Saved: who got what is shown; behind it step 1 is ready with nothing ticked. */
   protected afterGive(result: PpeBulkIssueResult): void {
-    this.snackBar.open(savedText(result, this.employee()?.full_name), 'OK', { duration: 6000 });
+    this.toast.success(savedText(result, this.employee()?.full_name));
+    this.result.set(result);
     this.selected.set(new Set());
     if (this.linked) void this.router.navigate([], { replaceUrl: true }); // a reload starts empty too
   }

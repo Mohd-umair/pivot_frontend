@@ -329,3 +329,16 @@ html {
   --mat-button-outlined-label-text-weight: 600;
   --mat-button-filled-label-text-weight: 600;
 }
+
+/* --- toasts (shared/ui/toast.ts): white text on dark green or dark red, light and dark --- */
+.mat-mdc-snack-bar-container.app-toast--success {
+  --mat-snack-bar-container-color: #1b6e33;
+}
+.mat-mdc-snack-bar-container.app-toast--error {
+  --mat-snack-bar-container-color: #b3261e;
+}
+.mat-mdc-snack-bar-container.app-toast--success,
+.mat-mdc-snack-bar-container.app-toast--error {
+  --mat-snack-bar-supporting-text-color: #ffffff;
+  --mat-snack-bar-button-color: #ffffff;
+}
