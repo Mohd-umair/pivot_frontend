@@ -1,10 +1,14 @@
+import { NgTemplateOutlet } from '@angular/common';
+import { STEPPER_GLOBAL_OPTIONS, StepperSelectionEvent } from '@angular/cdk/stepper';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   effect,
   inject,
   input,
+  model,
   output,
   signal,
   viewChild,
@@ -24,12 +28,12 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { MatStepper, MatStepperModule } from '@angular/material/stepper';
 import { catchError, of } from 'rxjs';
 
 import { FieldError } from '../../../shared/forms/field-error';
 import { applyServerErrors } from '../../../shared/forms/server-errors';
 import { apiErrorMessage, apiFieldErrors } from '../../../shared/http/api-error';
-import { Card } from '../../../shared/ui/card';
 import { Pill, Tone } from '../../../shared/ui/pill';
 import { SelectSearch } from '../../../shared/ui/select-search.directive';
 import { businessToday, displayDate } from '../../../shared/util/dates';
@@ -81,18 +85,21 @@ export function heldLabel(held: PpeWorkerItem | undefined): { text: string; tone
   }
 }
 
+/** The wizard's steps, in order. */
+export const STEP = { worker: 0, items: 1, save: 2 } as const;
+
 /**
- * Steps 2 and 3 of Issue PPE. Step 2 lists every PPE item with what the worker
- * has of it; ticking one opens its colour / size and quantity, and an item can
- * be given in several colours or sizes. Step 3 is the reason and Save: all
- * ticked items become one PPE issue. The list also shows before a worker is
- * chosen; only Save needs one.
+ * The Issue PPE wizard, one step on screen at a time. Step 1 (choosing the
+ * worker) is the page's own content. Step 2 lists every PPE item with what the
+ * worker has of it; ticking one opens its colour / size and quantity, and an
+ * item can be given in several colours or sizes. Step 3 is the reason and Save:
+ * all ticked items become one PPE issue. The steps on top can be opened in any
+ * order; Next and Save say what is missing.
  */
 @Component({
   selector: 'app-ppe-give-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    Card,
     FieldError,
     MatButtonModule,
     MatCheckboxModule,
@@ -100,136 +107,204 @@ export function heldLabel(held: PpeWorkerItem | undefined): { text: string; tone
     MatIconModule,
     MatInputModule,
     MatSelectModule,
+    MatStepperModule,
+    NgTemplateOutlet,
     Pill,
     ReactiveFormsModule,
     SelectSearch,
   ],
+  // Lets finished steps show a tick (the default shows a pencil).
+  providers: [
+    { provide: STEPPER_GLOBAL_OPTIONS, useValue: { displayDefaultIndicatorType: false } },
+  ],
   template: `
-    <form [formGroup]="form" (ngSubmit)="submit()">
-      <app-card [title]="canGive() ? 'Tick the items to give' : 'What they have'" icon="counter_2">
-        @if (options().ppe_items.length === 0) {
-          <p class="empty">No PPE items are set up yet.</p>
+    <ng-template #forWorker>
+      <p class="for">
+        <mat-icon aria-hidden="true">person</mat-icon>
+        @if (employee(); as e) {
+          <span
+            >For <strong>{{ e.full_name }}</strong> ({{ e.employee_no }})</span
+          >
         } @else {
-          <div class="row row--head" aria-hidden="true">
-            <span></span>
-            <span>Item</span>
-            <span>What they have</span>
-            <span class="picks">Colour / size (code) and quantity</span>
-          </div>
-          <ul class="items">
-            @for (p of options().ppe_items; track p.id) {
-              @let picked = linesOf(p.id);
-              <li class="row" [class.row--on]="picked.length > 0">
-                <mat-checkbox
-                  [checked]="picked.length > 0"
-                  [disabled]="!canGive() || (picked.length === 0 && full())"
-                  (change)="tick(p, $event.checked)"
-                  [aria-label]="p.name"
-                />
-                <button
-                  type="button"
-                  class="name"
-                  tabindex="-1"
-                  [disabled]="!canGive() || (picked.length === 0 && full())"
-                  (click)="tick(p, picked.length === 0)"
-                >
-                  {{ p.name }}
-                  @if (itemCodes(p); as codes) {
-                    <span class="codes" [title]="itemCodes(p, true)">{{ codes }}</span>
-                  }
-                </button>
-                <div class="held">
-                  @if (employee()) {
-                    @let held = heldOf(p.id);
-                    <app-pill [tone]="held.tone">{{ held.text }}</app-pill>
-                    @if (held.detail) {
-                      <span class="muted detail">{{ held.detail }}</span>
-                    }
-                  }
-                </div>
-                <div class="picks">
-                  @for (line of picked; track line) {
-                    <div class="pick" [formGroup]="line">
-                      @if (p.variants.length > 0) {
-                        <mat-form-field subscriptSizing="dynamic">
-                          <mat-label>Colour / size</mat-label>
-                          <mat-select formControlName="variant">
-                            @for (v of p.variants; track v.id) {
-                              <mat-option [value]="v.id">{{ variantText(v) }}</mat-option>
-                            }
-                          </mat-select>
-                          <mat-error
-                            appFieldError
-                            [messages]="{ required: 'Choose a colour / size.' }"
-                          />
-                        </mat-form-field>
-                      } @else {
-                        <mat-form-field subscriptSizing="dynamic">
-                          <mat-label>Size (if any)</mat-label>
-                          <input matInput formControlName="size" maxlength="20" />
-                          <mat-error appFieldError />
-                        </mat-form-field>
-                      }
-                      <div class="qty" role="group" [attr.aria-label]="'Quantity of ' + p.name">
-                        <button
-                          mat-icon-button
-                          type="button"
-                          aria-label="One less"
-                          [disabled]="line.controls.qty.value <= 1"
-                          (click)="addQty(line, -1)"
-                        >
-                          <mat-icon>remove</mat-icon>
-                        </button>
-                        <input
-                          type="number"
-                          min="1"
-                          [max]="maxQty"
-                          formControlName="qty"
-                          aria-label="Quantity"
-                        />
-                        <button
-                          mat-icon-button
-                          type="button"
-                          aria-label="One more"
-                          [disabled]="line.controls.qty.value >= maxQty"
-                          (click)="addQty(line, 1)"
-                        >
-                          <mat-icon>add</mat-icon>
-                        </button>
-                      </div>
-                      @if (picked.length > 1) {
-                        <button
-                          mat-icon-button
-                          type="button"
-                          aria-label="Remove this colour / size"
-                          (click)="remove(line)"
-                        >
-                          <mat-icon>close</mat-icon>
-                        </button>
-                      }
-                      <mat-error class="wide" appFieldError [control]="line.controls.item" />
-                      <mat-error
-                        class="wide"
-                        appFieldError="Type a quantity from 1 to 50."
-                        [control]="line.controls.qty"
-                      />
-                    </div>
-                  }
-                  @if (picked.length > 0 && p.variants.length !== 1 && !full()) {
-                    <button mat-button type="button" (click)="add(p)">
-                      <mat-icon>add</mat-icon>
-                      {{ p.variants.length > 0 ? 'Another colour / size' : 'Another size' }}
-                    </button>
-                  }
-                </div>
-              </li>
-            }
-          </ul>
+          <span class="muted">No worker chosen yet</span>
         }
-      </app-card>
+      </p>
+    </ng-template>
+    <ng-template #problem>
+      @if (error(); as message) {
+        <div class="error-banner" role="alert">
+          <mat-icon aria-hidden="true">error</mat-icon>
+          {{ message }}
+        </div>
+      }
+    </ng-template>
 
-      @if (canGive()) {
-        <app-card class="last" title="Reason and save" icon="counter_3">
+    <div [formGroup]="form" class="panel wizard">
+      <mat-stepper
+        orientation="horizontal"
+        labelPosition="bottom"
+        animationDuration="200ms"
+        [selectedIndex]="step()"
+        (selectedIndexChange)="step.set($event)"
+        (selectionChange)="stepChanged($event)"
+      >
+        <!-- The open step shows its number, not a pencil; finished ones show a tick. -->
+        <ng-template matStepperIcon="edit" let-index="index">{{ index + 1 }}</ng-template>
+        <mat-step label="Worker" [completed]="!!employee()">
+          <ng-content />
+          <div class="step-actions">
+            <ng-container [ngTemplateOutlet]="problem" />
+            <button mat-flat-button type="button" (click)="next()">Next</button>
+          </div>
+        </mat-step>
+
+        <mat-step
+          [label]="canGive() ? 'Items' : 'What they have'"
+          [completed]="lineValues().length > 0 && lines.valid"
+        >
+          <ng-container [ngTemplateOutlet]="forWorker" />
+          @if (options().ppe_items.length === 0) {
+            <p class="empty">No PPE items are set up yet.</p>
+          } @else {
+            <div class="row row--head" aria-hidden="true">
+              <span></span>
+              <span>Item</span>
+              <span>What they have</span>
+              <span class="picks">Colour / size (code) and quantity</span>
+            </div>
+            <ul class="items">
+              @for (p of options().ppe_items; track p.id) {
+                @let picked = linesOf(p.id);
+                <li class="row" [class.row--on]="picked.length > 0">
+                  <mat-checkbox
+                    [checked]="picked.length > 0"
+                    [disabled]="!canGive() || (picked.length === 0 && full())"
+                    (change)="tick(p, $event.checked)"
+                    [aria-label]="p.name"
+                  />
+                  <button
+                    type="button"
+                    class="name"
+                    tabindex="-1"
+                    [disabled]="!canGive() || (picked.length === 0 && full())"
+                    (click)="tick(p, picked.length === 0)"
+                  >
+                    {{ p.name }}
+                    @if (itemCodes(p); as codes) {
+                      <span class="codes" [title]="itemCodes(p, true)">{{ codes }}</span>
+                    }
+                  </button>
+                  <div class="held">
+                    @if (employee()) {
+                      @let held = heldOf(p.id);
+                      <app-pill [tone]="held.tone">{{ held.text }}</app-pill>
+                      @if (held.detail) {
+                        <span class="muted detail">{{ held.detail }}</span>
+                      }
+                    }
+                  </div>
+                  <div class="picks">
+                    @for (line of picked; track line) {
+                      <div class="pick" [formGroup]="line">
+                        @if (p.variants.length > 0) {
+                          <mat-form-field subscriptSizing="dynamic">
+                            <mat-label>Colour / size</mat-label>
+                            <mat-select formControlName="variant">
+                              @for (v of p.variants; track v.id) {
+                                <mat-option [value]="v.id">{{ variantText(v) }}</mat-option>
+                              }
+                            </mat-select>
+                            <mat-error
+                              appFieldError
+                              [messages]="{ required: 'Choose a colour / size.' }"
+                            />
+                          </mat-form-field>
+                        } @else {
+                          <mat-form-field subscriptSizing="dynamic">
+                            <mat-label>Size (if any)</mat-label>
+                            <input matInput formControlName="size" maxlength="20" />
+                            <mat-error appFieldError />
+                          </mat-form-field>
+                        }
+                        <div class="qty" role="group" [attr.aria-label]="'Quantity of ' + p.name">
+                          <button
+                            mat-icon-button
+                            type="button"
+                            aria-label="One less"
+                            [disabled]="line.controls.qty.value <= 1"
+                            (click)="addQty(line, -1)"
+                          >
+                            <mat-icon>remove</mat-icon>
+                          </button>
+                          <input
+                            type="number"
+                            min="1"
+                            [max]="maxQty"
+                            formControlName="qty"
+                            aria-label="Quantity"
+                          />
+                          <button
+                            mat-icon-button
+                            type="button"
+                            aria-label="One more"
+                            [disabled]="line.controls.qty.value >= maxQty"
+                            (click)="addQty(line, 1)"
+                          >
+                            <mat-icon>add</mat-icon>
+                          </button>
+                        </div>
+                        @if (picked.length > 1) {
+                          <button
+                            mat-icon-button
+                            type="button"
+                            aria-label="Remove this colour / size"
+                            (click)="remove(line)"
+                          >
+                            <mat-icon>close</mat-icon>
+                          </button>
+                        }
+                        <mat-error class="wide" appFieldError [control]="line.controls.item" />
+                        <mat-error
+                          class="wide"
+                          appFieldError="Type a quantity from 1 to 50."
+                          [control]="line.controls.qty"
+                        />
+                      </div>
+                    }
+                    @if (picked.length > 0 && p.variants.length !== 1 && !full()) {
+                      <button mat-button type="button" (click)="add(p)">
+                        <mat-icon>add</mat-icon>
+                        {{ p.variants.length > 0 ? 'Another colour / size' : 'Another size' }}
+                      </button>
+                    }
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+          @if (!canGive()) {
+            <p class="empty">You can see this worker's PPE, but not give PPE on their project.</p>
+          }
+          <div class="step-actions">
+            <ng-container [ngTemplateOutlet]="problem" />
+            <button mat-button type="button" (click)="goTo(STEP.worker)">Back</button>
+            @if (canGive()) {
+              <button mat-flat-button type="button" (click)="next()">Next</button>
+            }
+          </div>
+        </mat-step>
+
+        <mat-step label="Reason and save" [completed]="false">
+          <ng-container [ngTemplateOutlet]="forWorker" />
+          @if (summary().length > 0) {
+            <ul class="summary" aria-label="Items to give">
+              @for (row of summary(); track $index) {
+                <li>
+                  <strong>{{ row.name }}</strong> {{ row.detail }} × {{ row.qty }}
+                </li>
+              }
+            </ul>
+          }
           <div class="details">
             <mat-form-field>
               <mat-label>Reason</mat-label>
@@ -271,30 +346,60 @@ export function heldLabel(held: PpeWorkerItem | undefined): { text: string; tone
             </mat-form-field>
           </div>
 
-          @if (error(); as message) {
-            <div class="error-banner" role="alert">
-              <mat-icon aria-hidden="true">error</mat-icon>
-              {{ message }}
-            </div>
+          @if (stillValid()) {
+            <mat-checkbox formControlName="give_anyway">
+              Give anyway (still valid: {{ stillValid() }})
+            </mat-checkbox>
           }
-          <div class="save">
-            @if (stillValid()) {
-              <mat-checkbox formControlName="give_anyway">
-                Give anyway (still valid: {{ stillValid() }})
-              </mat-checkbox>
-            }
-            <button mat-flat-button type="submit" [disabled]="saving()">
+          <div class="step-actions">
+            <ng-container [ngTemplateOutlet]="problem" />
+            <button mat-button type="button" (click)="goTo(STEP.items)">Back</button>
+            <button
+              mat-flat-button
+              type="button"
+              [disabled]="saving() || !canGive()"
+              (click)="submit()"
+            >
               <mat-icon>check</mat-icon>
               {{ saveLabel() }}
             </button>
           </div>
-        </app-card>
-      } @else {
-        <p class="empty">You can see this worker's PPE, but not give PPE on their project.</p>
-      }
-    </form>
+        </mat-step>
+      </mat-stepper>
+    </div>
   `,
   styles: `
+    :host {
+      display: block;
+      scroll-margin-top: 80px; /* below the top bar */
+    }
+    /* The worker's PPE history can follow, so a short step stays short. */
+    .wizard {
+      min-height: 0;
+    }
+    .for {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 12px;
+    }
+    .summary {
+      margin: 0 0 20px;
+      padding: 12px 16px 12px 32px;
+      border: 1px solid var(--app-card-border);
+      border-radius: 8px;
+      line-height: 24px;
+    }
+    .step-actions {
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 16px;
+    }
+    /* In the pinned bar, so a message shows wherever the list is scrolled to. */
+    .step-actions .error-banner {
+      flex: 1 1 240px;
+      margin: 0;
+    }
     .items {
       margin: 0;
       padding: 0;
@@ -371,22 +476,10 @@ export function heldLabel(held: PpeWorkerItem | undefined): { text: string; tone
     .qty input::-webkit-inner-spin-button {
       appearance: none;
     }
-    .last {
-      margin-top: 16px;
-    }
     .details {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 4px 12px;
-    }
-    .save {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 12px;
-    }
-    .save button {
-      margin-left: auto;
     }
     /* Narrow screens: what they have and the choices go under the item's name. */
     @media (max-width: 900px) {
@@ -408,9 +501,6 @@ export function heldLabel(held: PpeWorkerItem | undefined): { text: string; tone
       .pick mat-form-field {
         grid-column: 1 / -1;
       }
-      .save button {
-        width: 100%;
-      }
     }
   `,
 })
@@ -427,12 +517,15 @@ export class PpeGiveForm {
   /** false = the user may only look at this worker's PPE. */
   readonly canGive = input(true);
   readonly saved = output();
+  /** The open step (see STEP). */
+  readonly step = model<number>(STEP.worker);
 
   protected readonly today = businessToday();
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
   /** Names of the items the API said are still valid: offer "Give anyway". */
   protected readonly stillValid = signal('');
+  protected readonly STEP = STEP;
   protected readonly maxQty = MAX_QTY;
   protected readonly variantText = variantText;
   protected readonly itemCodes = itemCodes;
@@ -459,7 +552,7 @@ export class PpeGiveForm {
     () => this.options().ppe_reasons.find((r) => r.id === this.reasonId()) ?? null,
   );
 
-  private readonly lineValues = toSignal(this.lines.valueChanges, {
+  protected readonly lineValues = toSignal(this.lines.valueChanges, {
     initialValue: this.lines.value,
   });
   protected readonly full = computed(() => this.lineValues().length >= MAX_LINES);
@@ -469,6 +562,21 @@ export class PpeGiveForm {
     return n === 0 ? 'Save' : `Save ${n} ${n === 1 ? 'item' : 'items'}`;
   });
 
+  /** What will be given, for a last look before Save. */
+  protected readonly summary = computed(() =>
+    this.lineValues().map((l) => {
+      const item = this.options().ppe_items.find((i) => i.id === l.item);
+      const variant = item?.variants.find((v) => v.id === l.variant);
+      return {
+        name: item?.name ?? '',
+        detail: variant ? variantText(variant) : (l.size ?? ''),
+        qty: l.qty ?? 1,
+      };
+    }),
+  );
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly stepper = viewChild.required(MatStepper);
   private readonly formDirective = viewChild.required(FormGroupDirective);
   private lastEmployeeId: string | null = null;
 
@@ -480,6 +588,39 @@ export class PpeGiveForm {
       this.lastEmployeeId = id;
       this.error.set(null);
     });
+  }
+
+  protected goTo(step: number): void {
+    this.stepper().selectedIndex = step;
+  }
+
+  /** Opens the next step, or says what this one still needs. */
+  protected next(): void {
+    const step = this.step();
+    if (step === STEP.items) this.lines.markAllAsTouched();
+    const problem = step === STEP.worker ? this.workerProblem() : this.itemsProblem();
+    this.error.set(problem);
+    if (!problem) this.goTo(step + 1);
+  }
+
+  protected stepChanged(event: StepperSelectionEvent): void {
+    this.error.set(null);
+    // Leaving a step does not turn its empty fields red; Next and Save do.
+    event.previouslySelectedStep.interacted = false;
+    // A long list was scrolled down: the new step starts at its top.
+    const host = this.host.nativeElement;
+    if (host.getBoundingClientRect().top < 80) host.scrollIntoView({ block: 'start' });
+  }
+
+  private workerProblem(): string | null {
+    return this.employee() ? null : 'Choose the worker first.';
+  }
+
+  private itemsProblem(): string | null {
+    if (this.lines.length === 0) return 'Tick at least one item.';
+    return this.lines.invalid
+      ? `Check the colour / size and quantity of: ${this.names((l) => l.invalid)}.`
+      : null;
   }
 
   /** The item's ticked lines; reading lineValues keeps the page in step with the form. */
@@ -509,6 +650,8 @@ export class PpeGiveForm {
   }
 
   protected remove(line: Line): void {
+    this.stillValid.set(''); // asked again if it still applies
+    this.form.controls.give_anyway.setValue(false);
     this.lines.removeAt(this.lines.controls.indexOf(line));
   }
 
@@ -540,16 +683,11 @@ export class PpeGiveForm {
     this.clearServerErrors();
     this.form.markAllAsTouched();
     const employee = this.employee();
-    this.error.set(
-      !employee
-        ? 'Choose the worker first, in step 1.'
-        : this.lines.length === 0
-          ? 'Tick at least one item in step 2.'
-          : this.lines.invalid
-            ? `Check the colour / size and quantity of: ${this.names((l) => l.invalid)}.`
-            : null,
-    );
-    if (!employee || this.error() || this.form.invalid || this.saving()) return;
+    const noWorker = this.workerProblem();
+    const problem = noWorker ?? this.itemsProblem();
+    if (problem) this.goTo(noWorker ? STEP.worker : STEP.items);
+    this.error.set(problem);
+    if (!employee || problem || this.form.invalid || this.saving()) return;
 
     const v = this.form.getRawValue();
     const deducts = this.reason()?.deducts ?? false;
@@ -577,6 +715,7 @@ export class PpeGiveForm {
       .subscribe({
         next: () => {
           this.startAgain();
+          this.goTo(STEP.worker);
           this.saved.emit();
         },
         error: (err: unknown) => {
@@ -585,15 +724,25 @@ export class PpeGiveForm {
           this.stillValid.set(
             this.names((_, i) => !!fields[`items.${i}.item`]?.startsWith('Still valid')),
           );
+          // Anything else wrong with an item is shown on the item itself.
+          const onItems = Object.entries(fields).some(
+            ([key, m]) => key.startsWith('items.') && !m.startsWith('Still valid'),
+          );
+          if (onItems) this.goTo(STEP.items);
           this.error.set(
-            unmatched[0] ?? (Object.keys(fields).length ? null : apiErrorMessage(err)),
+            unmatched[0] ??
+              (onItems
+                ? 'Not saved: check the items marked in red.'
+                : Object.keys(fields).length
+                  ? null
+                  : apiErrorMessage(err)),
           );
           this.saving.set(false);
         },
       });
   }
 
-  /** Names of the ticked items that match, for messages next to Save (the list can be off screen). */
+  /** Names of the ticked items that match, for messages away from the list. */
   private names(match: (line: Line, index: number) => boolean): string {
     const ids = new Set(this.lines.controls.filter(match).map((l) => l.controls.item.value));
     return this.options()

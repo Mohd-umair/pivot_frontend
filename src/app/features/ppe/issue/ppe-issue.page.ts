@@ -5,7 +5,6 @@ import {
   computed,
   inject,
   signal,
-  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import {
@@ -23,7 +22,6 @@ import { catchError, debounceTime, distinctUntilChanged, map, of, switchMap } fr
 
 import { apiErrorMessage } from '../../../shared/http/api-error';
 import { CONTRACT_LABELS, EmployeeStatusChip } from '../../../shared/employee/employee-status';
-import { Card } from '../../../shared/ui/card';
 import { initialsOf } from '../../../shared/ui/entity-header';
 import { PageHeader } from '../../../shared/ui/page-header';
 import { Pill } from '../../../shared/ui/pill';
@@ -32,19 +30,18 @@ import { Employee, EmployeeRow, NO_FILTERS } from '../../employees/employees.mod
 import { PpeSection } from '../../hse/profile/ppe.section';
 import { PpeGateway } from '../ppe.gateway';
 import { PpeWorkerItem } from '../ppe.models';
-import { PpeGiveForm } from './ppe-give-form';
+import { PpeGiveForm, STEP } from './ppe-give-form';
 
 /**
- * Issue PPE (/ppe/issue, ppe.issue or hse.edit), in three steps on one page:
- * 1 find the worker by name or number, 2 tick the items to give next to what
- * the worker already has, 3 reason and Save (2 and 3 are PpeGiveForm). The
- * worker's PPE history is below. ?employee=<id> opens a worker directly.
+ * Issue PPE (/ppe/issue, ppe.issue or hse.edit): a wizard with three steps,
+ * 1 find the worker by name or number, 2 tick the items to give, 3 reason and
+ * Save. The wizard is PpeGiveForm; this page gives it step 1 and shows the
+ * worker's PPE history below that step. ?employee=<id> opens a worker directly.
  */
 @Component({
   selector: 'app-ppe-issue-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    Card,
     EmployeeStatusChip,
     MatAutocompleteModule,
     MatButtonModule,
@@ -61,16 +58,61 @@ import { PpeGiveForm } from './ppe-give-form';
   template: `
     <app-page-header title="Issue PPE" subtitle="Choose the worker, tick the items, then save." />
 
-    <app-card title="Worker" icon="counter_1">
-      <ng-container ngProjectAs="[cardActions]">
-        @if (employee()) {
-          <button mat-stroked-button type="button" (click)="changing.set(!changing())">
-            <mat-icon>{{ changing() ? 'close' : 'swap_horiz' }}</mat-icon>
-            {{ changing() ? 'Keep this worker' : 'Change worker' }}
-          </button>
-        }
-      </ng-container>
-
+    <app-ppe-give-form
+      [employeeId]="employeeId()"
+      [employee]="employee()"
+      [status]="status()"
+      [canGive]="employee()?.abilities?.ppe_issue ?? true"
+      [(step)]="step"
+      (saved)="afterGive()"
+    >
+      <div class="finder">
+        <mat-form-field subscriptSizing="dynamic">
+          <mat-icon matPrefix aria-hidden="true">search</mat-icon>
+          <mat-label>Search by name</mat-label>
+          <input
+            matInput
+            [value]="nameText()"
+            (input)="search('name', $any($event.target).value)"
+            [matAutocomplete]="auto"
+            autocomplete="off"
+          />
+          <mat-hint>Type at least 2 letters</mat-hint>
+        </mat-form-field>
+        <mat-form-field subscriptSizing="dynamic">
+          <mat-icon matPrefix aria-hidden="true">badge</mat-icon>
+          <mat-label>Search by employee number</mat-label>
+          <input
+            matInput
+            [value]="numberText()"
+            (input)="search('number', $any($event.target).value)"
+            [matAutocomplete]="auto"
+            autocomplete="off"
+          />
+          <mat-hint>Type at least the first 2 digits</mat-hint>
+        </mat-form-field>
+        <mat-autocomplete
+          #auto="matAutocomplete"
+          [displayWith]="emptyBox"
+          (optionSelected)="pick($event)"
+        >
+          @for (e of matches(); track e.id) {
+            <mat-option [value]="e">
+              <span class="mono">{{ e.employee_no }}</span> {{ e.full_name }}
+              <span class="muted">· {{ e.project?.code ?? 'No project' }}</span>
+            </mat-option>
+          }
+        </mat-autocomplete>
+      </div>
+      @if (loading()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Loading the worker" />
+      }
+      @if (error(); as message) {
+        <div class="error-banner" role="alert">
+          <mat-icon aria-hidden="true">error</mat-icon>
+          {{ message }}
+        </div>
+      }
       @if (employee(); as e) {
         <div class="worker">
           <span class="avatar" aria-hidden="true">
@@ -96,69 +138,12 @@ import { PpeGiveForm } from './ppe-give-form';
           <a mat-button [routerLink]="['/employees', e.id]">Open profile</a>
         </div>
       }
-      @if (changing() || (!employee() && !loading())) {
-        <div class="finder">
-          <mat-form-field subscriptSizing="dynamic">
-            <mat-icon matPrefix aria-hidden="true">search</mat-icon>
-            <mat-label>Search by name</mat-label>
-            <input
-              matInput
-              [value]="nameText()"
-              (input)="search('name', $any($event.target).value)"
-              [matAutocomplete]="auto"
-              autocomplete="off"
-            />
-            <mat-hint>Type at least 2 letters</mat-hint>
-          </mat-form-field>
-          <mat-form-field subscriptSizing="dynamic">
-            <mat-icon matPrefix aria-hidden="true">badge</mat-icon>
-            <mat-label>Search by employee number</mat-label>
-            <input
-              matInput
-              [value]="numberText()"
-              (input)="search('number', $any($event.target).value)"
-              [matAutocomplete]="auto"
-              autocomplete="off"
-            />
-            <mat-hint>Type at least the first 2 digits</mat-hint>
-          </mat-form-field>
-          <mat-autocomplete
-            #auto="matAutocomplete"
-            [displayWith]="emptyBox"
-            (optionSelected)="pick($event)"
-          >
-            @for (e of matches(); track e.id) {
-              <mat-option [value]="e">
-                <span class="mono">{{ e.employee_no }}</span> {{ e.full_name }}
-                <span class="muted">· {{ e.project?.code ?? 'No project' }}</span>
-              </mat-option>
-            }
-          </mat-autocomplete>
-        </div>
-      }
+    </app-ppe-give-form>
 
-      @if (loading()) {
-        <mat-progress-bar mode="indeterminate" aria-label="Loading the worker" />
+    @if (step() === 0) {
+      @if (employee(); as e) {
+        <app-ppe-section class="part" [employee]="e" (changed)="loadStatus(e.id)" />
       }
-      @if (error(); as message) {
-        <div class="error-banner" role="alert">
-          <mat-icon aria-hidden="true">error</mat-icon>
-          {{ message }}
-        </div>
-      }
-    </app-card>
-
-    <app-ppe-give-form
-      class="part"
-      [employeeId]="employeeId()"
-      [employee]="employee()"
-      [status]="status()"
-      [canGive]="employee()?.abilities?.ppe_issue ?? true"
-      (saved)="afterGive()"
-    />
-
-    @if (employee(); as e) {
-      <app-ppe-section class="part" [employee]="e" (changed)="loadStatus(e.id)" />
     }
   `,
   styles: `
@@ -173,13 +158,14 @@ import { PpeGiveForm } from './ppe-give-form';
       margin-top: 16px;
     }
     .worker {
+      margin-top: 20px;
+      padding: 12px 16px;
+      border: 1px solid var(--app-card-border);
+      border-radius: 8px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 8px 16px;
-    }
-    .worker + .finder {
-      margin-top: 16px;
     }
     .avatar {
       display: grid;
@@ -234,9 +220,10 @@ export class PpeIssuePage {
   protected readonly employeeId = signal<string | null>(null);
   protected readonly employee = signal<Employee | null>(null);
   protected readonly status = signal<readonly PpeWorkerItem[]>([]);
-  /** Change worker was pressed: the search boxes show again. */
-  protected readonly changing = signal(false);
-  private readonly history = viewChild(PpeSection);
+  /** The open step. A link with a worker in it (Expiring PPE > Give PPE) starts at the items. */
+  protected readonly step = signal<number>(
+    this.route.snapshot.queryParamMap.has('employee') ? STEP.items : STEP.worker,
+  );
   protected readonly initials = initialsOf;
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -298,17 +285,15 @@ export class PpeIssuePage {
     const row = event.option.value as EmployeeRow;
     this.nameText.set('');
     this.numberText.set('');
-    this.changing.set(false);
     // The URL keeps the worker, so a reload or a shared link opens them again.
     void this.router.navigate([], { queryParams: { employee: row.id } });
   }
 
-  /** Saved: the form is empty again, and the list and the history show the new items. */
+  /** Saved: back at step 1 with an empty form, where the history shows the new items. */
   protected afterGive(): void {
     const e = this.employee();
     this.snackBar.open(e ? `PPE saved for ${e.full_name}` : 'PPE saved', 'OK', { duration: 5000 });
     if (e) this.loadStatus(e.id);
-    this.history()?.reload();
   }
 
   protected workerLine(e: Employee): string {
