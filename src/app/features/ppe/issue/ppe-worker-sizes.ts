@@ -12,6 +12,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
 
+import { Pill, Tone } from '../../../shared/ui/pill';
 import { SelectSearch } from '../../../shared/ui/select-search.directive';
 import { displayDate } from '../../../shared/util/dates';
 import { PpeItemOption } from '../../hse/hse.models';
@@ -31,11 +32,29 @@ export interface WorkerSize {
   readonly full_name: string;
   /** What they got last: "42, 12-Jan-2026"; '' = never given. */
   readonly last: string;
+  /** If the last one is still valid. */
+  readonly status: { readonly text: string; readonly tone: Tone };
   /** Id of the colour / size; '' = not chosen yet. */
   readonly variant: string;
   /** Typed size, for an item without a list of colours / sizes. */
   readonly size: string;
   readonly qty: number;
+}
+
+/** "Expires in 12 days", "Expired 5 days ago"..., as a coloured label. */
+export function lastStatus(last: PpeWorkerLastSize['last']): WorkerSize['status'] {
+  if (!last) return { text: 'Never given', tone: 'neutral' };
+  if (last.days_left === null) return { text: 'Valid, no expiry', tone: 'success' };
+  const n = Math.abs(last.days_left);
+  const days = `${n} ${n === 1 ? 'day' : 'days'}`;
+  switch (last.status) {
+    case 'overdue':
+      return { text: `Expired ${days} ago`, tone: 'danger' };
+    case 'due_soon':
+      return { text: n === 0 ? 'Expires today' : `Expires in ${days}`, tone: 'warning' };
+    default:
+      return { text: `Valid, expires in ${days}`, tone: 'success' };
+  }
 }
 
 /**
@@ -55,6 +74,7 @@ export function startSize(item: PpeItemOption, worker: PpeWorkerLastSize, qty: n
     employee_no: worker.employee_no,
     full_name: worker.full_name,
     last: last ? [last.label, displayDate(last.issued_on)].filter(Boolean).join(', ') : '',
+    status: lastStatus(last),
     variant: variant?.id ?? '',
     size: item.variants.length === 0 ? (last?.size ?? '') : '',
     qty,
@@ -75,7 +95,14 @@ export function emptyFirst(rows: readonly WorkerSize[]): readonly WorkerSize[] {
 @Component({
   selector: 'app-ppe-worker-sizes',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatFormFieldModule, MatInputModule, MatPaginatorModule, MatSelectModule, SelectSearch],
+  imports: [
+    MatFormFieldModule,
+    MatInputModule,
+    MatPaginatorModule,
+    MatSelectModule,
+    Pill,
+    SelectSearch,
+  ],
   template: `
     @if (rows().length > 10) {
       <mat-form-field class="search" subscriptSizing="dynamic">
@@ -91,6 +118,7 @@ export function emptyFirst(rows: readonly WorkerSize[]): readonly WorkerSize[] {
     }
     <div class="line line--head" aria-hidden="true">
       <span>Worker</span>
+      <span>Status</span>
       <span>Last time</span>
       <span>{{ item().variants.length > 0 ? 'Colour / size' : 'Size (if any)' }}</span>
       <span>Quantity</span>
@@ -99,7 +127,10 @@ export function emptyFirst(rows: readonly WorkerSize[]): readonly WorkerSize[] {
       @for (r of shown(); track r.id) {
         <li class="line">
           <span>{{ r.full_name }} ({{ r.employee_no }})</span>
-          <span class="muted">{{ r.last || 'Never given' }}</span>
+          <span
+            ><app-pill [tone]="r.status.tone">{{ r.status.text }}</app-pill></span
+          >
+          <span class="muted">{{ r.last || '—' }}</span>
           <mat-form-field subscriptSizing="dynamic" [class.missing]="showMissing() && missing(r)">
             @if (item().variants.length > 0) {
               <mat-select
@@ -174,7 +205,7 @@ export function emptyFirst(rows: readonly WorkerSize[]): readonly WorkerSize[] {
     }
     .line {
       display: grid;
-      grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.4fr) 72px;
+      grid-template-columns: minmax(0, 1.1fr) 170px minmax(0, 0.8fr) minmax(0, 1.5fr) 72px;
       gap: 4px 12px;
       align-items: center;
       padding: 6px 0;
