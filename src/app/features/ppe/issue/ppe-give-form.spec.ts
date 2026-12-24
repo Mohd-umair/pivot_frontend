@@ -3,10 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { PpeItemOption } from '../../hse/hse.models';
 import { PpeWorkerItem } from '../ppe.models';
 import {
+  gettingNothing,
   heldCountLabels,
   heldLabel,
   itemCodes,
   matchesItem,
+  saveText,
   sizeTotals,
   workerNames,
 } from './ppe-give-form';
@@ -113,6 +115,19 @@ describe('Issue PPE tick list', () => {
       expect(workerNames(rows, 2)).toBe('Ali (13724), Sam (13724) and 2 more');
       expect(sizeTotals(shoes, rows)).toBe('Labour, 42 × 3; No size × 1; Labour, 43 × 1');
     });
+  });
+
+  it('says on the Save button how many employees get something', () => {
+    const valid = (...names: string[]) => ({
+      employee_no: '1',
+      full_name: 'Ali',
+      items: names.map((name) => ({ name, valid_until: '2027-06-22' })),
+    });
+    // Two items ticked: only the worker who still holds both gets nothing.
+    expect(gettingNothing([valid('Helmet', 'Shoes'), valid('Helmet')], 2)).toBe(1);
+    expect(saveText(10, 0)).toBe('Save for 10 employees');
+    expect(saveText(10, 9)).toBe('Save for 1 employee');
+    expect(saveText(0, 0)).toBe('Save');
   });
 
   it('counts what several workers have of an item', () => {

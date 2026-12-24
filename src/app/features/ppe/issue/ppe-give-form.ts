@@ -109,6 +109,18 @@ export function sizeTotals(item: PpeItemOption, rows: readonly WorkerSize[]): st
   return [...totals].map(([text, n]) => `${text} × ${n}`).join('; ');
 }
 
+/** How many of these workers still hold every ticked item, so skipping leaves them with nothing. */
+export function gettingNothing(held: readonly PpeStillValid[], items: number): number {
+  return held.filter((w) => w.items.length >= items).length;
+}
+
+/** "Save for 10 employees": those who really get something. */
+export function saveText(workers: number, skipped: number): string {
+  if (workers === 0) return 'Save';
+  const n = workers - skipped;
+  return `Save for ${n} ${n === 1 ? 'employee' : 'employees'}`;
+}
+
 /** Same cap as the API (PpeBulkIssueRequest). */
 export const MAX_WORKERS = 500;
 
@@ -780,6 +792,9 @@ export class PpeGiveForm {
     () => this.options().ppe_reasons.find((r) => r.id === this.reasonId()) ?? null,
   );
 
+  private readonly choice = toSignal(this.form.controls.still_valid.valueChanges, {
+    initialValue: null,
+  });
   protected readonly lineValues = toSignal(this.lines.valueChanges, {
     initialValue: this.lines.value,
   });
@@ -796,8 +811,9 @@ export class PpeGiveForm {
   protected readonly full = computed(() => this.lineValues().length >= MAX_LINES);
   protected readonly saveLabel = computed(() => {
     if (this.saving()) return 'Saving…';
-    const n = new Set(this.lineValues().map((l) => l.item)).size;
-    return n === 0 ? 'Save' : `Save ${n} ${n === 1 ? 'item' : 'items'}`;
+    const items = new Set(this.lineValues().map((l) => l.item)).size;
+    const skipped = this.choice() === 'skip' ? gettingNothing(this.stillValid(), items) : 0;
+    return saveText(this.workers().length, skipped);
   });
 
   /** What will be given, for a last look before Save. */
