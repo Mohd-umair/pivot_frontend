@@ -253,8 +253,8 @@ export class CertificateDialog extends HseRecordDialog<'certificates'> {
                   </td>
                   <td class="mono">{{ c.certificate_no ?? '—' }}</td>
                   <td>{{ c.provider ?? '—' }}</td>
-                  <td>{{ date(c.issued_on) || '—' }}</td>
-                  <td>{{ date(c.expires_on) || 'Never' }}</td>
+                  <td class="nowrap">{{ date(c.issued_on) || '—' }}</td>
+                  <td class="nowrap">{{ date(c.expires_on) || 'Never' }}</td>
                   <td>
                     @if (!c.is_current) {
                       <span class="muted">History</span>

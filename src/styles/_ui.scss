@@ -141,7 +141,14 @@ html {
 }
 
 /* --- data tables: small caps headings on a tinted row --- */
+/*
+ * Every column stays on the screen: long text wraps to a second line instead of pushing
+ * the last columns out of the card. Only what must stay in one piece keeps its line
+ * (.nowrap for dates, .mono for codes, .num, .actions). On a screen that is still too
+ * narrow the table scrolls sideways and the action buttons stay in view.
+ */
 .table-wrap {
+  position: relative; /* holds .sr-only texts, which would otherwise widen the page */
   overflow-x: auto;
 }
 .data-table {
@@ -163,6 +170,12 @@ html {
   text-transform: uppercase;
   color: var(--app-label);
   background: var(--mat-sys-surface-container-low);
+}
+.data-table tbody tr {
+  background: var(--app-card-bg);
+}
+.data-table td.mono,
+.nowrap {
   white-space: nowrap;
 }
 .data-table tbody tr:last-child td {
@@ -182,6 +195,25 @@ html {
   width: 1%;
   white-space: nowrap;
   text-align: right;
+}
+@media (min-width: 700px) {
+  .data-table .actions {
+    position: sticky;
+    right: 0;
+  }
+  .data-table td.actions {
+    background: inherit;
+  }
+}
+@media (max-width: 1600px) {
+  .data-table th,
+  .data-table td {
+    padding-inline: 10px;
+  }
+  .data-table th:first-child,
+  .data-table td:first-child {
+    padding-left: 16px;
+  }
 }
 .data-table a:not(.row-link):not([mat-button]):not([mat-stroked-button]) {
   color: var(--app-link);

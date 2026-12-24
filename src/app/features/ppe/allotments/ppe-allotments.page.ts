@@ -146,14 +146,14 @@ import { PpeAllotmentDialog, PpeAllotmentDialogData } from './ppe-allotment.dial
                   <th scope="col">Items</th>
                   <th scope="col" class="num">Total</th>
                   @if (canAllot()) {
-                    <th scope="col"><span class="sr-only">Actions</span></th>
+                    <th scope="col" class="actions"><span class="sr-only">Actions</span></th>
                   }
                 </tr>
               </thead>
               <tbody>
                 @for (a of rows(); track a.id) {
                   <tr>
-                    <td>{{ date(a.allotted_on) }}</td>
+                    <td class="nowrap">{{ date(a.allotted_on) }}</td>
                     <td>
                       @if (a.project; as p) {
                         <span [matTooltip]="p.name">{{ p.code }}</span>

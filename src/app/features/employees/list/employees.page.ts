@@ -36,6 +36,7 @@ import {
   GridOptions,
   GridReadyEvent,
   IDatasource,
+  ICellRendererParams,
   IGetRowsParams,
   InfiniteRowModelModule,
   ModuleRegistry,
@@ -102,6 +103,16 @@ function opensProfile(colId: string): boolean {
 /** Only columns the API can sort on are sortable. */
 function withServerSort(columns: ColDef<EmployeeRow>[]): ColDef<EmployeeRow>[] {
   return columns.map((c) => ({ ...c, sortable: !!c.colId && c.colId in SORTABLE_COLUMNS }));
+}
+
+/** Text on up to three lines; the full text shows when the mouse rests on it. */
+function wrappedText(params: ICellRendererParams<EmployeeRow, string>): HTMLElement {
+  const text = params.value ?? '';
+  const el = document.createElement('span');
+  el.className = 'wrapped-text';
+  el.textContent = text;
+  el.title = text;
+  return el;
 }
 
 interface FilterChip {
@@ -270,19 +281,24 @@ export class EmployeesPage {
     fontSize: 13,
     headerFontWeight: 600,
     spacing: 6,
-    rowHeight: 44,
+    cellHorizontalPadding: 10,
+    rowHeight: 56,
     headerHeight: 42,
     wrapperBorderRadius: 0,
     wrapperBorder: false,
   });
 
+  /**
+   * Widths add up to what a 1536 px screen shows beside the open sidebar, so no column
+   * hides behind a sideways scroll; long names wrap ('cell-wrap').
+   */
   private readonly allColumns: ColDef<EmployeeRow>[] = [
     ...withServerSort([
       {
         colId: 'employee_no',
         field: 'employee_no',
         headerName: 'Emp. no',
-        width: 120,
+        width: 88,
         cellClass: 'mono',
       },
       {
@@ -290,35 +306,40 @@ export class EmployeesPage {
         field: 'full_name',
         headerName: 'Name',
         flex: 1,
-        minWidth: 200,
-        cellClass: 'name-cell',
+        minWidth: 188,
+        cellClass: 'name-cell cell-wrap',
+        cellRenderer: wrappedText,
       },
       {
         colId: 'contract_type',
         field: 'contract_type',
         headerName: 'Contract',
-        width: 110,
+        width: 96,
         valueFormatter: (p) => (p.value ? CONTRACT_LABELS[p.value as ContractType] : ''),
       },
       {
         colId: 'position',
         headerName: 'Position',
-        minWidth: 160,
+        minWidth: 120,
         flex: 1,
+        cellClass: 'cell-wrap',
+        cellRenderer: wrappedText,
         valueGetter: (p) => p.data?.position?.title ?? '',
       },
       {
         colId: 'project',
         headerName: 'Project',
-        minWidth: 180,
+        minWidth: 135,
         flex: 1,
+        cellClass: 'cell-wrap',
+        cellRenderer: wrappedText,
         valueGetter: (p) => projectLabel(p.data?.project),
       },
       {
         colId: 'status',
         field: 'status',
         headerName: 'Status',
-        width: 120,
+        width: 96,
         cellRenderer: EmployeeStatusCell,
         cellClass: 'cell-badge',
       },
@@ -326,13 +347,13 @@ export class EmployeesPage {
         colId: 'joining_date',
         field: 'joining_date',
         headerName: 'Joined',
-        width: 125,
+        width: 102,
         valueFormatter: (p) => displayDate(p.value as string | null),
       },
       {
         colId: 'induction',
         headerName: 'Induction',
-        width: 130,
+        width: 106,
         valueGetter: (p) => p.data?.compliance?.induction_status ?? null,
         cellRenderer: ComplianceCell,
         cellClass: 'cell-badge',
@@ -340,7 +361,7 @@ export class EmployeesPage {
       {
         colId: 'id_docs',
         headerName: 'ID documents',
-        width: 140,
+        width: 112,
         valueGetter: (p) => p.data?.compliance?.id_status ?? null,
         cellRenderer: ComplianceCell,
         cellClass: 'cell-badge',
@@ -349,14 +370,14 @@ export class EmployeesPage {
         colId: 'blood_group',
         field: 'blood_group',
         headerName: 'Blood group',
-        width: 115,
+        width: 92,
         hide: true,
       },
     ]),
     {
       colId: ACTIONS_COL,
       headerName: 'Actions',
-      width: 124,
+      width: 114,
       pinned: 'right',
       lockPinned: true,
       resizable: false,
@@ -397,7 +418,7 @@ export class EmployeesPage {
     maxConcurrentDatasourceRequests: 2,
     getRowId: (p) => p.data.id,
     suppressCellFocus: false,
-    defaultColDef: { resizable: true, suppressMovable: false },
+    defaultColDef: { resizable: true, suppressMovable: false, wrapHeaderText: true },
   };
 
   private readonly datasource: IDatasource = {

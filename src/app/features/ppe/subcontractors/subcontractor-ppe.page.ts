@@ -111,13 +111,13 @@ import { SubcontractorPpeDialog, SubcontractorPpeDialogData } from './subcontrac
                 <th scope="col">PPE</th>
                 <th scope="col">Reason</th>
                 <th scope="col" class="num">Deduction</th>
-                <th scope="col"><span class="sr-only">Actions</span></th>
+                <th scope="col" class="actions"><span class="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody>
               @for (r of rows(); track r.id) {
                 <tr>
-                  <td>{{ date(r.issued_on) }}</td>
+                  <td class="nowrap">{{ date(r.issued_on) }}</td>
                   <td>
                     @if (r.project; as p) {
                       <span [matTooltip]="p.name">{{ p.code }}</span>
@@ -190,7 +190,7 @@ import { SubcontractorPpeDialog, SubcontractorPpeDialogData } from './subcontrac
       text-align: right;
     }
     .data-table td.wrap {
-      min-width: 120px;
+      min-width: 100px;
       max-width: 280px;
     }
     .muted {

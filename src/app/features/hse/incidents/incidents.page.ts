@@ -146,7 +146,7 @@ import { EMPTY_HSE_OPTIONS, Incident } from '../hse.models';
                       i.report_no
                     }}</a>
                   </td>
-                  <td>{{ dateTime(i.occurred_at) }}</td>
+                  <td class="nowrap">{{ dateTime(i.occurred_at) }}</td>
                   <td>{{ i.incident_type.name }}</td>
                   <td>
                     @if (i.project; as p) {

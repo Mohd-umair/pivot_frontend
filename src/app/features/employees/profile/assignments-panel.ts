@@ -82,9 +82,6 @@ import { ProjectLabelPipe } from '../../../shared/util/project-label';
     .current {
       margin-top: 6px;
     }
-    .nowrap {
-      white-space: nowrap;
-    }
     .inset {
       margin: 0 var(--app-card-pad-x) 12px;
     }

@@ -62,13 +62,18 @@ app-breadcrumb {
   gap: var(--app-card-gap);
   min-width: 0;
 }
-/* One column on smaller screens: the at-a-glance cards (emergency, tag) first. */
-@media (max-width: 1100px) {
+/*
+ * One column on laptops and smaller, so the tables get the full width and show every
+ * column: the at-a-glance cards (emergency, tag) come first, side by side where they fit.
+ */
+@media (max-width: 1440px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
   }
   .side {
     order: -1;
+    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+    align-items: start;
   }
 }
 

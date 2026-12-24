@@ -83,7 +83,7 @@
                   <td class="num">{{ b.total_rows | number }}</td>
                   <td class="num">{{ b.failed_rows | number }}</td>
                   <td>{{ b.created_by ?? '—' }}</td>
-                  <td class="muted">{{ when(b.created_at) }}</td>
+                  <td class="muted nowrap">{{ when(b.created_at) }}</td>
                 </tr>
               }
             </tbody>

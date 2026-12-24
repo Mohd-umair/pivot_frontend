@@ -397,7 +397,7 @@ export interface PpeRegisterImportDialogData {
                           {{ r.name }}
                           <div class="mono muted small">{{ r.employee_no }}</div>
                         </td>
-                        <td>{{ date(r.issued_on) }}</td>
+                        <td class="nowrap">{{ date(r.issued_on) }}</td>
                         <td class="wrap">
                           {{ r.item }}
                           @if (details(r); as d) {

@@ -335,9 +335,6 @@ export function auditValue(value: unknown): string {
   `,
   styleUrls: ['../admin.scss', '../../hse/ui/register.scss'],
   styles: `
-    .nowrap {
-      white-space: nowrap;
-    }
     .changes {
       font-size: 13px;
       line-height: 1.5;

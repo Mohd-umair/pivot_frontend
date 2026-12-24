@@ -272,9 +272,6 @@ const TRIGGER: Record<ErpSyncRun['trigger'], string> = {
       height: 18px;
       font-size: 18px;
     }
-    .nowrap {
-      white-space: nowrap;
-    }
     .num {
       text-align: right;
       font-variant-numeric: tabular-nums;

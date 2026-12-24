@@ -371,7 +371,7 @@ export class PpeDialog extends HseRecordDialog<'ppe-issues'> {
             <tbody>
               @for (p of rows(); track p.id) {
                 <tr>
-                  <td>{{ date(p.issued_on) }}</td>
+                  <td class="nowrap">{{ date(p.issued_on) }}</td>
                   <td>{{ issueLabels[p.issue_type] }}</td>
                   <td>
                     {{ p.reason?.name ?? '—' }}

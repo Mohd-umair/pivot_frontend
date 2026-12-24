@@ -142,8 +142,8 @@ const VALUES = ['valid', 'due_soon', 'overdue', 'no_expiry'] as const;
                   </td>
                   <td>{{ c.certificate_type.name }}</td>
                   <td class="mono">{{ c.certificate_no ?? '—' }}</td>
-                  <td>{{ date(c.issued_on) || '—' }}</td>
-                  <td>{{ date(c.expires_on) || 'Never' }}</td>
+                  <td class="nowrap">{{ date(c.issued_on) || '—' }}</td>
+                  <td class="nowrap">{{ date(c.expires_on) || 'Never' }}</td>
                   <td>
                     @if (c.status; as s) {
                       <app-status-pill [status]="s" />

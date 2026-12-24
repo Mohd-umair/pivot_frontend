@@ -282,7 +282,7 @@ export function monthChoices(today: Date, count = MONTHS_BACK): { value: string;
               <tbody>
                 @for (d of deductions(); track d.id) {
                   <tr>
-                    <td>{{ date(d.issued_on) }}</td>
+                    <td class="nowrap">{{ date(d.issued_on) }}</td>
                     <td>
                       @if (d.employee; as e) {
                         <a
@@ -377,7 +377,7 @@ export function monthChoices(today: Date, count = MONTHS_BACK): { value: string;
       background: transparent;
     }
     .data-table td.wrap {
-      min-width: 120px;
+      min-width: 100px;
       max-width: 280px;
     }
   `,

@@ -113,8 +113,8 @@
                   —
                 }
               </td>
-              <td>{{ date(r.last_induction_on) || '—' }}</td>
-              <td>{{ date(r.next_refresher_due) || '—' }}</td>
+              <td class="nowrap">{{ date(r.last_induction_on) || '—' }}</td>
+              <td class="nowrap">{{ date(r.next_refresher_due) || '—' }}</td>
               <td><app-status-pill [status]="r.status" /></td>
             </tr>
           }
