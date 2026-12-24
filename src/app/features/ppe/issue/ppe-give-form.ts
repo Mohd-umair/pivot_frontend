@@ -2,13 +2,15 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormGroupDirective, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -46,6 +48,7 @@ export function itemsForLine(
  * "Give items" view of Issue PPE: the worker's details, then one line per item
  * (item, colour / size, quantity). Add more adds a line; an item chosen on one
  * line is not offered on the others. Everything is saved as one PPE issue.
+ * The form also shows before a worker is chosen; only Save needs one.
  */
 @Component({
   selector: 'app-ppe-give-form',
@@ -65,7 +68,18 @@ export function itemsForLine(
   ],
   template: `
     <app-card title="Give items">
-      <app-employee-details [employee]="employee()" />
+      @if (employee(); as e) {
+        <app-employee-details [employee]="e" />
+      } @else {
+        <p class="no-worker" [class.no-worker--missing]="workerMissing()" role="status">
+          <mat-icon aria-hidden="true">person_search</mat-icon>
+          {{
+            workerMissing()
+              ? 'Choose the worker first: search by name or employee number above.'
+              : 'Search by name or employee number above. The worker’s details show here.'
+          }}
+        </p>
+      }
 
       <form [formGroup]="form" (ngSubmit)="submit()">
         @if (error(); as message) {
@@ -85,7 +99,9 @@ export function itemsForLine(
                     <mat-option [value]="p.id">{{ p.name }}</mat-option>
                   }
                 </mat-select>
-                <mat-hint>{{ lastGiven(line.controls.item.value) }}</mat-hint>
+                @if (employee()) {
+                  <mat-hint>{{ lastGiven(line.controls.item.value) }}</mat-hint>
+                }
                 <mat-error appFieldError [messages]="{ required: 'Choose an item.' }" />
               </mat-form-field>
               @if (variantsOf(line.controls.item.value); as variants) {
@@ -187,6 +203,23 @@ export function itemsForLine(
     </app-card>
   `,
   styles: `
+    .no-worker {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 16px;
+      padding: 14px 16px;
+      border: 1px dashed var(--app-card-border);
+      border-radius: 8px;
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .no-worker mat-icon {
+      flex-shrink: 0;
+    }
+    .no-worker--missing {
+      border-color: var(--mat-sys-error);
+      color: var(--mat-sys-error);
+    }
     .line {
       display: grid;
       grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) 120px 40px;
@@ -216,6 +249,7 @@ export function itemsForLine(
     @media (max-width: 600px) {
       .line {
         grid-template-columns: minmax(0, 1fr) 96px 40px;
+        row-gap: 12px;
       }
       .line > :first-child {
         grid-column: 1 / -1;
@@ -227,7 +261,10 @@ export class PpeGiveForm {
   private readonly gateway = inject(HseGateway);
   private readonly fb = inject(FormBuilder).nonNullable;
 
-  readonly employee = input.required<Employee>();
+  /** The chosen worker's id. Another worker starts an empty form; the first one keeps what was typed. */
+  readonly employeeId = input<string | null>(null);
+  /** The worker once loaded; null = nobody chosen yet. */
+  readonly employee = input<Employee | null>(null);
   /** What the worker already holds: shown under each chosen item. */
   readonly status = input<readonly PpeWorkerItem[]>([]);
   readonly saved = output();
@@ -237,6 +274,8 @@ export class PpeGiveForm {
   protected readonly error = signal<string | null>(null);
   /** The API said an item is still valid: offer "Give anyway". */
   protected readonly stillValid = signal(false);
+  /** Save was pressed before a worker was chosen. */
+  protected readonly workerMissing = signal(false);
   protected readonly options = toSignal(
     this.gateway.options().pipe(catchError(() => of(EMPTY_HSE_OPTIONS))),
     { initialValue: EMPTY_HSE_OPTIONS },
@@ -273,6 +312,19 @@ export class PpeGiveForm {
       chosen.length < Math.min(MAX_LINES, this.options().ppe_items.length)
     );
   });
+
+  private readonly formDirective = viewChild.required(FormGroupDirective);
+  private lastEmployeeId: string | null = null;
+
+  constructor() {
+    effect(() => {
+      const id = this.employeeId();
+      if (id === this.lastEmployeeId) return;
+      if (this.lastEmployeeId !== null) this.startAgain();
+      this.lastEmployeeId = id;
+      this.workerMissing.set(false);
+    });
+  }
 
   protected itemsFor(line: number): readonly PpeItemOption[] {
     return itemsForLine(this.options().ppe_items, this.chosen(), line);
@@ -313,17 +365,29 @@ export class PpeGiveForm {
     return line;
   }
 
+  /** One empty line, today's date and no messages. */
+  private startAgain(): void {
+    this.lines.clear();
+    this.lines.push(this.newLine());
+    this.formDirective().resetForm(); // also forgets that Save was pressed
+    this.error.set(null);
+    this.stillValid.set(false);
+    this.saving.set(false);
+  }
+
   protected submit(): void {
     this.clearServerErrors();
     this.form.markAllAsTouched();
-    if (this.form.invalid || this.saving()) return;
+    const employee = this.employee();
+    this.workerMissing.set(!employee);
+    if (!employee || this.form.invalid || this.saving()) return;
 
     const v = this.form.getRawValue();
     const deducts = this.reason()?.deducts ?? false;
     this.saving.set(true);
     this.error.set(null);
     this.gateway
-      .addRecord(this.employee().id, 'ppe-issues', {
+      .addRecord(employee.id, 'ppe-issues', {
         issue_type: 'new',
         issued_on: v.issued_on,
         reason: v.reason,
@@ -342,7 +406,10 @@ export class PpeGiveForm {
         }),
       })
       .subscribe({
-        next: () => this.saved.emit(),
+        next: () => {
+          this.startAgain();
+          this.saved.emit();
+        },
         error: (err: unknown) => {
           const fields = apiFieldErrors(err);
           const unmatched = applyServerErrors(this.form, fields);
