@@ -34,20 +34,10 @@ import { PpeWorkerItem } from '../ppe.models';
 
 const MAX_LINES = 30;
 
-/** The items one line may offer: all of them, minus those chosen on the other lines. */
-export function itemsForLine(
-  items: readonly PpeItemOption[],
-  chosen: readonly string[],
-  line: number,
-): readonly PpeItemOption[] {
-  const others = new Set(chosen.filter((id, i) => i !== line && id !== ''));
-  return items.filter((item) => !others.has(item.id));
-}
-
 /**
  * "Give items" view of Issue PPE: the worker's details, then one line per item
- * (item, colour / size, quantity). Add more adds a line; an item chosen on one
- * line is not offered on the others. Everything is saved as one PPE issue.
+ * (item, colour / size, quantity). Add more adds a line; the same item may be on
+ * several lines, e.g. in two colours. Everything is saved as one PPE issue.
  * The form also shows before a worker is chosen; only Save needs one.
  */
 @Component({
@@ -95,7 +85,7 @@ export function itemsForLine(
               <mat-form-field subscriptSizing="dynamic">
                 <mat-label>Item</mat-label>
                 <mat-select formControlName="item">
-                  @for (p of itemsFor(i); track p.id) {
+                  @for (p of options().ppe_items; track p.id) {
                     <mat-option [value]="p.id">{{ p.name }}</mat-option>
                   }
                 </mat-select>
@@ -298,19 +288,13 @@ export class PpeGiveForm {
     () => this.options().ppe_reasons.find((r) => r.id === this.reasonId()) ?? null,
   );
 
-  /** The item id of every line, kept up to date while the user chooses. */
   private readonly lineValues = toSignal(this.lines.valueChanges, {
     initialValue: this.lines.value,
   });
-  private readonly chosen = computed(() => this.lineValues().map((l) => l.item ?? ''));
-
-  /** Add more shows once every line has an item and at least one item is left. */
+  /** Add more shows once every line has an item. */
   protected readonly canAddMore = computed(() => {
-    const chosen = this.chosen();
-    return (
-      chosen.every((id) => id !== '') &&
-      chosen.length < Math.min(MAX_LINES, this.options().ppe_items.length)
-    );
+    const lines = this.lineValues();
+    return lines.length < MAX_LINES && lines.every((l) => !!l.item);
   });
 
   private readonly formDirective = viewChild.required(FormGroupDirective);
@@ -324,10 +308,6 @@ export class PpeGiveForm {
       this.lastEmployeeId = id;
       this.workerMissing.set(false);
     });
-  }
-
-  protected itemsFor(line: number): readonly PpeItemOption[] {
-    return itemsForLine(this.options().ppe_items, this.chosen(), line);
   }
 
   /** The item's colours / sizes, or null when it has none (a free Size box then). */
