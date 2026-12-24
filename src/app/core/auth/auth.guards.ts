@@ -31,6 +31,10 @@ export const guestGuard: CanActivateFn = () => {
 /**
  * Route needs at least one of the permissions (on any project).
  * UX only: the API enforces the same permission on every call.
+ *
+ * A signed-out user is let through here: the shell's authGuard (canActivate,
+ * which runs after matching) then sends them to /login with the full link as
+ * returnUrl. Sending them to /forbidden instead would lose the link they opened.
  */
 export function permissionGuard(...permissions: Permission[]): CanMatchFn {
   return () => {
@@ -39,7 +43,9 @@ export function permissionGuard(...permissions: Permission[]): CanMatchFn {
     return auth
       .ensureSession()
       .pipe(
-        map((ok) => (ok && auth.canAny(permissions) ? true : router.createUrlTree(['/forbidden']))),
+        map((ok) =>
+          !ok || auth.canAny(permissions) ? true : router.createUrlTree(['/forbidden']),
+        ),
       );
   };
 }
@@ -49,13 +55,12 @@ export function companyWideGuard(permission: Permission): CanMatchFn {
   return () => {
     const auth = inject(AuthService);
     const router = inject(Router);
-    return auth
-      .ensureSession()
-      .pipe(
-        map((ok) =>
-          ok && auth.canCompanyWide(permission) ? true : router.createUrlTree(['/forbidden']),
-        ),
-      );
+    return auth.ensureSession().pipe(
+      // Signed out: let authGuard send them to /login with this link (see permissionGuard).
+      map((ok) =>
+        !ok || auth.canCompanyWide(permission) ? true : router.createUrlTree(['/forbidden']),
+      ),
+    );
   };
 }
 
