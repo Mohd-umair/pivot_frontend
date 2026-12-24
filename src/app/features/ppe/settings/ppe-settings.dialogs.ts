@@ -1,11 +1,14 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+
+import { Observable } from 'rxjs';
 
 import { FieldError } from '../../../shared/forms/field-error';
 import { apiErrorMessage, apiFieldErrors } from '../../../shared/http/api-error';
@@ -17,6 +20,7 @@ import {
   PpeItem,
   PpeItemVariant,
   PpeUnit,
+  SavedPpeItem,
 } from '../ppe.models';
 
 /** Empty text box -> null, so the API stores "not set" rather than "". */
@@ -33,6 +37,7 @@ function orNull(value: string): string | null {
     FieldError,
     ReactiveFormsModule,
     MatButtonModule,
+    MatCheckboxModule,
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
@@ -67,6 +72,24 @@ function orNull(value: string): string | null {
           <mat-hint>For example 180 for six months. Leave empty if it never expires.</mat-hint>
           <mat-error appFieldError="Enter a number from 1 to 3650, or leave it empty." />
         </mat-form-field>
+        @if (item) {
+          <div class="mt-2">
+            <mat-checkbox
+              formControlName="apply_to_given"
+              aria-describedby="ppe-apply-to-given-hint"
+            >
+              Also apply to items already given
+            </mat-checkbox>
+            <p
+              id="ppe-apply-to-given-hint"
+              class="m-0 pl-10 text-sm"
+              style="color: var(--mat-sys-on-surface-variant)"
+            >
+              Tick to work out their expiry date again with this validity, from the day each was
+              given. If not ticked, they keep the expiry date they have now.
+            </p>
+          </div>
+        }
         <mat-slide-toggle class="mt-3" formControlName="is_active">Active</mat-slide-toggle>
       </mat-dialog-content>
       <mat-dialog-actions align="end">
@@ -79,7 +102,7 @@ function orNull(value: string): string | null {
 export class PpeItemDialog {
   protected readonly item = inject<PpeItem | null>(MAT_DIALOG_DATA);
   private readonly gateway = inject(PpeGateway);
-  private readonly ref = inject<MatDialogRef<PpeItemDialog, PpeItem>>(MatDialogRef);
+  private readonly ref = inject<MatDialogRef<PpeItemDialog, PpeItem | SavedPpeItem>>(MatDialogRef);
   protected readonly units = PPE_UNITS;
   protected readonly form = inject(NonNullableFormBuilder).group({
     name: [this.item?.name ?? '', [Validators.required, Validators.maxLength(150)]],
@@ -90,6 +113,7 @@ export class PpeItemDialog {
       [Validators.min(1), Validators.max(3650)],
     ],
     is_active: [this.item?.is_active ?? true],
+    apply_to_given: [false],
   });
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -99,12 +123,12 @@ export class PpeItemDialog {
       this.form.markAllAsTouched();
       return;
     }
-    const v = this.form.getRawValue();
+    const { apply_to_given, ...v } = this.form.getRawValue();
     const payload = { ...v, name: v.name.trim() };
     this.saving.set(true);
     this.error.set(null);
-    const request = this.item
-      ? this.gateway.updateItem(this.item.id, payload)
+    const request: Observable<PpeItem | SavedPpeItem> = this.item
+      ? this.gateway.updateItem(this.item.id, { ...payload, apply_to_given })
       : this.gateway.createItem(payload);
     request.subscribe({
       next: (saved) => this.ref.close(saved),

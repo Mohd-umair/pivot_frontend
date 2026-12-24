@@ -18,6 +18,7 @@ import {
   PpeImport,
   PpeImportOptions,
   PpeItem,
+  PpeItemChange,
   PpeItemPayload,
   PpeItemVariant,
   PpeKit,
@@ -40,13 +41,14 @@ import {
   SubcontractorPpePage,
   SubcontractorPpePayload,
   SubcontractorRef,
+  SavedPpeItem,
 } from './ppe.models';
 
 /** PPE API port; bound to HttpPpeGateway in app.config.ts. */
 export abstract class PpeGateway {
   abstract items(): Observable<readonly PpeItem[]>;
   abstract createItem(item: PpeItemPayload): Observable<PpeItem>;
-  abstract updateItem(id: string, item: Partial<PpeItemPayload>): Observable<PpeItem>;
+  abstract updateItem(id: string, item: PpeItemChange): Observable<SavedPpeItem>;
   abstract removeItem(id: string): Observable<void>;
   abstract createVariant(itemId: string, variant: PpeVariantPayload): Observable<PpeItemVariant>;
   abstract updateVariant(
@@ -167,8 +169,13 @@ export class HttpPpeGateway extends PpeGateway {
       .post<Envelope<PpeItem>>(this.url.to('ppe/items'), item)
       .pipe(map((r) => r.data));
   }
-  updateItem(id: string, item: Partial<PpeItemPayload>): Observable<PpeItem> {
-    return this.http.patch<Envelope<PpeItem>>(this.itemPath(id), item).pipe(map((r) => r.data));
+  updateItem(id: string, item: PpeItemChange): Observable<SavedPpeItem> {
+    return this.http
+      .patch<Envelope<PpeItem> & { readonly meta?: { readonly given_updated: number } }>(
+        this.itemPath(id),
+        item,
+      )
+      .pipe(map((r) => ({ ...r.data, given_updated: r.meta?.given_updated ?? 0 })));
   }
   removeItem(id: string): Observable<void> {
     return this.http.delete<unknown>(this.itemPath(id)).pipe(map(() => undefined));

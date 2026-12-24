@@ -25,12 +25,28 @@ import { PageHeader } from '../../../shared/ui/page-header';
 import { Pill } from '../../../shared/ui/pill';
 import { matchesSearch } from '../../../shared/ui/select-search.directive';
 import { PpeGateway } from '../ppe.gateway';
-import { PPE_CATEGORIES, PPE_UNITS, PpeImportCounts, PpeItem, PpeItemVariant } from '../ppe.models';
+import {
+  PPE_CATEGORIES,
+  PPE_UNITS,
+  PpeImportCounts,
+  PpeItem,
+  PpeItemVariant,
+  SavedPpeItem,
+} from '../ppe.models';
 import { PpeImportDialog } from './ppe-import.dialog';
 import { PpeItemDialog, PpeVariantDialog, PpeVariantDialogData } from './ppe-settings.dialogs';
 
 function categoryLabel(v: PpeItemVariant): string {
   return PPE_CATEGORIES.find((c) => c.value === v.category)?.label ?? 'Anyone';
+}
+
+/** After saving an item: says how many items already given got a new expiry date, if any did. */
+export function itemSavedMessage(saved: PpeItem | SavedPpeItem): string {
+  const n = 'given_updated' in saved ? saved.given_updated : 0;
+  if (n === 0) return 'Item saved';
+  return n === 1
+    ? 'Item saved. Expiry date changed for 1 item already given.'
+    : `Item saved. Expiry date changed for ${n} items already given.`;
 }
 
 /**
@@ -310,13 +326,13 @@ export class PpeSettingsPage {
 
   protected editItem(item?: PpeItem): void {
     this.dialog
-      .open<PpeItemDialog, PpeItem | null, PpeItem>(PpeItemDialog, {
+      .open<PpeItemDialog, PpeItem | null, PpeItem | SavedPpeItem>(PpeItemDialog, {
         data: item ?? null,
       })
       .afterClosed()
       .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
       .subscribe((saved) => {
-        this.toast(item ? 'Item saved' : 'Item added');
+        this.toast(item ? itemSavedMessage(saved) : 'Item added');
         // A new item must be seen, even when it does not match the search.
         if (!item) this.search.set('');
         this.openId.set(saved.id);
