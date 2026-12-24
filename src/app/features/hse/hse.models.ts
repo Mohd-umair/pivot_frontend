@@ -135,6 +135,7 @@ export interface PpeItemOption extends HseOption {
     readonly label: string;
     readonly colour: string | null;
     readonly size: string | null;
+    readonly erp_item_code: string | null;
   }[];
 }
 

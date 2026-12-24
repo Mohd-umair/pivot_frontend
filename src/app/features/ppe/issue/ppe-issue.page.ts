@@ -5,6 +5,7 @@ import {
   computed,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import {
@@ -12,7 +13,6 @@ import {
   MatAutocompleteSelectedEvent,
 } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -22,44 +22,32 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 
 import { apiErrorMessage } from '../../../shared/http/api-error';
+import { CONTRACT_LABELS, EmployeeStatusChip } from '../../../shared/employee/employee-status';
 import { Card } from '../../../shared/ui/card';
+import { initialsOf } from '../../../shared/ui/entity-header';
 import { PageHeader } from '../../../shared/ui/page-header';
 import { Pill } from '../../../shared/ui/pill';
-import { displayDate } from '../../../shared/util/dates';
 import { EmployeesGateway } from '../../employees/employees.gateway';
 import { Employee, EmployeeRow, NO_FILTERS } from '../../employees/employees.models';
 import { PpeSection } from '../../hse/profile/ppe.section';
 import { PpeGateway } from '../ppe.gateway';
-import { PpeStatus, PpeWorkerItem } from '../ppe.models';
+import { PpeWorkerItem } from '../ppe.models';
 import { PpeGiveForm } from './ppe-give-form';
 
-/** give = the form for several items (the default); status = what the worker has, and the history. */
-type View = 'status' | 'give';
-
-const STATUS: Record<
-  PpeStatus,
-  { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral' }
-> = {
-  valid: { label: 'Valid', tone: 'success' },
-  due_soon: { label: 'Due soon', tone: 'warning' },
-  overdue: { label: 'Expired', tone: 'danger' },
-  missing: { label: 'Never given', tone: 'neutral' },
-};
-
 /**
- * Issue PPE (/ppe/issue, ppe.issue or hse.edit): find a worker by name or
- * number, then give several items at once (Give items, the default view), or
- * see what PPE they hold, when it expires and the history (What they have).
- * ?employee=<id> opens a worker directly, ?view=status the second view.
+ * Issue PPE (/ppe/issue, ppe.issue or hse.edit), in three steps on one page:
+ * 1 find the worker by name or number, 2 tick the items to give next to what
+ * the worker already has, 3 reason and Save (2 and 3 are PpeGiveForm). The
+ * worker's PPE history is below. ?employee=<id> opens a worker directly.
  */
 @Component({
   selector: 'app-ppe-issue-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     Card,
+    EmployeeStatusChip,
     MatAutocompleteModule,
     MatButtonModule,
-    MatButtonToggleModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -71,157 +59,106 @@ const STATUS: Record<
     RouterLink,
   ],
   template: `
-    <app-page-header
-      title="Issue PPE"
-      subtitle="Find the worker, then give PPE or check what they already have."
-    />
+    <app-page-header title="Issue PPE" subtitle="Choose the worker, tick the items, then save." />
 
-    <div class="finder">
-      <mat-form-field subscriptSizing="dynamic">
-        <mat-icon matPrefix aria-hidden="true">search</mat-icon>
-        <mat-label>Search by name</mat-label>
-        <input
-          matInput
-          [value]="nameText()"
-          (input)="search('name', $any($event.target).value)"
-          [matAutocomplete]="auto"
-          autocomplete="off"
-        />
-        <mat-hint>Type at least 2 letters</mat-hint>
-      </mat-form-field>
-      <mat-form-field subscriptSizing="dynamic">
-        <mat-icon matPrefix aria-hidden="true">badge</mat-icon>
-        <mat-label>Search by employee number</mat-label>
-        <input
-          matInput
-          [value]="numberText()"
-          (input)="search('number', $any($event.target).value)"
-          [matAutocomplete]="auto"
-          autocomplete="off"
-        />
-        <mat-hint>Type at least the first 2 digits</mat-hint>
-      </mat-form-field>
-      <mat-autocomplete
-        #auto="matAutocomplete"
-        [displayWith]="emptyBox"
-        (optionSelected)="pick($event)"
-      >
-        @for (e of matches(); track e.id) {
-          <mat-option [value]="e">
-            <span class="mono">{{ e.employee_no }}</span> {{ e.full_name }}
-            <span class="muted">· {{ e.project?.code ?? 'No project' }}</span>
-          </mat-option>
+    <app-card title="Worker" icon="counter_1">
+      <ng-container ngProjectAs="[cardActions]">
+        @if (employee()) {
+          <button mat-stroked-button type="button" (click)="changing.set(!changing())">
+            <mat-icon>{{ changing() ? 'close' : 'swap_horiz' }}</mat-icon>
+            {{ changing() ? 'Keep this worker' : 'Change worker' }}
+          </button>
         }
-      </mat-autocomplete>
-    </div>
+      </ng-container>
 
-    <div class="bar">
+      @if (employee(); as e) {
+        <div class="worker">
+          <span class="avatar" aria-hidden="true">
+            @if (e.photo) {
+              <img [src]="e.photo" alt="" />
+            } @else {
+              {{ initials(e.full_name) }}
+            }
+          </span>
+          <div class="who">
+            <div class="who__name">
+              {{ e.full_name }} <span class="muted">({{ e.employee_no }})</span>
+              <app-employee-status [status]="e.status" />
+              @if (counts().overdue > 0) {
+                <app-pill tone="danger">{{ counts().overdue }} expired</app-pill>
+              }
+              @if (counts().due_soon > 0) {
+                <app-pill tone="warning">{{ counts().due_soon }} due soon</app-pill>
+              }
+            </div>
+            <div class="muted">{{ workerLine(e) }}</div>
+          </div>
+          <a mat-button [routerLink]="['/employees', e.id]">Open profile</a>
+        </div>
+      }
+      @if (changing() || (!employee() && !loading())) {
+        <div class="finder">
+          <mat-form-field subscriptSizing="dynamic">
+            <mat-icon matPrefix aria-hidden="true">search</mat-icon>
+            <mat-label>Search by name</mat-label>
+            <input
+              matInput
+              [value]="nameText()"
+              (input)="search('name', $any($event.target).value)"
+              [matAutocomplete]="auto"
+              autocomplete="off"
+            />
+            <mat-hint>Type at least 2 letters</mat-hint>
+          </mat-form-field>
+          <mat-form-field subscriptSizing="dynamic">
+            <mat-icon matPrefix aria-hidden="true">badge</mat-icon>
+            <mat-label>Search by employee number</mat-label>
+            <input
+              matInput
+              [value]="numberText()"
+              (input)="search('number', $any($event.target).value)"
+              [matAutocomplete]="auto"
+              autocomplete="off"
+            />
+            <mat-hint>Type at least the first 2 digits</mat-hint>
+          </mat-form-field>
+          <mat-autocomplete
+            #auto="matAutocomplete"
+            [displayWith]="emptyBox"
+            (optionSelected)="pick($event)"
+          >
+            @for (e of matches(); track e.id) {
+              <mat-option [value]="e">
+                <span class="mono">{{ e.employee_no }}</span> {{ e.full_name }}
+                <span class="muted">· {{ e.project?.code ?? 'No project' }}</span>
+              </mat-option>
+            }
+          </mat-autocomplete>
+        </div>
+      }
+
       @if (loading()) {
         <mat-progress-bar mode="indeterminate" aria-label="Loading the worker" />
       }
-    </div>
-    @if (error(); as message) {
-      <div class="error-banner" role="alert">
-        <mat-icon aria-hidden="true">error</mat-icon>
-        {{ message }}
-      </div>
-    }
+      @if (error(); as message) {
+        <div class="error-banner" role="alert">
+          <mat-icon aria-hidden="true">error</mat-icon>
+          {{ message }}
+        </div>
+      }
+    </app-card>
 
-    @if (mayGive()) {
-      <mat-button-toggle-group
-        class="views"
-        hideSingleSelectionIndicator
-        aria-label="View"
-        [value]="view()"
-        (change)="show($event.value)"
-      >
-        <mat-button-toggle value="give">Give items</mat-button-toggle>
-        <mat-button-toggle value="status">What they have</mat-button-toggle>
-      </mat-button-toggle-group>
-    }
+    <app-ppe-give-form
+      class="part"
+      [employeeId]="employeeId()"
+      [employee]="employee()"
+      [status]="status()"
+      [canGive]="employee()?.abilities?.ppe_issue ?? true"
+      (saved)="afterGive()"
+    />
 
-    @if (view() === 'give' && mayGive()) {
-      <app-ppe-give-form
-        [employeeId]="employeeId()"
-        [employee]="employee()"
-        [status]="status()"
-        (saved)="afterGive()"
-      />
-    } @else if (employee(); as e) {
-      <app-card [title]="e.full_name" [subtitle]="workerLine(e)">
-        <a cardActions mat-stroked-button [routerLink]="['/employees', e.id]">
-          <mat-icon>person</mat-icon>
-          Open profile
-        </a>
-        <ng-container ngProjectAs="[cardStatus]">
-          @if (counts(); as c) {
-            @if (c.overdue > 0) {
-              <app-pill tone="danger">{{ c.overdue }} expired</app-pill>
-            }
-            @if (c.due_soon > 0) {
-              <app-pill tone="warning">{{ c.due_soon }} due soon</app-pill>
-            }
-          }
-        </ng-container>
-
-        @if (status().length === 0 && !loading()) {
-          <p class="empty">No PPE items are set up yet.</p>
-        } @else {
-          <div class="table-wrap">
-            <table class="data-table">
-              <caption class="sr-only">
-                PPE of
-                {{
-                  e.full_name
-                }}
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Item</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Last given</th>
-                  <th scope="col">Colour / size</th>
-                  <th scope="col">Valid until</th>
-                  <th scope="col" class="num">Times given</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (s of status(); track s.item.id) {
-                  <tr>
-                    <td>{{ s.item.name }}</td>
-                    <td>
-                      <app-pill [tone]="statusOf(s).tone">{{ statusOf(s).label }}</app-pill>
-                    </td>
-                    <td>
-                      @if (s.last; as l) {
-                        {{ date(l.issued_on) }}
-                        <span class="muted">· {{ l.project?.code ?? '' }}</span>
-                      } @else {
-                        –
-                      }
-                    </td>
-                    <td>{{ s.last?.variant ?? s.last?.size ?? '–' }}</td>
-                    <td>
-                      @if (!s.last) {
-                        –
-                      } @else if (s.last.expires_on) {
-                        {{ date(s.last.expires_on) }}
-                      } @else {
-                        <span class="muted">No expiry</span>
-                      }
-                    </td>
-                    <td class="num">{{ s.times_given }}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        }
-      </app-card>
-
-      <app-ppe-section class="history" [employee]="e" (changed)="loadStatus(e.id)" />
-    } @else if (!loading()) {
-      <p class="empty">Search for a worker above to see their PPE.</p>
+    @if (employee(); as e) {
+      <app-ppe-section class="part" [employee]="e" (changed)="loadStatus(e.id)" />
     }
   `,
   styles: `
@@ -231,16 +168,49 @@ const STATUS: Record<
       gap: 12px;
       max-width: 860px;
     }
-    .bar {
-      min-height: 4px;
-      margin: 8px 0;
-    }
-    .views {
-      margin-bottom: 16px;
-    }
-    .history {
+    .part {
       display: block;
       margin-top: 16px;
+    }
+    .worker {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 16px;
+    }
+    .worker + .finder {
+      margin-top: 16px;
+    }
+    .avatar {
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: 44px;
+      height: 44px;
+      overflow: hidden;
+      border-radius: 50%;
+      background: var(--app-nav-bg);
+      color: #fff;
+      font: 600 15px/1 var(--app-font);
+    }
+    .avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .who {
+      flex: 1 1 220px;
+      min-width: 0;
+    }
+    .who__name {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 8px;
+      font: 600 16px/24px var(--app-font);
+    }
+    .who__name .muted {
+      font-weight: 400;
     }
     .mono {
       font-family: var(--app-font-mono, monospace);
@@ -256,7 +226,6 @@ export class PpeIssuePage {
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly date = displayDate;
   /** Both boxes are empty again after a worker is picked. */
   protected readonly emptyBox = () => '';
   /** Only one box is used at a time: typing in one empties the other. */
@@ -265,12 +234,12 @@ export class PpeIssuePage {
   protected readonly employeeId = signal<string | null>(null);
   protected readonly employee = signal<Employee | null>(null);
   protected readonly status = signal<readonly PpeWorkerItem[]>([]);
-  protected readonly view = signal<View>('give');
+  /** Change worker was pressed: the search boxes show again. */
+  protected readonly changing = signal(false);
+  private readonly history = viewChild(PpeSection);
+  protected readonly initials = initialsOf;
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
-
-  /** Before a worker is chosen the form shows too; the API decides per worker after that. */
-  protected readonly mayGive = computed(() => this.employee()?.abilities.ppe_issue ?? true);
 
   protected readonly counts = computed(() => {
     const rows = this.status();
@@ -318,9 +287,6 @@ export class PpeIssuePage {
         if (id) this.open(id);
         else this.employee.set(null);
       });
-    this.route.queryParamMap
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((q) => this.view.set(q.get('view') === 'status' ? 'status' : 'give'));
   }
 
   protected search(by: 'name' | 'number', text: string): void {
@@ -332,35 +298,23 @@ export class PpeIssuePage {
     const row = event.option.value as EmployeeRow;
     this.nameText.set('');
     this.numberText.set('');
+    this.changing.set(false);
     // The URL keeps the worker, so a reload or a shared link opens them again.
-    void this.router.navigate([], {
-      queryParams: { employee: row.id },
-      queryParamsHandling: 'merge', // stay on the open view
-    });
+    void this.router.navigate([], { queryParams: { employee: row.id } });
   }
 
-  protected show(view: View): void {
-    void this.router.navigate([], {
-      queryParams: { view: view === 'status' ? 'status' : null },
-      queryParamsHandling: 'merge',
-    });
-  }
-
-  /** Saved: the form is empty again, and the items now read "Last given today". */
+  /** Saved: the form is empty again, and the list and the history show the new items. */
   protected afterGive(): void {
     const e = this.employee();
     this.snackBar.open(e ? `PPE saved for ${e.full_name}` : 'PPE saved', 'OK', { duration: 5000 });
     if (e) this.loadStatus(e.id);
-  }
-
-  protected statusOf(s: PpeWorkerItem): (typeof STATUS)[PpeStatus] {
-    return STATUS[s.status];
+    this.history()?.reload();
   }
 
   protected workerLine(e: Employee): string {
     return [
-      e.employee_no,
       e.position?.title,
+      CONTRACT_LABELS[e.contract_type],
       e.project ? `${e.project.code} ${e.project.name}` : null,
     ]
       .filter(Boolean)
