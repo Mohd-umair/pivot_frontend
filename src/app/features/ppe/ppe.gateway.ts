@@ -82,6 +82,8 @@ export abstract class PpeGateway {
   ): Observable<readonly PpeWorkerLastSize[]>;
   /** The same PPE for one or more workers; all are saved, or none. */
   abstract giveToWorkers(issue: PpeBulkIssuePayload): Observable<PpeBulkIssueResult>;
+  /** What one save gave (its issue ids) as an Excel file. */
+  abstract downloadGiven(issues: readonly string[]): Observable<DownloadedFile>;
   /** Each PPE item for one worker: status and when it was last given. */
   abstract workerStatus(employeeId: string): Observable<readonly PpeWorkerItem[]>;
   /** Every item given, newest first, with totals for the same filters. */
@@ -260,6 +262,23 @@ export class HttpPpeGateway extends PpeGateway {
     return this.http
       .post<Envelope<PpeBulkIssueResult>>(this.url.to('ppe/bulk-issues'), issue)
       .pipe(map((r) => r.data));
+  }
+  downloadGiven(issues: readonly string[]): Observable<DownloadedFile> {
+    return this.http
+      .post(
+        this.url.to('ppe/bulk-issues.xlsx'),
+        { issues },
+        { responseType: 'blob', observe: 'response' },
+      )
+      .pipe(
+        map((res: HttpResponse<Blob>) => ({
+          blob: res.body ?? new Blob(),
+          fileName: fileNameFrom(res.headers.get('content-disposition')) ?? 'ppe-issued.xlsx',
+        })),
+        catchError((err: unknown) =>
+          from(withJsonBody(err)).pipe(switchMap((e) => throwError(() => e))),
+        ),
+      );
   }
   workerStatus(employeeId: string): Observable<readonly PpeWorkerItem[]> {
     return this.http

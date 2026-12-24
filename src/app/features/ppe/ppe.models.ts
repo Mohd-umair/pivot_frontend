@@ -358,13 +358,17 @@ export interface PpeBulkIssueResult {
   readonly workers: number;
   /** Workers who got nothing because they still hold all of it. */
   readonly skipped: number;
+  /** What was given to whom, one line per item. */
+  readonly given: readonly PpeRegisterLine[];
+  /** Items skipped because the worker still holds a valid one. */
+  readonly not_given: readonly PpeStillValid[];
 }
 
-/** A chosen worker who still holds something, from the 422 answer. */
+/** A chosen worker who still holds something, from the 422 answer or a save that skipped them. */
 export interface PpeStillValid {
   readonly employee_no: string;
   readonly full_name: string;
-  readonly items: readonly { readonly name: string; readonly valid_until: string }[];
+  readonly items: readonly { readonly name: string; readonly valid_until: string | null }[];
 }
 
 export interface PpeWorkerItem {
