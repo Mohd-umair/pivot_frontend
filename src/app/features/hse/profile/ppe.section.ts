@@ -294,6 +294,12 @@ export class PpeDialog extends HseRecordDialog<'ppe-issues'> {
   }
 
   protected submit(): void {
+    if (this.form.controls.give_anyway.value) {
+      // Ticked: the "Still valid" messages of the last save must not block this one.
+      for (const line of this.form.controls.items.controls) {
+        line.controls.item.updateValueAndValidity({ emitEvent: false });
+      }
+    }
     this.form.markAllAsTouched();
     if (this.form.invalid) return;
     const v = this.form.getRawValue();
