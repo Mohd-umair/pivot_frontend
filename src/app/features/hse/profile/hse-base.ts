@@ -73,6 +73,11 @@ export abstract class HseSection<K extends RecordKind> {
     effect(() => this.load(employeeId()));
   }
 
+  /** For a page that adds records outside this list. */
+  reload(): void {
+    this.load();
+  }
+
   protected load(id: string = this.employee().id): void {
     this.loading.set(true);
     this.gateway.records(id, this.kind).subscribe({
