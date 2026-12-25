@@ -67,6 +67,9 @@ export interface AdminUser {
   readonly id: string;
   readonly name: string;
   readonly email: string;
+  readonly designation: string | null;
+  /** The employee the account was filled from, when there is one. */
+  readonly employee_no?: string | null;
   readonly is_active: boolean;
   readonly is_locked: boolean;
   readonly must_change_password: boolean;
@@ -109,9 +112,16 @@ export interface AccessOptions {
   readonly projects: readonly ProjectRef[];
 }
 
-export interface NewUser {
+/** What the profile card of a user can change. */
+export interface UserProfile {
   readonly name: string;
   readonly email: string;
+  readonly designation: string;
+}
+
+export interface NewUser extends UserProfile {
+  /** Empty when the person is not in the employee list. */
+  readonly employee_no: string;
 }
 
 export interface CreatedUser {

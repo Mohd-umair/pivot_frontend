@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
 import { ApiUrl } from '../../core/http/api-url';
+import { EmployeeSummary } from '../../shared/employee/employee-details';
 import {
   AccessOptions,
   AdminUser,
@@ -15,6 +16,7 @@ import {
   Role,
   RoleAssignment,
   RolePayload,
+  UserProfile,
   UserQuery,
 } from './admin.models';
 
@@ -36,8 +38,10 @@ export abstract class UsersGateway {
   abstract list(query: UserQuery): Observable<Page<AdminUser>>;
   abstract get(id: string): Observable<AdminUser>;
   abstract options(): Observable<AccessOptions>;
+  /** The employee with exactly this ID; a 422 says why there is none to use. */
+  abstract findEmployee(employeeNo: string): Observable<EmployeeSummary>;
   abstract create(user: NewUser): Observable<CreatedUser>;
-  abstract update(id: string, user: Partial<NewUser>): Observable<AdminUser>;
+  abstract update(id: string, user: Partial<UserProfile>): Observable<AdminUser>;
   abstract setActive(id: string, active: boolean): Observable<AdminUser>;
   abstract resetPassword(id: string): Observable<string>;
   abstract unlock(id: string): Observable<AdminUser>;
@@ -116,6 +120,13 @@ export class HttpUsersGateway extends UsersGateway {
       .get<Envelope<AccessOptions>>(this.url.to('admin/access-options'))
       .pipe(map((r) => r.data));
   }
+  findEmployee(employeeNo: string): Observable<EmployeeSummary> {
+    return this.http
+      .get<Envelope<EmployeeSummary>>(this.url.to('admin/employee-lookup'), {
+        params: { employee_no: employeeNo },
+      })
+      .pipe(map((r) => r.data));
+  }
   create(user: NewUser): Observable<CreatedUser> {
     return this.http
       .post<Envelope<AdminUser> & { meta: { temporary_password: string } }>(
@@ -124,7 +135,7 @@ export class HttpUsersGateway extends UsersGateway {
       )
       .pipe(map((r) => ({ user: r.data, temporaryPassword: r.meta.temporary_password })));
   }
-  update(id: string, user: Partial<NewUser>): Observable<AdminUser> {
+  update(id: string, user: Partial<UserProfile>): Observable<AdminUser> {
     return this.http.patch<Envelope<AdminUser>>(this.path(id), user).pipe(map((r) => r.data));
   }
   setActive(id: string, active: boolean): Observable<AdminUser> {
