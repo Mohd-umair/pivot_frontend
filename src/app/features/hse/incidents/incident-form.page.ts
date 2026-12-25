@@ -46,6 +46,7 @@ import { EmployeeRow, NO_FILTERS } from '../../employees/employees.models';
 import { HseGateway } from '../hse.gateway';
 import { EMPTY_HSE_OPTIONS, EmployeeRef, Incident, IncidentPayload } from '../hse.models';
 import { FieldError } from '../../../shared/forms/field-error';
+import { DateInput } from '../../../shared/forms/date-input';
 import { HelpButton } from '../../../shared/ui/help/help-button';
 
 const MAX_WORKERS = 100;
@@ -96,6 +97,7 @@ function toDubaiLocal(iso: string): string {
   selector: 'app-incident-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DateInput,
     Breadcrumb,
     HelpButton,
     FieldError,
@@ -134,6 +136,10 @@ export class IncidentFormPage {
   protected readonly dateTime = displayDateTime;
   protected readonly label = projectLabel;
   protected readonly maxWorkers = MAX_WORKERS;
+  /** Latest time that can be reported; moves on while the page is open. */
+  protected get now(): string {
+    return dubaiNow();
+  }
 
   protected readonly options = toSignal(
     this.gateway.options().pipe(catchError(() => of(EMPTY_HSE_OPTIONS))),

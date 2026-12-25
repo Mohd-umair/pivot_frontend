@@ -31,6 +31,7 @@ import {
   ScreeningType,
 } from '../medical.models';
 import { FieldError } from '../../../shared/forms/field-error';
+import { DateInput } from '../../../shared/forms/date-input';
 
 /** Save, map 422s onto the form, close with the saved record. */
 abstract class MedicalDialog<T> {
@@ -67,6 +68,7 @@ const RESULT_ICONS = { fit: 'check_circle', fit_with_restrictions: 'warning', un
   selector: 'app-screening-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DateInput,
     EmployeeDetails,
     FieldError,
     ReactiveFormsModule,
@@ -103,7 +105,7 @@ const RESULT_ICONS = { fit: 'check_circle', fit_with_restrictions: 'warning', un
             <mat-form-field>
               <mat-label>Screened on</mat-label>
               <input matInput type="date" formControlName="screened_on" [max]="today" />
-              <mat-error appFieldError="Enter the screening date." />
+              <mat-error appFieldError [messages]="{ required: 'Enter the screening date.' }" />
             </mat-form-field>
           </div>
           <div class="result" role="group" aria-labelledby="result-label">
@@ -201,6 +203,7 @@ export interface DiseaseDialogData {
   selector: 'app-disease-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DateInput,
     EmployeeDetails,
     FieldError,
     ReactiveFormsModule,
@@ -318,6 +321,7 @@ export interface HealthRegisterDialogData {
   selector: 'app-health-register-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DateInput,
     EmployeeDetails,
     FieldError,
     ReactiveFormsModule,
@@ -338,7 +342,7 @@ export interface HealthRegisterDialogData {
           <mat-form-field>
             <mat-label>Opened on</mat-label>
             <input matInput type="date" formControlName="opened_on" [max]="today" />
-            <mat-error appFieldError="Enter the date it was opened." />
+            <mat-error appFieldError [messages]="{ required: 'Enter the date it was opened.' }" />
           </mat-form-field>
           <mat-form-field>
             <mat-label>Kept by (optional)</mat-label>

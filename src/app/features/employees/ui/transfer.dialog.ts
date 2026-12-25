@@ -11,7 +11,9 @@ import { Observable, map } from 'rxjs';
 
 import { EmployeeDetails, EmployeeSummary } from '../../../shared/employee/employee-details';
 import { apiErrorMessage } from '../../../shared/http/api-error';
-import { businessToday } from '../../../shared/util/dates';
+import { DateInput } from '../../../shared/forms/date-input';
+import { FieldError } from '../../../shared/forms/field-error';
+import { addMonthsNoOverflow, businessToday } from '../../../shared/util/dates';
 import { EmployeesGateway } from '../employees.gateway';
 import { EmployeeOptions, ProjectRef, TransferPayload } from '../employees.models';
 import { ProjectLabelPipe, projectLabel, projectShort } from '../../../shared/util/project-label';
@@ -41,6 +43,8 @@ export interface TransferDialogResult {
   selector: 'app-transfer-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DateInput,
+    FieldError,
     EmployeeDetails,
     ProjectLabelPipe,
     ReactiveFormsModule,
@@ -88,8 +92,9 @@ export interface TransferDialogResult {
           </mat-form-field>
           <mat-form-field>
             <mat-label>Transfer date</mat-label>
-            <input matInput type="date" formControlName="date" required />
+            <input matInput type="date" formControlName="date" [max]="latest" required />
             <mat-hint>The previous assignment ends the day before.</mat-hint>
+            <mat-error appFieldError [messages]="{ required: 'Enter the transfer date.' }" />
           </mat-form-field>
           <mat-form-field>
             <mat-label>Reason (optional)</mat-label>
@@ -134,6 +139,8 @@ export class TransferDialog {
     const sameId = list.length === 1 ? (list[0]?.id ?? null) : null;
     return this.data.options.projects.filter((p) => p.can_edit && p.id !== sameId);
   });
+  /** The API takes a transfer up to a year ahead. */
+  protected readonly latest = addMonthsNoOverflow(businessToday(), 12);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
 

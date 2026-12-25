@@ -1,13 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import {
-  AbstractControl,
-  FormGroup,
-  NonNullableFormBuilder,
-  ReactiveFormsModule,
-  ValidationErrors,
-  Validators,
-} from '@angular/forms';
+import { FormGroup, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -18,46 +11,48 @@ import { MatSelectModule } from '@angular/material/select';
 import { SelectSearch } from '../../../shared/ui/select-search.directive';
 import { startWith } from 'rxjs';
 
+import { businessToday } from '../../../shared/util/dates';
 import { apiErrorMessage } from '../../../shared/http/api-error';
 import { UsersGateway } from '../admin.gateways';
 import { AccessOptions, RoleAssignment } from '../admin.models';
 import { ProjectLabelPipe } from '../../../shared/util/project-label';
 import { FieldError } from '../../../shared/forms/field-error';
+import { DateInput } from '../../../shared/forms/date-input';
 
-/** End date must not be before the start date (both optional, yyyy-mm-dd compare lexically). */
-function datesInOrder(group: AbstractControl): ValidationErrors | null {
-  const from = group.get('valid_from')?.value as string;
-  const to = group.get('valid_to')?.value as string;
-  return from && to && to < from ? { order: true } : null;
-}
-
-/** Start / end date pair bound to `valid_from` / `valid_to` of the given group. */
+/**
+ * Start / end date pair bound to `valid_from` / `valid_to` of the given group.
+ * The end date cannot be in the past or before the start date.
+ */
 @Component({
   selector: 'app-date-range-fields',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, MatFormFieldModule, MatInputModule],
+  imports: [DateInput, FieldError, ReactiveFormsModule, MatFormFieldModule, MatInputModule],
   template: `
     <div class="grid grid-cols-2 gap-3" [formGroup]="group()">
       <mat-form-field>
         <mat-label>Starts</mat-label>
         <input matInput type="date" formControlName="valid_from" />
         <mat-hint>Empty = from today</mat-hint>
+        <mat-error appFieldError />
       </mat-form-field>
       <mat-form-field>
         <mat-label>Ends</mat-label>
-        <input matInput type="date" formControlName="valid_to" />
+        <input matInput type="date" formControlName="valid_to" [min]="earliestEnd()" />
         <mat-hint>Empty = no end date</mat-hint>
+        <mat-error appFieldError />
       </mat-form-field>
     </div>
-    @if (group().hasError('order')) {
-      <p class="m-0 mt-1 text-sm" style="color: var(--mat-sys-error)" role="alert">
-        The end date must be on or after the start date.
-      </p>
-    }
   `,
 })
 export class DateRangeFields {
   readonly group = input.required<FormGroup>();
+  private readonly today = businessToday();
+
+  /** The start date, or today when that is later (yyyy-mm-dd compares as text). */
+  protected earliestEnd(): string {
+    const from = this.group().controls['valid_from'].value as string;
+    return from > this.today ? from : this.today;
+  }
 }
 
 export interface GrantRoleData {
@@ -167,16 +162,13 @@ export class GrantRoleDialog {
   private readonly gateway = inject(UsersGateway);
   private readonly ref = inject<MatDialogRef<GrantRoleDialog, RoleAssignment>>(MatDialogRef);
 
-  protected readonly form = inject(NonNullableFormBuilder).group(
-    {
-      role: ['', Validators.required],
-      scope: ['project' as 'all' | 'project'],
-      project: [''],
-      valid_from: [''],
-      valid_to: [''],
-    },
-    { validators: datesInOrder },
-  );
+  protected readonly form = inject(NonNullableFormBuilder).group({
+    role: ['', Validators.required],
+    scope: ['project' as 'all' | 'project'],
+    project: [''],
+    valid_from: [''],
+    valid_to: [''],
+  });
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
 
@@ -269,18 +261,18 @@ export class AssignmentDatesDialog {
   private readonly gateway = inject(UsersGateway);
   private readonly ref = inject<MatDialogRef<AssignmentDatesDialog, RoleAssignment>>(MatDialogRef);
 
-  protected readonly form = inject(NonNullableFormBuilder).group(
-    {
-      valid_from: [this.data.assignment.valid_from ?? ''],
-      valid_to: [this.data.assignment.valid_to ?? ''],
-    },
-    { validators: datesInOrder },
-  );
+  protected readonly form = inject(NonNullableFormBuilder).group({
+    valid_from: [this.data.assignment.valid_from ?? ''],
+    valid_to: [this.data.assignment.valid_to ?? ''],
+  });
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
 
   protected submit(): void {
-    if (this.form.invalid || this.saving()) return;
+    if (this.form.invalid || this.saving()) {
+      this.form.markAllAsTouched();
+      return;
+    }
     const v = this.form.getRawValue();
     this.saving.set(true);
     this.error.set(null);

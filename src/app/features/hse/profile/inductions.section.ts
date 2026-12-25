@@ -11,19 +11,22 @@ import { MatSelectModule } from '@angular/material/select';
 import { SelectSearch } from '../../../shared/ui/select-search.directive';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
-import { addMonthsNoOverflow, businessToday, displayDate } from '../../../shared/util/dates';
+import { businessToday, displayDate } from '../../../shared/util/dates';
 import { ComplianceBadge } from '../../employees/ui/employee-badges';
 import { INDUCTION_TYPE_LABELS, Induction, InductionType } from '../hse.models';
 import { Card } from '../../../shared/ui/card';
 import { Pill } from '../../../shared/ui/pill';
 import { EmployeeDetails } from '../../../shared/employee/employee-details';
+import { injectRefresherMonths, refresherPreview } from '../refresher-months';
 import { HseRecordDialog, HseSection, textOrNull } from './hse-base';
 import { FieldError } from '../../../shared/forms/field-error';
+import { DateInput } from '../../../shared/forms/date-input';
 
 @Component({
   selector: 'app-induction-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DateInput,
     EmployeeDetails,
     FieldError,
     ReactiveFormsModule,
@@ -54,12 +57,11 @@ import { FieldError } from '../../../shared/forms/field-error';
           <mat-form-field>
             <mat-label>Conducted on</mat-label>
             <input matInput type="date" formControlName="conducted_on" [max]="today" />
-            <mat-hint>
-              @if (nextDue(); as due) {
-                Next refresher due {{ due }} (every {{ options().refresher_months }} months)
-              }
-            </mat-hint>
-            <mat-error appFieldError="Enter the date of the induction." />
+            <mat-hint>{{ nextDue() }}</mat-hint>
+            <mat-error
+              appFieldError
+              [messages]="{ required: 'Enter the date of the induction.' }"
+            />
           </mat-form-field>
           <mat-form-field>
             <mat-label>Conducted by (optional)</mat-label>
@@ -94,10 +96,8 @@ export class InductionDialog extends HseRecordDialog<'inductions'> {
   private readonly conductedOn = toSignal(this.form.controls.conducted_on.valueChanges, {
     initialValue: this.form.controls.conducted_on.value,
   });
-  protected readonly nextDue = computed(() => {
-    const on = this.conductedOn();
-    return on ? displayDate(addMonthsNoOverflow(on, this.options().refresher_months)) : '';
-  });
+  private readonly months = injectRefresherMonths();
+  protected readonly nextDue = computed(() => refresherPreview(this.conductedOn(), this.months()));
 
   protected submit(): void {
     this.form.markAllAsTouched();
@@ -125,11 +125,9 @@ export class InductionDialog extends HseRecordDialog<'inductions'> {
       nested
       title="Induction"
       [subtitle]="
-        isEmpty()
+        isEmpty() || !months()
           ? null
-          : 'Refresher every ' +
-            options().refresher_months +
-            ' months, computed from the induction date.'
+          : 'Refresher every ' + months() + ' months, computed from the induction date.'
       "
     >
       @if (isEmpty()) {
@@ -218,6 +216,8 @@ export class InductionsSection extends HseSection<'inductions'> {
   protected readonly editor = InductionDialog;
   protected readonly noun = 'induction';
   protected readonly labels = INDUCTION_TYPE_LABELS;
+
+  protected readonly months = injectRefresherMonths();
 
   protected describe(i: Induction): string {
     return `The ${this.labels[i.induction_type].toLowerCase()} induction of ${displayDate(i.conducted_on)}`;

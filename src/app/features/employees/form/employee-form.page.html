@@ -152,7 +152,12 @@
                 </mat-form-field>
                 <mat-form-field>
                   <mat-label>Expiry date</mat-label>
-                  <input matInput type="date" formControlName="expiry_date" />
+                  <input
+                    matInput
+                    type="date"
+                    formControlName="expiry_date"
+                    [min]="group.controls['issue_date'].value"
+                  />
                   <mat-error appFieldError />
                 </mat-form-field>
                 @let docName = docLabel(group.controls['doc_type'].value);
@@ -282,8 +287,9 @@
           </mat-form-field>
           <mat-form-field>
             <mat-label>Assignment start</mat-label>
-            <input matInput type="date" formControlName="start_date" />
+            <input matInput type="date" formControlName="start_date" [max]="nextYear" />
             <mat-hint>Blank = joining date, else today</mat-hint>
+            <mat-error appFieldError />
           </mat-form-field>
         } @else {
           <p class="step-note span-3">
@@ -295,7 +301,7 @@
 
         <mat-form-field>
           <mat-label>Joining date</mat-label>
-          <input matInput type="date" formControlName="joining_date" />
+          <input matInput type="date" formControlName="joining_date" [max]="nextYear" />
           <mat-error appFieldError />
         </mat-form-field>
 

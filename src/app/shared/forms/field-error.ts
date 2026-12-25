@@ -13,6 +13,8 @@ import { AbstractControl } from '@angular/forms';
 import { MatFormField } from '@angular/material/form-field';
 import { of, startWith, switchMap } from 'rxjs';
 
+import { displayDate } from '../util/dates';
+
 /** A message for one validator key: fixed text, or built from the error's value. */
 export type FieldErrorMessage = string | ((error: unknown) => string);
 
@@ -24,6 +26,10 @@ export const GENERIC_FIELD_ERROR = 'This value is not valid.';
 
 const num = (error: unknown, key: string) => (error as Record<string, unknown> | null)?.[key];
 
+/** A date limit as people read it: 25-Dec-2026, with the time when it has one. */
+const dateLimit = (value: unknown) =>
+  `${displayDate(String(value))} ${String(value).slice(11)}`.trim();
+
 /** The app-wide default message per validator. */
 export const DEFAULT_FIELD_ERROR_MESSAGES: FieldErrorMessages = {
   required: 'This field is required.',
@@ -34,6 +40,9 @@ export const DEFAULT_FIELD_ERROR_MESSAGES: FieldErrorMessages = {
   min: (e) => `Enter ${num(e, 'min')} or more.`,
   max: (e) => `Enter ${num(e, 'max')} or less.`,
   pattern: 'This format is not valid.',
+  dateIncomplete: 'Enter the full date, or clear it.',
+  dateMin: (e) => `Enter ${dateLimit(num(e, 'min'))} or later.`,
+  dateMax: (e) => `Enter ${dateLimit(num(e, 'max'))} or earlier.`,
   matDatepickerParse: 'Enter a valid date.',
   matDatepickerMin: 'This date is too early.',
   matDatepickerMax: 'This date is too late.',

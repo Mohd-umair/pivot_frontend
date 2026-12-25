@@ -85,8 +85,8 @@
         </mat-form-field>
         <mat-form-field>
           <mat-label>Date and time (Dubai)</mat-label>
-          <input matInput type="datetime-local" formControlName="occurred_at" />
-          <mat-error appFieldError="Enter when it happened." />
+          <input matInput type="datetime-local" formControlName="occurred_at" [max]="now" />
+          <mat-error appFieldError [messages]="{ required: 'Enter when it happened.' }" />
         </mat-form-field>
         <mat-form-field>
           <mat-label>Report no</mat-label>

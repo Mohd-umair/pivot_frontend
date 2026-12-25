@@ -30,6 +30,9 @@ Code: `src/app/core/help/` (models, gateway), `src/app/shared/ui/help/`
   never role names.
 - One shared upload box (`<app-file-upload>`), one shared field error
   (`<mat-error appFieldError>`); do not add other variants.
+- Every date box (`type="date"` / `datetime-local`) in a form: add `DateInput`
+  (`shared/forms/date-input.ts`) to the component's `imports` and set `[min]` / `[max]`.
+  Show DATE values with `displayDate()`, never the `date` pipe with 'UTC' (a day early in Dubai).
 - Every popup uses the one size in `src/app/shared/ui/dialog-defaults.ts`; do not pass
   a width to `dialog.open()`. A popup that adds or edits something for one employee
   starts with `<app-employee-details>` (`src/app/shared/employee/`).

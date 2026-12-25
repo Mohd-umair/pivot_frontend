@@ -11,6 +11,7 @@ import { catchError, of } from 'rxjs';
 
 import { ProjectContextService } from '../../../core/project/project-context.service';
 import { FieldError } from '../../../shared/forms/field-error';
+import { DateInput } from '../../../shared/forms/date-input';
 import { apiErrorMessage, apiFieldErrors } from '../../../shared/http/api-error';
 import { SelectSearch } from '../../../shared/ui/select-search.directive';
 import { businessToday } from '../../../shared/util/dates';
@@ -34,6 +35,7 @@ const MAX_LINES = 100;
   selector: 'app-ppe-allotment-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DateInput,
     FieldError,
     ReactiveFormsModule,
     MatButtonModule,
@@ -65,7 +67,10 @@ const MAX_LINES = 100;
             <mat-form-field>
               <mat-label>Date</mat-label>
               <input matInput type="date" formControlName="allotted_on" [max]="today" />
-              <mat-error appFieldError="Enter the date the PPE was sent." />
+              <mat-error
+                appFieldError
+                [messages]="{ required: 'Enter the date the PPE was sent.' }"
+              />
             </mat-form-field>
             <mat-form-field>
               <mat-label>Reference</mat-label>

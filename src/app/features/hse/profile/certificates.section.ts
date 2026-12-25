@@ -23,11 +23,13 @@ import { Pill } from '../../../shared/ui/pill';
 import { EmployeeDetails } from '../../../shared/employee/employee-details';
 import { HseRecordDialog, HseSection, textOrNull } from './hse-base';
 import { FieldError } from '../../../shared/forms/field-error';
+import { DateInput } from '../../../shared/forms/date-input';
 
 @Component({
   selector: 'app-certificate-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DateInput,
     EmployeeDetails,
     FieldError,
     ReactiveFormsModule,
@@ -75,7 +77,12 @@ import { FieldError } from '../../../shared/forms/field-error';
             </mat-form-field>
             <mat-form-field>
               <mat-label>Expires on</mat-label>
-              <input matInput type="date" formControlName="expires_on" />
+              <input
+                matInput
+                type="date"
+                formControlName="expires_on"
+                [min]="form.controls.issued_on.value"
+              />
               <mat-hint>{{ expiryHint() }}</mat-hint>
               <mat-error appFieldError />
             </mat-form-field>

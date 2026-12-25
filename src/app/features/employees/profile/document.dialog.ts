@@ -24,6 +24,8 @@ import {
   isTwoSided,
 } from '../employees.models';
 import { FieldError, FieldErrorMessages } from '../../../shared/forms/field-error';
+import { businessToday } from '../../../shared/util/dates';
+import { DateInput } from '../../../shared/forms/date-input';
 
 export interface DocumentDialogData {
   readonly employeeId: string;
@@ -45,6 +47,7 @@ export const DOC_NUMBER_ERRORS: FieldErrorMessages = {
   selector: 'app-document-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DateInput,
     EmployeeDetails,
     FieldError,
     ReactiveFormsModule,
@@ -91,12 +94,17 @@ export const DOC_NUMBER_ERRORS: FieldErrorMessages = {
           <div class="dialog-fields__row">
             <mat-form-field>
               <mat-label>Issue date</mat-label>
-              <input matInput type="date" formControlName="issue_date" />
+              <input matInput type="date" formControlName="issue_date" [max]="today" />
               <mat-error appFieldError />
             </mat-form-field>
             <mat-form-field>
               <mat-label>Expiry date</mat-label>
-              <input matInput type="date" formControlName="expiry_date" />
+              <input
+                matInput
+                type="date"
+                formControlName="expiry_date"
+                [min]="form.controls.issue_date.value"
+              />
               <mat-error appFieldError />
             </mat-form-field>
           </div>
@@ -146,6 +154,7 @@ export const DOC_NUMBER_ERRORS: FieldErrorMessages = {
 })
 export class DocumentDialog {
   protected readonly docNumberErrors = DOC_NUMBER_ERRORS;
+  protected readonly today = businessToday();
   protected readonly data = inject<DocumentDialogData>(MAT_DIALOG_DATA);
   private readonly ref = inject<MatDialogRef<DocumentDialog, IdentityDocument>>(MatDialogRef);
   private readonly gateway = inject(EmployeesGateway);
