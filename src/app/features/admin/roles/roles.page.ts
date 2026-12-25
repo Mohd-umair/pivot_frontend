@@ -208,7 +208,7 @@ export class RolesPage {
       .afterClosed()
       .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
       .subscribe((created) => {
-        this.toast(`Created ${created.name}`);
+        this.toast(`${created.name} is ready`);
         void this.router.navigate(['/admin/roles', created.id]);
       });
   }
@@ -239,7 +239,7 @@ export class RolesPage {
     confirmAction(this.dialog, {
       title: `Delete ${role.name}?`,
       message:
-        'This cannot be undone. Roles that are still assigned cannot be deleted; deactivate them instead.',
+        'Roles that are still assigned cannot be deleted; deactivate them instead. To bring a deleted role back later, create a new role with the same name.',
       confirmLabel: 'Delete role',
       destructive: true,
     })

@@ -37,8 +37,9 @@ import { EntityHeader } from '../../../shared/ui/entity-header';
 import { HelpButton } from '../../../shared/ui/help/help-button';
 import { Pill } from '../../../shared/ui/pill';
 import { RolesGateway } from '../admin.gateways';
-import { CatalogPermission, PermissionModule, Role } from '../admin.models';
+import { CatalogPermission, DeletedRole, PermissionModule, Role } from '../admin.models';
 import { CloneRoleData, CloneRoleDialog } from './clone-role.dialog';
+import { DeletedRoleOffer, deletedRoleFrom } from './deleted-role-offer';
 import { filterCatalog, previewRole } from './role-preview';
 import { RolePreviewData, RolePreviewDialog } from './role-preview.dialog';
 import { FieldError } from '../../../shared/forms/field-error';
@@ -80,6 +81,7 @@ const ROLE_COLOURS = [
     AlertBanner,
     Breadcrumb,
     Card,
+    DeletedRoleOffer,
     EntityHeader,
     HelpButton,
     Pill,
@@ -107,6 +109,8 @@ export class RoleEditorPage {
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** Owner of the refused name, when that role was deleted. */
+  protected readonly deletedRole = signal<DeletedRole | null>(null);
   protected readonly search = signal('');
   protected readonly visibleCatalog = computed(() => filterCatalog(this.catalog(), this.search()));
 
@@ -135,6 +139,11 @@ export class RoleEditorPage {
   });
 
   constructor() {
+    // The offer is about the refused name; typing another one withdraws it.
+    this.form.controls.name.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.deletedRole.set(null));
+
     effect((onCleanup) => {
       const id = this.id();
       this.loading.set(true);
@@ -239,6 +248,7 @@ export class RoleEditorPage {
     const id = this.id();
     this.saving.set(true);
     this.error.set(null);
+    this.deletedRole.set(null);
     (id ? this.gateway.update(id, payload) : this.gateway.create(payload))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -252,9 +262,24 @@ export class RoleEditorPage {
           this.saving.set(false);
           const fields = apiFieldErrors(err);
           if (fields['name']) this.form.controls.name.setErrors({ server: fields['name'] });
-          this.error.set(apiErrorMessage(err, 'Could not save the role.'));
+          const deleted = deletedRoleFrom(err);
+          this.deletedRole.set(deleted);
+          if (!deleted) this.error.set(apiErrorMessage(err, 'Could not save the role.'));
         },
       });
+  }
+
+  /** A new role becomes the restored one; an open role keeps its unsaved changes. */
+  protected onRestored(role: Role): void {
+    this.toast(`Role ${role.name} restored`);
+    if (this.isNew()) {
+      void this.router.navigate(['/admin/roles', role.id], { replaceUrl: true });
+      return;
+    }
+    this.deletedRole.set(null);
+    this.form.controls.name.setErrors({
+      server: 'A role with this name already exists. Choose a different name.',
+    });
   }
 
   protected reset(): void {
@@ -271,7 +296,7 @@ export class RoleEditorPage {
       .afterClosed()
       .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
       .subscribe((created) => {
-        this.toast(`Created ${created.name}`);
+        this.toast(`${created.name} is ready`);
         void this.router.navigate(['/admin/roles', created.id]);
       });
   }
@@ -282,7 +307,7 @@ export class RoleEditorPage {
     confirmAction(this.dialog, {
       title: `Delete ${role.name}?`,
       message:
-        'This cannot be undone. Roles that are still assigned cannot be deleted; deactivate them instead.',
+        'Roles that are still assigned cannot be deleted; deactivate them instead. To bring a deleted role back later, create a new role with the same name.',
       confirmLabel: 'Delete role',
       destructive: true,
     })
