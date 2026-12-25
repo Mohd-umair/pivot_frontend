@@ -1,0 +1,90 @@
+/* Card with a list of workers: Needs action, Medical worklist, Expiring PPE. */
+.card {
+  padding: 22px 24px;
+  border-radius: 12px;
+  background: var(--mat-sys-surface);
+  border: 1px solid var(--mat-sys-outline-variant);
+}
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -22px -24px 16px;
+  padding: var(--app-card-head-pad-y) 24px;
+  border-radius: 11px 11px 0 0;
+  background: var(--app-card-head-bg);
+}
+.title {
+  margin: 0;
+  font: 600 16px/24px var(--app-font);
+}
+.subtitle {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--mat-sys-on-surface-variant);
+}
+.count {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: light-dark(#b8560b, #f29900);
+  color: light-dark(#fff, #2a1a00);
+  font: 700 12px/1 var(--app-font);
+}
+.people {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.people li {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tone) 22%, var(--mat-sys-surface));
+  color: var(--tone);
+  font: 700 12px/1 var(--app-font);
+}
+.who {
+  display: grid;
+  min-width: 0;
+}
+.who__name,
+.who__what {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.who__name {
+  font-weight: 600;
+}
+.who__what {
+  font-size: 12px;
+  color: var(--mat-sys-on-surface-variant);
+}
+.review {
+  --mat-button-outlined-label-text-color: var(--tone);
+  --mat-button-outlined-outline-color: color-mix(in srgb, var(--tone) 50%, transparent);
+  --mat-button-outlined-container-height: 32px;
+  background: var(--mat-sys-surface);
+}
+.more {
+  display: inline-block;
+  margin-top: 10px;
+  font: 600 13px/18px var(--app-font);
+  color: var(--mat-sys-primary);
+  text-decoration: none;
+}

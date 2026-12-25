@@ -5,10 +5,11 @@ import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 
 import { displayDate } from '../../shared/util/dates';
-import { AlertGroup, AlertItem, DashboardAlerts } from './dashboard.models';
+import { AlertGroup, DashboardAlerts } from './dashboard.models';
+import { initials } from './initials';
 
 interface ActionList {
-  readonly key: keyof DashboardAlerts;
+  readonly key: 'refresher_overdue' | 'refresher_due_soon' | 'certificates' | 'ids';
   /** Title of the highlighted card. */
   readonly title: string;
   /** Label of the one-line summary row. */
@@ -19,8 +20,6 @@ interface ActionList {
   readonly section: string;
   /** "expires" for documents, "due" for refreshers. */
   readonly dateWord: string;
-  /** Induction / certificate lists: only for users who may see them. */
-  readonly hse: boolean;
 }
 
 /** Most urgent first: the first list with items is highlighted. */
@@ -33,7 +32,6 @@ const ACTION_LISTS: readonly ActionList[] = [
     query: { status: 'overdue' },
     section: 'training',
     dateWord: 'was due',
-    hse: true,
   },
   {
     key: 'certificates',
@@ -43,7 +41,6 @@ const ACTION_LISTS: readonly ActionList[] = [
     query: {},
     section: 'training',
     dateWord: 'expires',
-    hse: true,
   },
   {
     key: 'ids',
@@ -53,7 +50,6 @@ const ACTION_LISTS: readonly ActionList[] = [
     query: {},
     section: 'documents',
     dateWord: 'expires',
-    hse: false,
   },
   {
     key: 'refresher_due_soon',
@@ -63,7 +59,6 @@ const ACTION_LISTS: readonly ActionList[] = [
     query: { status: 'due_soon' },
     section: 'training',
     dateWord: 'due',
-    hse: true,
   },
 ];
 
@@ -108,7 +103,9 @@ const HIGHLIGHT_ITEMS = 3;
           <ul class="people" role="list">
             @for (item of h.items; track $index) {
               <li>
-                <span class="avatar" aria-hidden="true">{{ initials(item) }}</span>
+                <span class="avatar" aria-hidden="true">{{
+                  initials(item.employee?.full_name)
+                }}</span>
                 <span class="who">
                   <span class="who__name">{{ item.employee?.full_name ?? item.label }}</span>
                   <span class="who__what">
@@ -139,66 +136,31 @@ const HIGHLIGHT_ITEMS = 3;
         </div>
       }
 
-      @if (alerts(); as a) {
+      @if (rest().length > 0) {
         <ul class="rows" role="list">
-          @for (l of rest(); track l.key) {
+          @for (l of rest(); track l.list.key) {
             <li>
-              @if (a[l.key].total > 0) {
+              @if (l.group.total > 0) {
                 <mat-icon class="rows__icon rows__icon--warn" aria-hidden="true">error</mat-icon>
                 <a
                   class="rows__label rows__label--link"
-                  [routerLink]="l.link"
-                  [queryParams]="l.query"
-                  >{{ l.short }}</a
+                  [routerLink]="l.list.link"
+                  [queryParams]="l.list.query"
+                  >{{ l.list.short }}</a
                 >
               } @else {
                 <mat-icon class="rows__icon rows__icon--ok" aria-hidden="true">check</mat-icon>
-                <span class="rows__label">{{ l.short }}</span>
+                <span class="rows__label">{{ l.list.short }}</span>
               }
-              <span class="rows__value">{{ a[l.key].total | number }}</span>
+              <span class="rows__value">{{ l.group.total | number }}</span>
             </li>
           }
         </ul>
       }
     </section>
   `,
+  styleUrl: './dashboard-people.scss',
   styles: `
-    .card {
-      padding: 22px 24px;
-      border-radius: 12px;
-      background: var(--mat-sys-surface);
-      border: 1px solid var(--mat-sys-outline-variant);
-    }
-    .head {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 12px;
-      margin: -22px -24px 16px;
-      padding: var(--app-card-head-pad-y) 24px;
-      border-radius: 11px 11px 0 0;
-      background: var(--app-card-head-bg);
-    }
-    .title {
-      margin: 0;
-      font: 600 16px/24px var(--app-font);
-    }
-    .subtitle {
-      margin: 2px 0 0;
-      font-size: 13px;
-      color: var(--mat-sys-on-surface-variant);
-    }
-    .count {
-      display: grid;
-      place-items: center;
-      min-width: 24px;
-      height: 24px;
-      padding: 0 6px;
-      border-radius: 999px;
-      background: light-dark(#b8560b, #f29900);
-      color: light-dark(#fff, #2a1a00);
-      font: 700 12px/1 var(--app-font);
-    }
     .all-clear {
       display: flex;
       align-items: center;
@@ -224,59 +186,6 @@ const HIGHLIGHT_ITEMS = 3;
       margin: 0 0 10px;
       font: 600 13px/18px var(--app-font);
       color: var(--tone);
-    }
-    .people {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: grid;
-      gap: 10px;
-    }
-    .people li {
-      display: grid;
-      grid-template-columns: 36px minmax(0, 1fr) auto;
-      align-items: center;
-      gap: 12px;
-    }
-    .avatar {
-      display: grid;
-      place-items: center;
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      background: color-mix(in srgb, var(--tone) 22%, var(--mat-sys-surface));
-      color: var(--tone);
-      font: 700 12px/1 var(--app-font);
-    }
-    .who {
-      display: grid;
-      min-width: 0;
-    }
-    .who__name,
-    .who__what {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .who__name {
-      font-weight: 600;
-    }
-    .who__what {
-      font-size: 12px;
-      color: var(--mat-sys-on-surface-variant);
-    }
-    .review {
-      --mat-button-outlined-label-text-color: var(--tone);
-      --mat-button-outlined-outline-color: color-mix(in srgb, var(--tone) 50%, transparent);
-      --mat-button-outlined-container-height: 32px;
-      background: var(--mat-sys-surface);
-    }
-    .more {
-      display: inline-block;
-      margin-top: 10px;
-      font: 600 13px/18px var(--app-font);
-      color: var(--mat-sys-primary);
-      text-decoration: none;
     }
     .rows {
       list-style: none;
@@ -325,40 +234,34 @@ const HIGHLIGHT_ITEMS = 3;
 export class NeedsAction {
   /** null while loading. */
   readonly alerts = input<DashboardAlerts | null>(null);
-  /** False for users who may not see induction and certificates: only ID documents stay. */
-  readonly showHse = input(true);
 
-  protected readonly lists = computed(() => ACTION_LISTS.filter((l) => this.showHse() || !l.hse));
+  /** The lists this user may see (the API sends null for the others), with their items. */
+  private readonly lists = computed(() => {
+    const a = this.alerts();
+    if (!a) return null;
+    return ACTION_LISTS.flatMap((list) => {
+      const group: AlertGroup | null = a[list.key];
+      return group ? [{ list, group }] : [];
+    });
+  });
   protected readonly date = displayDate;
 
-  protected readonly total = computed(() => {
-    const a = this.alerts();
-    return a ? this.lists().reduce((sum, l) => sum + a[l.key].total, 0) : null;
-  });
+  protected readonly total = computed(
+    () => this.lists()?.reduce((sum, l) => sum + l.group.total, 0) ?? null,
+  );
 
   /** The most urgent list that has items. */
   protected readonly top = computed(() => {
-    const a = this.alerts();
-    if (!a) return null;
-    const list = this.lists().find((l) => a[l.key].total > 0 && a[l.key].items.length > 0);
-    if (!list) return null;
-    const group: AlertGroup = a[list.key];
-    const items = group.items.slice(0, HIGHLIGHT_ITEMS);
-    return { list, group, items, overdue: items.some((i) => i.status === 'overdue') };
+    const top = this.lists()?.find((l) => l.group.total > 0 && l.group.items.length > 0);
+    if (!top) return null;
+    const items = top.group.items.slice(0, HIGHLIGHT_ITEMS);
+    return { ...top, items, overdue: items.some((i) => i.status === 'overdue') };
   });
 
   /** The other lists, one summary row each. */
-  protected readonly rest = computed(() => {
-    const top = this.top();
-    return this.lists().filter((l) => l.key !== top?.list.key);
-  });
+  protected readonly rest = computed(() =>
+    (this.lists() ?? []).filter((l) => l.list.key !== this.top()?.list.key),
+  );
 
-  protected initials(item: AlertItem): string {
-    return (item.employee?.full_name ?? '')
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((p) => p[0]?.toUpperCase() ?? '')
-      .join('');
-  }
+  protected readonly initials = initials;
 }
