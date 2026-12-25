@@ -38,7 +38,7 @@ import { PpeExpiringLine, PpeExpiringQuery, PpeExpiringTotals } from '../ppe.mod
 const DAY_CHOICES = [7, 15, 30, 60, 90] as const;
 
 /**
- * Expiring PPE (/ppe/expiring, ppe.view or hse.view): PPE workers hold that
+ * Expiring PPE (/ppe/expiring, ppe.view): PPE workers hold that
  * has expired or expires soon, soonest first, by the worker's current
  * project. The same rows as the daily PPE alert, all of them, with filters,
  * Excel, and Give PPE (opens Issue PPE with the worker chosen).
@@ -356,9 +356,9 @@ export class PpeExpiringPage {
     return `Due in ${l.days_left} ${l.days_left === 1 ? 'day' : 'days'}`;
   }
 
-  /** Give PPE on the worker's project: ppe.issue, or hse.edit. */
+  /** Give PPE on the worker's project: ppe.issue. */
   protected canGive(l: PpeExpiringLine): boolean {
-    return this.auth.canAny(['ppe.issue', 'hse.edit'], l.project?.id ?? null);
+    return this.auth.can('ppe.issue', l.project?.id ?? null);
   }
 
   protected onPage(e: PageEvent): void {

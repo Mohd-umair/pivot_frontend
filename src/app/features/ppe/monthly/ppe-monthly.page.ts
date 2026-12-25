@@ -51,7 +51,7 @@ export function monthChoices(today: Date, count = MONTHS_BACK): { value: string;
 }
 
 /**
- * Monthly PPE report (/ppe/monthly, ppe.view or hse.view): what was given in a
+ * Monthly PPE report (/ppe/monthly, ppe.view): what was given in a
  * month per item and colour / size, per reason and per project, and the
  * deductions (worker or subcontractor), like the sites' monthly issue sheets.
  * Download Excel gives all of it as one file.
