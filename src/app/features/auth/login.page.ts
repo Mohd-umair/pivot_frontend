@@ -3,7 +3,6 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -12,17 +11,18 @@ import { safeReturnUrl } from '../../core/auth/auth.guards';
 import { AuthService } from '../../core/auth/auth.service';
 import { EnvRibbon } from '../../layout/env-ribbon';
 import { FieldError } from '../../shared/forms/field-error';
+import { PasswordEye } from '../../shared/forms/password-eye';
 
 @Component({
   selector: 'app-login-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FieldError,
+    PasswordEye,
     ReactiveFormsModule,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
-    MatIconModule,
     MatProgressBarModule,
     EnvRibbon,
   ],
@@ -94,23 +94,13 @@ import { FieldError } from '../../shared/forms/field-error';
               <mat-label>Password</mat-label>
               <input
                 matInput
-                [type]="showPassword() ? 'text' : 'password'"
+                [type]="eye.shown() ? 'text' : 'password'"
                 formControlName="password"
                 autocomplete="current-password"
                 maxlength="255"
                 required
               />
-              <button
-                mat-icon-button
-                matSuffix
-                type="button"
-                (click)="showPassword.set(!showPassword())"
-                [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
-              >
-                <mat-icon fontSet="material-symbols-rounded">{{
-                  showPassword() ? 'visibility_off' : 'visibility'
-                }}</mat-icon>
-              </button>
+              <app-password-eye #eye matSuffix />
               <mat-error appFieldError="Password is required" />
             </mat-form-field>
 
@@ -250,7 +240,6 @@ export class LoginPage {
   });
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly showPassword = signal(false);
   protected readonly notice = signal<string | null>(
     this.route.snapshot.queryParamMap.get('reason') === 'idle'
       ? 'You were signed out after a period of inactivity.'

@@ -15,6 +15,7 @@ import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { PageHeader } from '../../shared/ui/page-header';
 import { FieldError } from '../../shared/forms/field-error';
+import { PasswordEye } from '../../shared/forms/password-eye';
 
 /** Mirrors the server policy (min 12, upper, lower, number, symbol); the server is authoritative. */
 function strongPassword(control: AbstractControl<string>): ValidationErrors | null {
@@ -40,6 +41,7 @@ function matchesPassword(group: AbstractControl): ValidationErrors | null {
     MatInputModule,
     MatButtonModule,
     PageHeader,
+    PasswordEye,
   ],
   template: `
     <app-page-header
@@ -60,22 +62,24 @@ function matchesPassword(group: AbstractControl): ValidationErrors | null {
         <mat-label>Current password</mat-label>
         <input
           matInput
-          type="password"
+          [type]="currentEye.shown() ? 'text' : 'password'"
           formControlName="current_password"
           autocomplete="current-password"
           required
         />
+        <app-password-eye #currentEye matSuffix label="current password" />
       </mat-form-field>
       <!-- dynamic: the two-line hint/error pushes the next field down instead of overlapping it -->
       <mat-form-field appearance="outline" class="w-full" subscriptSizing="dynamic">
         <mat-label>New password</mat-label>
         <input
           matInput
-          type="password"
+          [type]="newEye.shown() ? 'text' : 'password'"
           formControlName="password"
           autocomplete="new-password"
           required
         />
+        <app-password-eye #newEye matSuffix label="new password" />
         <mat-hint
           >At least 12 characters with upper and lower case, a number and a symbol.</mat-hint
         >
@@ -90,11 +94,12 @@ function matchesPassword(group: AbstractControl): ValidationErrors | null {
         <mat-label>Confirm new password</mat-label>
         <input
           matInput
-          type="password"
+          [type]="confirmEye.shown() ? 'text' : 'password'"
           formControlName="password_confirmation"
           autocomplete="new-password"
           required
         />
+        <app-password-eye #confirmEye matSuffix label="confirmed password" />
       </mat-form-field>
       @if (form.hasError('mismatch') && form.controls.password_confirmation.touched) {
         <p class="m-0 mb-3 text-sm" style="color: var(--status-overdue)">
