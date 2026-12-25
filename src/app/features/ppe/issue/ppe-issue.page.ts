@@ -34,7 +34,7 @@ export function savedText(
 }
 
 /**
- * Issue PPE (/ppe/issue, ppe.issue or hse.edit): a wizard with three steps,
+ * Issue PPE (/ppe/issue, ppe.issue): a wizard with three steps,
  * 1 tick one or many workers, 2 tick the items to give, 3 reason and Save. The
  * wizard is PpeGiveForm; this page keeps the ticked workers and loads what they
  * already have. With exactly one worker ticked, their PPE history is below

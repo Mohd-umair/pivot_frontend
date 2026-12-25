@@ -33,7 +33,7 @@ import { PpeAllotment, PpeStockRow } from '../ppe.models';
 import { PpeAllotmentDialog, PpeAllotmentDialogData } from './ppe-allotment.dialog';
 
 /**
- * Project stock (/ppe/allotments, ppe.view or hse.view): the PPE the central
+ * Project stock (/ppe/allotments, ppe.view): the PPE the central
  * store sent to each project (allotments) and, for the project picked in the
  * top bar, what is left after giving it to workers. ppe.allot (central store)
  * records, changes and deletes allotments.

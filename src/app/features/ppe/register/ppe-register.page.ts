@@ -45,7 +45,7 @@ import {
 import { PpeRegisterImportDialog, PpeRegisterImportDialogData } from './ppe-register-import.dialog';
 
 /**
- * PPE register (/ppe/register, ppe.view or hse.view): every PPE item given,
+ * PPE register (/ppe/register, ppe.view): every PPE item given,
  * newest first, like the site's paper "Site PPE Register Summary". Filters:
  * the top-bar project, worker search, item, reason, dates and deductions.
  * Download Excel gives the same rows in the form's layout (PR-029-01-F02).
@@ -347,7 +347,7 @@ export class PpeRegisterPage {
   protected readonly importProjects = computed(() =>
     this.projectContext
       .projects()
-      .filter((p) => this.auth.canAny(['ppe.issue', 'hse.edit'], p.id))
+      .filter((p) => this.auth.can('ppe.issue', p.id))
       .map((p) => ({ id: p.id, label: projectLabel(p) })),
   );
 
