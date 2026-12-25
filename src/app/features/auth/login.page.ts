@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ErrorStateMatcher } from '@angular/material/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -96,6 +97,7 @@ import { PasswordEye } from '../../shared/forms/password-eye';
                 matInput
                 [type]="eye.shown() ? 'text' : 'password'"
                 formControlName="password"
+                [errorStateMatcher]="passwordErrors"
                 autocomplete="current-password"
                 maxlength="255"
                 required
@@ -233,6 +235,7 @@ export class LoginPage {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly defaultErrors = inject(ErrorStateMatcher);
 
   protected readonly form = inject(NonNullableFormBuilder).group({
     email: ['', [Validators.required, Validators.email, Validators.maxLength(255)]],
@@ -246,7 +249,16 @@ export class LoginPage {
       : null,
   );
 
+  /** We emptied the password box after a failed sign-in: not the user's mistake. */
+  private passwordCleared = false;
+  /** The usual rule, but silent for a box we emptied until the user submits again. */
+  protected readonly passwordErrors: ErrorStateMatcher = {
+    isErrorState: (control, form) =>
+      !this.passwordCleared && this.defaultErrors.isErrorState(control, form),
+  };
+
   protected submit(): void {
+    this.passwordCleared = false;
     if (this.form.invalid || this.loading()) {
       this.form.markAllAsTouched();
       return;
@@ -263,6 +275,7 @@ export class LoginPage {
       },
       error: (err: unknown) => {
         this.loading.set(false);
+        this.passwordCleared = true;
         this.form.controls.password.reset();
         this.error.set(this.describe(err));
       },
