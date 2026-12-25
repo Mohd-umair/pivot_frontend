@@ -17,7 +17,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, debounceTime, distinctUntilChanged, of } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
@@ -262,7 +262,10 @@ export class PpeExpiringPage {
   /** The app's due-soon window (Settings), learnt from the first answer. */
   private readonly defaultDays = signal<number | null>(null);
   protected readonly days = signal<number | null>(null);
-  protected readonly status = signal<PpeExpiringQuery['status']>(null);
+  /** ?status= from the dashboard's Expiring PPE card. */
+  protected readonly status = signal<PpeExpiringQuery['status']>(
+    statusParam(inject(ActivatedRoute).snapshot.queryParamMap.get('status')),
+  );
   protected readonly item = signal<string | null>(null);
   protected readonly searchText = signal('');
   private readonly search = toSignal(
@@ -390,4 +393,8 @@ export class PpeExpiringPage {
       },
     });
   }
+}
+
+function statusParam(value: string | null): PpeExpiringQuery['status'] {
+  return value === 'expired' || value === 'due_soon' ? value : null;
 }

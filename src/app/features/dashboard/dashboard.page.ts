@@ -32,6 +32,8 @@ import { DashboardGateway } from './dashboard.gateway';
 import { DashboardAlerts, DashboardSummary } from './dashboard.models';
 import { NeedsAction } from './needs-action';
 import { StatTile } from './stat-tile';
+import { WorkCard } from './work-card';
+import { ppeGroups, screeningGroups } from './work-groups';
 
 const DONUT_RADIUS = 48;
 const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;
@@ -42,9 +44,10 @@ const PROJECT_PREVIEW = 8;
  * Dashboard. Every figure comes from the API already limited to the user's
  * projects; the project switcher narrows it to one project.
  *
- * Who sees what: induction, refresher and certificate figures only with
- * hse.view (the medical team does not see them); buttons only with the
- * permission behind them. No department labels are shown.
+ * Who sees what: the API sends null for every part the user may not see
+ * (hse.view: inductions and certificates; sensitive.view or hr.edit: ID
+ * documents; medical.view: screenings; ppe.view: PPE) and the page leaves that
+ * card out. Never by role name. No department labels are shown.
  *
  * Charts follow the data-viz rules: status colours only for status (with a
  * label legend), 2px spacers between fills, a table view, and a 2-part donut
@@ -58,6 +61,7 @@ const PROJECT_PREVIEW = 8;
     ProjectLabelPipe,
     StatTile,
     NeedsAction,
+    WorkCard,
     RouterLink,
     MatButtonModule,
     MatIconModule,
@@ -75,8 +79,23 @@ export class DashboardPage {
   protected readonly reports = inject(ReportDownloads);
   protected readonly projectContext = inject(ProjectContextService);
 
-  /** Induction and certificate figures only for users who may see them (not the medical team). */
-  protected readonly showHse = computed(() => this.auth.can('hse.view'));
+  /** Induction and certificate figures: null in the API's answer when the user may not see them. */
+  protected readonly showHse = computed(() => !!this.summary()?.compliance.induction);
+  protected readonly showIds = computed(
+    () => (this.summary()?.compliance.ids_expiring ?? null) !== null,
+  );
+  protected readonly showNeedsAction = computed(() => {
+    const a = this.alerts();
+    return !!a && !!(a.refresher_overdue || a.refresher_due_soon || a.certificates || a.ids);
+  });
+  protected readonly screenings = computed(() => screeningGroups(this.alerts()));
+  protected readonly ppe = computed(() =>
+    ppeGroups(this.alerts(), (projectId) => this.auth.can('ppe.issue', projectId)),
+  );
+  /** Anything for the wide column; without it the cards sit in one narrow column. */
+  protected readonly hasMain = computed(
+    () => this.showHse() || this.screenings() !== null || this.ppe() !== null,
+  );
   protected readonly canExport = computed(() => this.auth.can('reports.export'));
   protected readonly canImport = computed(() => this.auth.canCompanyWide('import.run'));
   protected readonly canRecord = computed(() =>
@@ -115,10 +134,15 @@ export class DashboardPage {
     const s = this.summary();
     if (!s) return null;
     const c = s.compliance.induction;
+    if (!c) return null;
     const inDate = c.valid + c.due_soon;
-    const percent = percentOf(inDate, s.active_employees);
+    // Only the workers on projects where the user may see inductions.
+    const total = inDate + c.overdue + c.missing;
+    const percent = percentOf(inDate, total);
     return {
       counts: c,
+      total,
+      projects: s.by_project.filter((p) => p.induction !== null).length,
       inDate,
       percent,
       badge: complianceBadge(percent),
@@ -130,17 +154,17 @@ export class DashboardPage {
     const c = this.summary()?.compliance;
     if (!c) return null;
     return {
-      refresherDue: expiryBadge(c.refresher_due_soon),
-      refresherOverdue: expiryBadge(0, c.refresher_overdue, 'overdue'),
-      certificates: expiryBadge(c.certificates_expiring, c.certificates_expired),
-      ids: expiryBadge(c.ids_expiring, c.ids_expired),
+      refresherDue: expiryBadge(c.refresher_due_soon ?? 0),
+      refresherOverdue: expiryBadge(0, c.refresher_overdue ?? 0, 'overdue'),
+      certificates: expiryBadge(c.certificates_expiring ?? 0, c.certificates_expired ?? 0),
+      ids: expiryBadge(c.ids_expiring ?? 0, c.ids_expired ?? 0),
     };
   });
 
   /** Induction status per project, largest headcount first. */
   protected readonly projectRows = computed(() =>
-    [...(this.summary()?.by_project ?? [])]
-      .filter((r) => r.employees > 0)
+    (this.summary()?.by_project ?? [])
+      .flatMap((r) => (r.employees > 0 && r.induction ? [{ ...r, induction: r.induction }] : []))
       .sort((a, b) => b.employees - a.employees)
       .map((r) => ({
         ...r,
@@ -192,7 +216,10 @@ export class DashboardPage {
       });
       const alerts = this.gateway.alerts(projectId).subscribe({
         next: (a) => this.alerts.set(a),
-        error: () => this.alerts.set(null),
+        error: () => {
+          this.alerts.set(null);
+          this.failed.set(true);
+        },
       });
       onCleanup(() => {
         summary.unsubscribe();

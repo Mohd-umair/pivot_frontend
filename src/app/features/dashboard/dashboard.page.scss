@@ -249,6 +249,7 @@
   grid-template-columns: minmax(0, 1fr);
   max-width: 720px;
 }
+.main-col,
 .side-col {
   display: grid;
   gap: 20px;

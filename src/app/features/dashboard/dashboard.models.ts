@@ -7,7 +7,8 @@ export interface ProjectHeadcount {
   readonly code: string;
   readonly name: string;
   readonly employees: number;
-  readonly induction: InductionCounts;
+  /** null: this user may not see inductions on this project. */
+  readonly induction: InductionCounts | null;
 }
 
 /** Mirrors backend DashboardSummaryResource. */
@@ -17,17 +18,18 @@ export interface DashboardSummary {
   readonly staff: number;
   readonly projects: number;
   readonly by_project: readonly ProjectHeadcount[];
+  /** A part the user may not see is null: its cards are left out. */
   readonly compliance: {
-    readonly induction: InductionCounts;
+    readonly induction: InductionCounts | null;
     /** Valid + due soon, as a share of active employees; null with no employees. */
     readonly induction_valid_percent: number | null;
-    readonly refresher_due_soon: number;
-    readonly refresher_overdue: number;
-    readonly induction_missing: number;
-    readonly certificates_expiring: number;
-    readonly certificates_expired: number;
-    readonly ids_expiring: number;
-    readonly ids_expired: number;
+    readonly refresher_due_soon: number | null;
+    readonly refresher_overdue: number | null;
+    readonly induction_missing: number | null;
+    readonly certificates_expiring: number | null;
+    readonly certificates_expired: number | null;
+    readonly ids_expiring: number | null;
+    readonly ids_expired: number | null;
   };
 }
 
@@ -48,10 +50,29 @@ export interface AlertGroup {
   readonly items: readonly AlertItem[];
 }
 
-/** GET /dashboard/alerts: the "needs action" lists. */
+/** One worker on the Medical worklist or Expiring PPE card. */
+export interface WorkItem {
+  /** The PPE item; null for a screening. */
+  readonly label: string | null;
+  /** Joined / inducted on (screenings), expires on (PPE). */
+  readonly date: string | null;
+  readonly employee: AlertItem['employee'];
+  readonly project: { readonly id: string; readonly code: string; readonly name: string } | null;
+}
+
+export interface WorkList {
+  readonly total: number;
+  readonly items: readonly WorkItem[];
+}
+
+/** GET /dashboard/alerts: what needs doing. A list the user may not see is null. */
 export interface DashboardAlerts {
-  readonly refresher_overdue: AlertGroup;
-  readonly refresher_due_soon: AlertGroup;
-  readonly certificates: AlertGroup;
-  readonly ids: AlertGroup;
+  readonly refresher_overdue: AlertGroup | null;
+  readonly refresher_due_soon: AlertGroup | null;
+  readonly certificates: AlertGroup | null;
+  readonly ids: AlertGroup | null;
+  readonly screening_pre_employment: WorkList | null;
+  readonly screening_post_induction: WorkList | null;
+  readonly ppe_expired: WorkList | null;
+  readonly ppe_due_soon: WorkList | null;
 }
