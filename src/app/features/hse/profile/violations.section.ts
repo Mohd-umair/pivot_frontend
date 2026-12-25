@@ -18,6 +18,7 @@ import { Card } from '../../../shared/ui/card';
 import { Pill } from '../../../shared/ui/pill';
 import { HseRecordDialog, HseSection, textOrNull } from './hse-base';
 import { FieldError } from '../../../shared/forms/field-error';
+import { DateInput } from '../../../shared/forms/date-input';
 
 const LEVEL_ICONS: Record<WarningLevel, string> = {
   verbal: 'record_voice_over',
@@ -29,6 +30,7 @@ const LEVEL_ICONS: Record<WarningLevel, string> = {
   selector: 'app-violation-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DateInput,
     EmployeeDetails,
     FieldError,
     ReactiveFormsModule,
@@ -61,7 +63,7 @@ const LEVEL_ICONS: Record<WarningLevel, string> = {
             <mat-form-field>
               <mat-label>Date</mat-label>
               <input matInput type="date" formControlName="occurred_on" [max]="today" />
-              <mat-error appFieldError="Enter the date." />
+              <mat-error appFieldError [messages]="{ required: 'Enter the date.' }" />
             </mat-form-field>
             <mat-form-field>
               <mat-label>Warning level</mat-label>

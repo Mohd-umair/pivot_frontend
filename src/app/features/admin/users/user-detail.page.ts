@@ -20,6 +20,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Observable, filter, switchMap } from 'rxjs';
+import { businessToday, displayDate } from '../../../shared/util/dates';
 import { projectLabel } from '../../../shared/util/project-label';
 
 import { apiErrorMessage, apiFieldErrors } from '../../../shared/http/api-error';
@@ -45,12 +46,6 @@ interface AssignmentState {
   readonly label: string;
   readonly icon: string;
   readonly tone: 'valid' | 'due' | 'missing';
-}
-
-function localToday(): string {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 /**
@@ -92,6 +87,7 @@ export class UserDetailPage {
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
 
+  protected readonly date = displayDate;
   protected readonly user = signal<AdminUser | null>(null);
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
@@ -287,7 +283,7 @@ export class UserDetailPage {
   }
 
   private isScheduled(a: RoleAssignment): boolean {
-    return !!a.valid_from && a.valid_from > localToday();
+    return !!a.valid_from && a.valid_from > businessToday();
   }
 
   /** Runs an action, shows feedback, refreshes the user. */

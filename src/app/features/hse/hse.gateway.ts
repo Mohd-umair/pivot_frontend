@@ -45,7 +45,8 @@ export interface SessionPayload {
 
 /** Port for the HSE API (bound in app.config.ts); pages never touch HttpClient. */
 export abstract class HseGateway {
-  abstract options(): Observable<HseOptions>;
+  /** Lookups and settings; kept for the page load unless `fresh` asks the API again. */
+  abstract options(fresh?: boolean): Observable<HseOptions>;
 
   abstract records<K extends RecordKind>(
     employeeId: string,
@@ -101,10 +102,10 @@ export class HttpHseGateway extends HseGateway {
   private readonly http = inject(HttpClient);
   private readonly url = inject(ApiUrl);
 
-  /** Lookups change rarely: one request per page load. */
   private options$?: Observable<HseOptions>;
 
-  options(): Observable<HseOptions> {
+  options(fresh = false): Observable<HseOptions> {
+    if (fresh) this.options$ = undefined;
     this.options$ ??= this.data<HseOptions>(this.http.get(this.url.to('hse/options'))).pipe(
       shareReplay({ bufferSize: 1, refCount: false }),
     );

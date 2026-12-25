@@ -21,6 +21,7 @@ import { catchError, of } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ProjectContextService } from '../../../core/project/project-context.service';
 import { FieldError } from '../../../shared/forms/field-error';
+import { DateInput } from '../../../shared/forms/date-input';
 import { apiErrorMessage, apiFieldErrors } from '../../../shared/http/api-error';
 import { SelectSearch } from '../../../shared/ui/select-search.directive';
 import { businessToday } from '../../../shared/util/dates';
@@ -48,6 +49,7 @@ const SUBCONTRACTOR_REASON = 'issued to subcontractor';
   selector: 'app-subcontractor-ppe-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DateInput,
     FieldError,
     ReactiveFormsModule,
     MatAutocompleteModule,
@@ -112,7 +114,7 @@ const SUBCONTRACTOR_REASON = 'issued to subcontractor';
             <mat-form-field>
               <mat-label>Date</mat-label>
               <input matInput type="date" formControlName="issued_on" [max]="today" />
-              <mat-error appFieldError="Enter the date." />
+              <mat-error appFieldError [messages]="{ required: 'Enter the date.' }" />
             </mat-form-field>
             <mat-form-field>
               <mat-label>Reason</mat-label>

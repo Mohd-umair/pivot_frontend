@@ -19,6 +19,7 @@ import { Card } from '../../../shared/ui/card';
 import { Pill } from '../../../shared/ui/pill';
 import { HseRecordDialog, HseSection, textOrNull } from './hse-base';
 import { FieldError } from '../../../shared/forms/field-error';
+import { DateInput } from '../../../shared/forms/date-input';
 
 /** Value of "No kit" (mat-select treats null as nothing chosen). */
 const NO_KIT = '-';
@@ -28,6 +29,7 @@ const MAX_LINES = 30;
   selector: 'app-ppe-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DateInput,
     EmployeeDetails,
     FieldError,
     ReactiveFormsModule,
@@ -61,7 +63,7 @@ const MAX_LINES = 30;
             <mat-form-field>
               <mat-label>Issued on</mat-label>
               <input matInput type="date" formControlName="issued_on" [max]="today" />
-              <mat-error appFieldError="Enter the issue date." />
+              <mat-error appFieldError [messages]="{ required: 'Enter the issue date.' }" />
             </mat-form-field>
           </div>
           <div class="dialog-fields__row">

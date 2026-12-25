@@ -100,11 +100,9 @@
                     @if (!a.valid_from && !a.valid_to) {
                       Always
                     } @else {
-                      {{
-                        a.valid_from ? (a.valid_from | date: 'dd-MMM-yyyy' : 'UTC') : 'From grant'
-                      }}
+                      {{ a.valid_from ? date(a.valid_from) : 'From grant' }}
                       –
-                      {{ a.valid_to ? (a.valid_to | date: 'dd-MMM-yyyy' : 'UTC') : 'no end date' }}
+                      {{ a.valid_to ? date(a.valid_to) : 'no end date' }}
                     }
                   </td>
                   <td>

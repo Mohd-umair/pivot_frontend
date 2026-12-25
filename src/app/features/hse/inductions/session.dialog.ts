@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -13,8 +14,10 @@ import { apiErrorMessage, apiFieldErrors } from '../../../shared/http/api-error'
 import { businessToday } from '../../../shared/util/dates';
 import { projectLabel } from '../../../shared/util/project-label';
 import { HseGateway } from '../hse.gateway';
+import { injectRefresherMonths, refresherPreview } from '../refresher-months';
 import { EmployeeRef, INDUCTION_TYPE_LABELS, InductionType } from '../hse.models';
 import { FieldError } from '../../../shared/forms/field-error';
+import { DateInput } from '../../../shared/forms/date-input';
 
 export interface SessionDialogData {
   /** Projects the user may record HSE data on. */
@@ -28,6 +31,7 @@ export interface SessionDialogData {
   selector: 'app-session-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DateInput,
     FieldError,
     ReactiveFormsModule,
     MatButtonModule,
@@ -71,7 +75,8 @@ export interface SessionDialogData {
             <mat-form-field>
               <mat-label>Date</mat-label>
               <input matInput type="date" formControlName="conducted_on" [max]="today" />
-              <mat-error appFieldError />
+              <mat-hint>{{ nextDue() }}</mat-hint>
+              <mat-error appFieldError [messages]="{ required: 'Enter the date.' }" />
             </mat-form-field>
           </div>
           <mat-form-field>
@@ -139,6 +144,12 @@ export class SessionDialog {
     conducted_on: [this.today, Validators.required],
     conducted_by: [''],
   });
+
+  private readonly conductedOn = toSignal(this.form.controls.conducted_on.valueChanges, {
+    initialValue: this.form.controls.conducted_on.value,
+  });
+  private readonly months = injectRefresherMonths();
+  protected readonly nextDue = computed(() => refresherPreview(this.conductedOn(), this.months()));
 
   protected submit(): void {
     this.form.markAllAsTouched();

@@ -35,6 +35,7 @@ import { MatStepper, MatStepperModule } from '@angular/material/stepper';
 import { catchError, of } from 'rxjs';
 
 import { FieldError } from '../../../shared/forms/field-error';
+import { DateInput } from '../../../shared/forms/date-input';
 import { applyServerErrors } from '../../../shared/forms/server-errors';
 import { apiErrorMessage, apiFieldErrors } from '../../../shared/http/api-error';
 import { Pill, Tone } from '../../../shared/ui/pill';
@@ -172,6 +173,7 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
   selector: 'app-ppe-give-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DateInput,
     FieldError,
     MatButtonModule,
     MatCheckboxModule,
@@ -505,7 +507,7 @@ export const STEP = { worker: 0, items: 1, save: 2 } as const;
             <mat-form-field>
               <mat-label>Issued on</mat-label>
               <input matInput type="date" formControlName="issued_on" [max]="today" />
-              <mat-error appFieldError="Enter the issue date." />
+              <mat-error appFieldError [messages]="{ required: 'Enter the issue date.' }" />
             </mat-form-field>
             <mat-form-field>
               <mat-label>Remarks (optional)</mat-label>

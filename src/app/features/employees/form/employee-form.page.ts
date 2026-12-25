@@ -34,7 +34,7 @@ import { applyServerErrors } from '../../../shared/forms/server-errors';
 import { HasUnsavedChanges } from '../../../shared/forms/unsaved-changes.guard';
 import { apiErrorMessage, apiFieldErrors } from '../../../shared/http/api-error';
 import { PageHeader } from '../../../shared/ui/page-header';
-import { businessToday } from '../../../shared/util/dates';
+import { addMonthsNoOverflow, businessToday } from '../../../shared/util/dates';
 import { EmployeesGateway } from '../employees.gateway';
 import { ProjectLabelPipe } from '../../../shared/util/project-label';
 import {
@@ -60,6 +60,7 @@ import {
   isRequiredDocument,
 } from './employee-form';
 import { FieldError } from '../../../shared/forms/field-error';
+import { DateInput } from '../../../shared/forms/date-input';
 import { DOC_NUMBER_ERRORS } from '../profile/document.dialog';
 
 const MAX_CONTACTS = 5;
@@ -73,6 +74,7 @@ const MAX_CONTACTS = 5;
   selector: 'app-employee-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DateInput,
     Breadcrumb,
     FieldError,
     ProjectLabelPipe,
@@ -134,6 +136,8 @@ export class EmployeeFormPage implements HasUnsavedChanges {
   protected readonly isRequiredDocument = isRequiredDocument;
   protected readonly maxContacts = MAX_CONTACTS;
   protected readonly today = businessToday();
+  /** Latest joining / start date the API takes. */
+  protected readonly nextYear = addMonthsNoOverflow(this.today, 12);
   protected readonly employeeNoErrors = EMPLOYEE_NO_ERRORS;
   protected readonly docNumberErrors = DOC_NUMBER_ERRORS;
 
