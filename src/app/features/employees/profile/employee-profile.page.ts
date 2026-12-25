@@ -21,12 +21,12 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, map, of } from 'rxjs';
 
 import { apiErrorMessage } from '../../../shared/http/api-error';
-import { confirmAction } from '../../../shared/ui/confirm.dialog';
 import { displayDate, displayDateTime } from '../../../shared/util/dates';
 import { EmployeesGateway } from '../employees.gateway';
 import { CONTRACT_LABELS, EMPTY_OPTIONS, Employee } from '../employees.models';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ComplianceBadge, EmployeeStatusChip } from '../ui/employee-badges';
+import { DeleteEmployeeDialog, DeleteEmployeeDialogData } from '../ui/delete-employee.dialog';
 import { TransferDialog, TransferDialogData, TransferDialogResult } from '../ui/transfer.dialog';
 import { AssignmentsPanel } from './assignments-panel';
 import { ContactsPanel } from './contacts-panel';
@@ -276,22 +276,16 @@ export class EmployeeProfilePage {
   protected remove(): void {
     const e = this.employee();
     if (!e) return;
-    confirmAction(this.dialog, {
-      title: 'Delete employee?',
-      message: `${e.full_name} (${e.employee_no}) will be removed from lists. The record is kept for audit and can be restored by a re-import.`,
-      confirmLabel: 'Delete',
-      destructive: true,
-    })
+    this.dialog
+      .open<DeleteEmployeeDialog, DeleteEmployeeDialogData, boolean>(DeleteEmployeeDialog, {
+        data: { employee: e },
+      })
+      .afterClosed()
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((ok) => {
-        if (!ok) return;
-        this.gateway.remove(e.id).subscribe({
-          next: () => {
-            this.snackBar.open(`${e.full_name} deleted`, undefined, { duration: 3000 });
-            void this.router.navigate(['/employees']);
-          },
-          error: (err: unknown) => this.error.set(apiErrorMessage(err)),
-        });
+      .subscribe((deleted) => {
+        if (!deleted) return;
+        this.snackBar.open(`${e.full_name} deleted`, undefined, { duration: 3000 });
+        void this.router.navigate(['/employees']);
       });
   }
 }

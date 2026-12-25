@@ -51,7 +51,6 @@ import { ProjectContextService } from '../../../core/project/project-context.ser
 import { apiErrorMessage } from '../../../shared/http/api-error';
 import { CountCard, CountCards } from '../../../shared/ui/count-cards';
 import { PageHeader } from '../../../shared/ui/page-header';
-import { confirmAction } from '../../../shared/ui/confirm.dialog';
 import { promptText } from '../../../shared/ui/prompt.dialog';
 import { ComplianceStatus } from '../../../shared/ui/status-pill';
 import { displayDate } from '../../../shared/util/dates';
@@ -80,7 +79,7 @@ import {
   blockToPage,
   toApiSort,
 } from './employee-grid';
-import { EmployeeRowActions, RowActionsParams } from './employee-row-actions';
+import { EmployeeRowActions } from './employee-row-actions';
 import { ReportDownloads } from '../../reports/report-downloads';
 
 // Community modules only (no Enterprise licence): the infinite row model
@@ -377,7 +376,7 @@ export class EmployeesPage {
     {
       colId: ACTIONS_COL,
       headerName: 'Actions',
-      width: 114,
+      width: 96,
       pinned: 'right',
       lockPinned: true,
       resizable: false,
@@ -385,9 +384,6 @@ export class EmployeesPage {
       suppressMovable: true,
       cellClass: 'cell-actions',
       cellRenderer: EmployeeRowActions,
-      cellRendererParams: {
-        onDelete: (row: EmployeeRow) => this.remove(row),
-      } satisfies RowActionsParams,
     },
   ];
   // The Induction column only for users who may see the HSE part (not the medical team).
@@ -528,31 +524,6 @@ export class EmployeesPage {
 
   protected open(row: EmployeeRow): void {
     void this.router.navigate(['/employees', row.id]);
-  }
-
-  protected remove(row: EmployeeRow): void {
-    confirmAction(this.dialog, {
-      title: 'Delete employee?',
-      message: `${row.full_name} (${row.employee_no}) will be removed from lists. The record is kept for audit and can be restored by a re-import.`,
-      confirmLabel: 'Delete',
-      destructive: true,
-    })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((ok) => {
-        if (!ok) return;
-        this.gateway.remove(row.id).subscribe({
-          next: () => {
-            this.snackBar.open(`${row.full_name} deleted`, undefined, { duration: 3000 });
-            this.api?.deselectAll();
-            this.api?.purgeInfiniteCache();
-            this.summaryReload.update((n) => n + 1);
-          },
-          error: (err: unknown) =>
-            this.snackBar.open(apiErrorMessage(err, 'Could not delete the employee.'), 'Close', {
-              duration: 6000,
-            }),
-        });
-      });
   }
 
   // ---------------------------------------------------------------- filter UI
