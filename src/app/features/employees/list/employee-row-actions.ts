@@ -8,15 +8,11 @@ import { ICellRendererParams } from 'ag-grid-community';
 
 import { EmployeeRow } from '../employees.models';
 
-/** Extra cellRendererParams: the page decides what Delete does (confirm, API, refresh). */
-export interface RowActionsParams {
-  readonly onDelete: (row: EmployeeRow) => void;
-}
-
 /**
- * View / Edit / Delete buttons of one grid row. Edit and Delete appear only
- * when the API says the user may do that on this employee's project
- * (row.abilities), so a project-level viewer just sees View.
+ * View / Edit buttons of one grid row. Edit appears only when the API says the
+ * user may do that on this employee's project (row.abilities), so a
+ * project-level viewer just sees View. Delete is not here on purpose: one wrong
+ * click in a list of thousands is too easy. It is in the profile's ⋮ menu.
  * View and Edit are real links: middle-click opens a new tab.
  */
 @Component({
@@ -44,18 +40,6 @@ export interface RowActionsParams {
             <mat-icon>edit</mat-icon>
           </a>
         }
-        @if (r.abilities.delete) {
-          <button
-            mat-icon-button
-            type="button"
-            class="danger"
-            matTooltip="Delete"
-            [attr.aria-label]="'Delete ' + r.full_name"
-            (click)="remove(r)"
-          >
-            <mat-icon>delete</mat-icon>
-          </button>
-        }
       </div>
     }
   `,
@@ -82,9 +66,6 @@ export interface RowActionsParams {
     .row-actions .mat-mdc-icon-button:hover {
       color: var(--mat-sys-primary);
     }
-    .row-actions .mat-mdc-icon-button.danger:hover {
-      color: var(--mat-sys-error);
-    }
     .row-actions mat-icon {
       font-size: 20px;
       width: 20px;
@@ -94,19 +75,13 @@ export interface RowActionsParams {
 })
 export class EmployeeRowActions implements ICellRendererAngularComp {
   protected readonly row = signal<EmployeeRow | null>(null);
-  private onDelete: RowActionsParams['onDelete'] = () => undefined;
 
-  agInit(params: ICellRendererParams<EmployeeRow> & RowActionsParams): void {
+  agInit(params: ICellRendererParams<EmployeeRow>): void {
     this.row.set(params.data ?? null);
-    this.onDelete = params.onDelete;
   }
 
-  refresh(params: ICellRendererParams<EmployeeRow> & RowActionsParams): boolean {
+  refresh(params: ICellRendererParams<EmployeeRow>): boolean {
     this.row.set(params.data ?? null);
     return true;
-  }
-
-  protected remove(row: EmployeeRow): void {
-    this.onDelete(row);
   }
 }
