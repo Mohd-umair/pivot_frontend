@@ -6,8 +6,10 @@ import {
   Injector,
   OnInit,
   afterNextRender,
+  effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -15,6 +17,7 @@ import { MatSidenavContainer, MatSidenavModule } from '@angular/material/sidenav
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 
+import { AuthService } from '../core/auth/auth.service';
 import { IdleTimeoutService } from '../core/auth/idle-timeout.service';
 import { ProjectContextService } from '../core/project/project-context.service';
 import { Sidebar } from './sidebar';
@@ -24,6 +27,7 @@ import { Topbar } from './topbar';
  * Authenticated app frame: full-height navy sidebar (brand + menu) beside
  * the top bar and content.
  * Under 1024 px the sidebar becomes an overlay drawer.
+ * No sidebar while the user must set a new password: no page is open to them yet.
  */
 @Component({
   selector: 'app-shell',
@@ -31,28 +35,34 @@ import { Topbar } from './topbar';
   imports: [MatSidenavModule, RouterLink, RouterOutlet, Sidebar, Topbar],
   template: `
     <mat-sidenav-container class="shell-container">
-      <mat-sidenav
-        [mode]="isMobile() ? 'over' : 'side'"
-        [opened]="isMobile() ? mobileOpen() : true"
-        (closedStart)="mobileOpen.set(false)"
-        [class.collapsed]="!isMobile() && collapsed()"
-        class="shell-sidenav"
-        (transitionend)="fitContent()"
-      >
-        <a
-          routerLink="/dashboard"
-          class="brand"
-          [class.brand--collapsed]="!isMobile() && collapsed()"
+      @if (auth.canUseApp()) {
+        <mat-sidenav
+          [mode]="isMobile() ? 'over' : 'side'"
+          [opened]="isMobile() ? mobileOpen() : true"
+          (closedStart)="mobileOpen.set(false)"
+          [class.collapsed]="!isMobile() && collapsed()"
+          class="shell-sidenav"
+          (transitionend)="fitContent()"
         >
-          <span class="brand__name">{{ !isMobile() && collapsed() ? 'P' : 'PIVOT' }}</span>
-          @if (isMobile() || !collapsed()) {
-            <span class="brand__tagline">Engineering &amp; General Contracting</span>
-          }
-        </a>
-        <app-sidebar [collapsed]="!isMobile() && collapsed()" />
-      </mat-sidenav>
+          <a
+            routerLink="/dashboard"
+            class="brand"
+            [class.brand--collapsed]="!isMobile() && collapsed()"
+          >
+            <span class="brand__name">{{ !isMobile() && collapsed() ? 'P' : 'PIVOT' }}</span>
+            @if (isMobile() || !collapsed()) {
+              <span class="brand__tagline">Engineering &amp; General Contracting</span>
+            }
+          </a>
+          <app-sidebar [collapsed]="!isMobile() && collapsed()" />
+        </mat-sidenav>
+      }
       <mat-sidenav-content>
-        <app-topbar [showLogo]="isMobile()" (toggleMenu)="toggle()" />
+        <app-topbar
+          [showLogo]="isMobile() || !auth.canUseApp()"
+          [showMenuButton]="auth.canUseApp()"
+          (toggleMenu)="toggle()"
+        />
         <main id="main-content" class="mx-auto max-w-[1600px] p-4 md:p-6">
           <router-outlet />
         </main>
@@ -116,6 +126,7 @@ import { Topbar } from './topbar';
   `,
 })
 export class Shell implements OnInit {
+  protected readonly auth = inject(AuthService);
   private readonly projects = inject(ProjectContextService);
   private readonly idle = inject(IdleTimeoutService);
   private readonly destroyRef = inject(DestroyRef);
@@ -133,6 +144,10 @@ export class Shell implements OnInit {
   protected readonly mobileOpen = signal(false);
 
   constructor() {
+    // On sign-in, or right after a forced password change.
+    effect(() => {
+      if (this.auth.canUseApp()) untracked(() => this.projects.load());
+    });
     // Close the mobile drawer after navigating.
     this.router.events
       .pipe(
@@ -143,7 +158,6 @@ export class Shell implements OnInit {
   }
 
   ngOnInit(): void {
-    this.projects.load();
     this.idle.start(this.destroyRef);
   }
 

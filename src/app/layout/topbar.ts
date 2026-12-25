@@ -41,14 +41,16 @@ import { ProjectLabelPipe } from '../shared/util/project-label';
   ],
   template: `
     <mat-toolbar class="topbar">
-      <button
-        mat-icon-button
-        type="button"
-        (click)="toggleMenu.emit()"
-        aria-label="Toggle navigation"
-      >
-        <mat-icon fontSet="material-symbols-rounded">menu</mat-icon>
-      </button>
+      @if (showMenuButton()) {
+        <button
+          mat-icon-button
+          type="button"
+          (click)="toggleMenu.emit()"
+          aria-label="Toggle navigation"
+        >
+          <mat-icon fontSet="material-symbols-rounded">menu</mat-icon>
+        </button>
+      }
 
       @if (showLogo()) {
         <img
@@ -225,6 +227,8 @@ export class Topbar {
   }
   /** The logo lives in the sidebar on desktop; on mobile the drawer is hidden, so show it here. */
   readonly showLogo = input(true);
+  /** Off when there is no sidebar to open (a new password is still owed). */
+  readonly showMenuButton = input(true);
 
   protected initials(): string {
     const name = this.auth.user()?.name ?? '';

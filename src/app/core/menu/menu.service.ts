@@ -19,6 +19,7 @@ const EMPTY: MenuState = { status: 'idle', items: [] };
  * The signed-in user's sidebar menu (from the database via GET /me/menu).
  * Follows the session: loads after login and on app start when the cookie
  * session is restored, reloads when the user changes, clears on logout.
+ * Not asked for while the user must set a new password (the API would refuse).
  * Hiding an item is UI only; every API route still checks its own permission.
  */
 @Injectable({ providedIn: 'root' })
@@ -30,7 +31,7 @@ export class MenuService {
   private readonly state = toSignal(
     combineLatest([toObservable(this.auth.user), this.retry$.pipe(startWith(undefined))]).pipe(
       switchMap(([user]) =>
-        user
+        user && !user.must_change_password
           ? this.gateway.myMenu().pipe(
               map((items): MenuState => ({ status: 'ready', items })),
               catchError(() => of<MenuState>({ status: 'error', items: [] })),
