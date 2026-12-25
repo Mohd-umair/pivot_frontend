@@ -15,6 +15,7 @@ export interface AdminSection {
 export const ADMIN_SECTIONS: readonly AdminSection[] = [
   { path: 'users', label: 'Users', permission: 'users.manage' },
   { path: 'roles', label: 'Roles & permissions', permission: 'roles.manage' },
+  { path: 'projects', label: 'Projects', permission: 'settings.manage' },
   { path: 'settings', label: 'Settings', permission: 'settings.manage', exact: true },
   { path: 'settings/menu', label: 'Menu', permission: 'menu.manage' },
   { path: 'audit', label: 'Audit log', permission: 'audit.view' },
