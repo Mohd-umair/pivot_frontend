@@ -89,7 +89,12 @@ export interface GrantRoleData {
         }
         <mat-form-field class="w-full">
           <mat-label>Role</mat-label>
-          <mat-select formControlName="role" required>
+          <mat-select
+            formControlName="role"
+            required
+            panelWidth="auto"
+            panelClass="select-panel-field-width"
+          >
             @for (r of activeRoles(); track r.id) {
               <mat-option [value]="r.id">
                 <span class="role-dot" [style.background]="r.colour" aria-hidden="true"></span>

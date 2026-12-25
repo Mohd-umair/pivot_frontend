@@ -111,6 +111,11 @@ body {
   min-width: 220px;
   max-width: min(560px, 92vw);
 }
+/* With panelWidth="auto": the panel is exactly as wide as its field, however wide that is. */
+.mat-mdc-select-panel.select-panel-field-width {
+  min-width: 0;
+  max-width: none;
+}
 .mat-mdc-option .mdc-list-item__primary-text {
   padding-block: 6px;
   line-height: 18px;
