@@ -103,6 +103,9 @@
                   @if (u.is_self) {
                     <span class="muted"> (you)</span>
                   }
+                  @if (u.designation) {
+                    <div>{{ u.designation }}</div>
+                  }
                   <div class="muted">{{ u.email }}</div>
                 </td>
                 <td>

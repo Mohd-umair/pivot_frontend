@@ -14,7 +14,15 @@
 @if (user(); as u) {
   <app-entity-header [title]="u.name">
     <app-user-status headerBadges [user]="u" />
-    <span headerMeta>{{ u.email }}</span>
+    <span headerMeta>
+      {{ u.email }}
+      @if (u.designation) {
+        · {{ u.designation }}
+      }
+      @if (u.employee_no) {
+        · Employee ID {{ u.employee_no }}
+      }
+    </span>
     <div headerActions>
       <app-help-button />
     </div>
@@ -163,15 +171,14 @@
             />
             <mat-error appFieldError="Enter a valid email address." />
           </mat-form-field>
+          <mat-form-field class="w-full">
+            <mat-label>Designation</mat-label>
+            <input matInput formControlName="designation" maxlength="255" autocomplete="off" />
+            <mat-error appFieldError />
+          </mat-form-field>
           <div class="flex justify-end gap-2">
             @if (profile.dirty) {
-              <button
-                mat-button
-                type="button"
-                (click)="profile.reset({ name: u.name, email: u.email })"
-              >
-                Cancel
-              </button>
+              <button mat-button type="button" (click)="resetProfile(u)">Cancel</button>
             }
             <button mat-flat-button type="submit" [disabled]="!profile.dirty || busy()">
               Save

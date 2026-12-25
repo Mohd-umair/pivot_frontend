@@ -98,6 +98,7 @@ export class UserDetailPage {
   protected readonly profile = inject(NonNullableFormBuilder).group({
     name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(120)]],
     email: ['', [Validators.required, Validators.email, Validators.maxLength(190)]],
+    designation: ['', [Validators.maxLength(255)]],
   });
 
   protected readonly isSelf = computed(() => this.user()?.is_self ?? false);
@@ -152,10 +153,10 @@ export class UserDetailPage {
     this.profileError.set(null);
     this.run(this.gateway.update(u.id, this.profile.getRawValue()), 'Profile saved', (err) => {
       const fields = apiFieldErrors(err);
-      for (const key of ['name', 'email'] as const) {
+      for (const key of ['name', 'email', 'designation'] as const) {
         if (fields[key]) this.profile.controls[key].setErrors({ server: fields[key] });
       }
-      if (!fields['name'] && !fields['email'])
+      if (!fields['name'] && !fields['email'] && !fields['designation'])
         this.profileError.set(apiErrorMessage(err, 'Could not save.'));
     });
   }
@@ -318,7 +319,11 @@ export class UserDetailPage {
 
   private setUser(u: AdminUser): void {
     this.user.set(u);
-    this.profile.reset({ name: u.name, email: u.email });
+    this.resetProfile(u);
+  }
+
+  protected resetProfile(u: AdminUser): void {
+    this.profile.reset({ name: u.name, email: u.email, designation: u.designation ?? '' });
   }
 
   private toast(message: string): void {
