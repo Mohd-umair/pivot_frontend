@@ -189,6 +189,16 @@ input[type='number'].mat-mdc-input-element::-webkit-outer-spin-button {
   font-size: 13px;
 }
 
+/* Group headings inside a select must not look like one more option. */
+.mat-mdc-optgroup .mat-mdc-optgroup-label.mat-mdc-optgroup-label {
+  min-height: 36px;
+}
+.mat-mdc-optgroup .mat-mdc-optgroup-label.mat-mdc-optgroup-label .mdc-list-item__primary-text {
+  color: var(--mat-sys-primary);
+  font-size: 13px;
+  font-weight: 700;
+}
+
 /* Full-screen image lightbox (shared/ui/lightbox): no dialog surface, dark backdrop. */
 .app-lightbox-panel .mat-mdc-dialog-surface {
   background: transparent;

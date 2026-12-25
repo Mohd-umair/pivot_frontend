@@ -18,6 +18,13 @@ export class ProjectContextService {
   readonly loading = signal(false);
 
   readonly projects = this.projectsState.asReadonly();
+  /** The same list for the picker: departments first, then projects. Empty groups are left out. */
+  readonly groups = computed(() =>
+    [
+      { label: 'Departments', items: this.projects().filter((p) => p.group === 'department') },
+      { label: 'Projects', items: this.projects().filter((p) => p.group !== 'department') },
+    ].filter((g) => g.items.length > 0),
+  );
   readonly selectedId = computed(() => {
     const id = this.selectedIdState();
     return id && this.projectsState().some((p) => p.id === id) ? id : null;

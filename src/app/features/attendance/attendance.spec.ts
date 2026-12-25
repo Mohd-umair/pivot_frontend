@@ -16,6 +16,7 @@ const project = {
   name: 'Site',
   status: 'active',
   is_head_office: false,
+  group: 'project',
 } as const;
 
 function device(over: Partial<PunchDevice>): PunchDevice {

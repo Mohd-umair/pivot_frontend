@@ -85,8 +85,12 @@ import { ProjectLabelPipe } from '../shared/util/project-label';
           placeholder="All my projects"
         >
           <mat-option [value]="null">All my projects</mat-option>
-          @for (p of projects.projects(); track p.id) {
-            <mat-option [value]="p.id">{{ p | projectLabel }}</mat-option>
+          @for (g of projects.groups(); track g.label) {
+            <mat-optgroup [label]="g.label">
+              @for (p of g.items; track p.id) {
+                <mat-option [value]="p.id">{{ p | projectLabel }}</mat-option>
+              }
+            </mat-optgroup>
           }
         </mat-select>
       </mat-form-field>

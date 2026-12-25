@@ -24,10 +24,13 @@ export function matchesSearch(text: string, query: string): boolean {
   return fold(text).includes(fold(query.trim()));
 }
 
+const groupElement = (option: MatOption): HTMLElement | null =>
+  option._getHostElement().closest<HTMLElement>('mat-optgroup');
+
 /**
  * Adds a search box to the top of EVERY mat-select panel (it matches the
  * mat-select element itself, so no template changes are needed). Typing filters
- * the options by their label; arrows / Enter still move and pick. Opt out with
+ * the options by their label (a group with no match is hidden too); arrows / Enter still move and pick. Opt out with
  * `noSearch`. Short lists (< SELECT_SEARCH_MIN_OPTIONS) open without the box.
  */
 @Directive({
@@ -111,15 +114,28 @@ export class SelectSearch {
       option._getHostElement().style.display = show ? '' : 'none';
       if (!show) this.hidden.add(option);
     }
+    this.showGroups();
     const anyVisible = this.hidden.size < this.select.options.length;
     empty.style.display = anyVisible ? 'none' : '';
     if (anyVisible) this.select._keyManager.setFirstItemActive();
+  }
+
+  /** A group heading is shown only while at least one of its options is. */
+  private showGroups(): void {
+    const visible = new Set(
+      this.select.options.filter((o) => !this.hidden.has(o)).map((o) => groupElement(o)),
+    );
+    for (const option of this.select.options) {
+      const group = groupElement(option);
+      if (group) group.style.display = visible.has(group) ? '' : 'none';
+    }
   }
 
   private detach(): void {
     // Options are re-used the next time the panel opens: show them all again.
     for (const option of this.hidden) option._getHostElement().style.display = '';
     this.hidden.clear();
+    this.showGroups();
     this.box?.remove();
     this.box = null;
   }
