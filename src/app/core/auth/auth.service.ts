@@ -19,6 +19,11 @@ export class AuthService {
   readonly user = this.userState.asReadonly();
   readonly isAuthenticated = computed(() => this.userState() !== null);
   readonly mustChangePassword = computed(() => this.userState()?.must_change_password ?? false);
+  /**
+   * Signed in and free to use the app. While a new password is still owed, the
+   * API refuses everything but the account calls, so nothing else is loaded.
+   */
+  readonly canUseApp = computed(() => this.isAuthenticated() && !this.mustChangePassword());
 
   private readonly companyWide = computed(
     () => new Set(this.userState()?.permissions.company_wide ?? []),
