@@ -13,6 +13,15 @@ export interface Role {
   readonly assignments_count?: number;
 }
 
+/** A deleted role whose name was typed again (sent with the 422). */
+export interface DeletedRole {
+  readonly id: string; // ULID
+  readonly name: string;
+  readonly description: string | null;
+  readonly permissions_count: number;
+  readonly deleted_at: string | null;
+}
+
 export interface RolePayload {
   readonly name: string;
   readonly description: string | null;

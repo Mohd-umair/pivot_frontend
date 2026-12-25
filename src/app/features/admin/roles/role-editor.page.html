@@ -48,6 +48,10 @@
   </div>
 }
 
+@if (deletedRole(); as deleted) {
+  <app-deleted-role-offer [role]="deleted" (restored)="onRestored($event)" />
+}
+
 @if (readOnly()) {
   <app-alert-banner
     tone="info"
@@ -59,7 +63,7 @@
 @if (!loading() && (isNew() || role())) {
   <form class="editor" [formGroup]="form" (ngSubmit)="save()" novalidate>
     <app-card title="Details">
-      <mat-form-field class="w-full">
+      <mat-form-field class="w-full mb-5" subscriptSizing="dynamic">
         <mat-label>Role name</mat-label>
         <input matInput formControlName="name" maxlength="100" autocomplete="off" required />
         <mat-error appFieldError="2 to 100 characters." />

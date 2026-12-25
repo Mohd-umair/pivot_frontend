@@ -28,6 +28,8 @@ export abstract class RolesGateway {
   abstract update(id: string, payload: Partial<RolePayload>): Observable<Role>;
   abstract clone(id: string, name: string): Observable<Role>;
   abstract remove(id: string): Observable<void>;
+  /** Brings a deleted role back with the permissions it had. */
+  abstract restore(id: string): Observable<Role>;
 }
 
 export abstract class UsersGateway {
@@ -83,6 +85,10 @@ export class HttpRolesGateway extends RolesGateway {
   }
   remove(id: string): Observable<void> {
     return this.http.delete<unknown>(this.path(id)).pipe(map(() => undefined));
+  }
+
+  restore(id: string): Observable<Role> {
+    return this.http.post<Envelope<Role>>(`${this.path(id)}/restore`, {}).pipe(map((r) => r.data));
   }
 
   private path(id: string): string {
