@@ -90,7 +90,7 @@ export interface Employee extends EmployeeRow {
     readonly hse_edit: boolean;
     /** See the PPE given to the worker (ppe.view or hse.view). */
     readonly ppe_view: boolean;
-    /** Give PPE to the worker (ppe.issue or hse.edit). */
+    /** Give PPE to the worker (ppe.issue only). */
     readonly ppe_issue: boolean;
     /** Issue, reissue or revoke the helmet QR tag (qr.manage on the worker's project). */
     readonly qr_manage: boolean;
