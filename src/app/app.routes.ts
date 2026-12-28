@@ -52,6 +52,14 @@ export const routes: Routes = [
           import('./features/employees/employees.routes').then((m) => m.EMPLOYEE_ROUTES),
       },
       {
+        path: 'attendance/daily',
+        title: 'Daily attendance · Induction Records',
+        data: { help: 'attendance.daily' },
+        canMatch: [permissionGuard('manpower.view')],
+        loadComponent: () =>
+          import('./features/attendance/daily-attendance.page').then((m) => m.DailyAttendancePage),
+      },
+      {
         path: 'attendance/other-site',
         title: 'At another site · Induction Records',
         data: { help: 'attendance.other-site' },

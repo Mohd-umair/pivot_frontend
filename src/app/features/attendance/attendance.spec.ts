@@ -7,7 +7,13 @@ import { of } from 'rxjs';
 import { APP_CONFIG } from '../../core/config/app-config';
 import { Project } from '../../core/project/project.models';
 import { AttendanceGateway, HttpAttendanceGateway } from './attendance.gateway';
-import { PunchDevice, TransferRequestRow, deviceState, suggestible } from './attendance.models';
+import {
+  PunchDevice,
+  TransferRequestRow,
+  deviceState,
+  suggestible,
+  workedHours,
+} from './attendance.models';
 import { TransferDecisionData, TransferDecisionDialog } from './transfer-decision.dialog';
 
 const project = {
@@ -54,6 +60,13 @@ describe('punch devices', () => {
   });
 });
 
+describe('workedHours', () => {
+  it('writes minutes as hours and minutes', () => {
+    expect(workedHours(635)).toBe('10 h 35 min');
+    expect(workedHours(null)).toBe('—');
+  });
+});
+
 describe('HttpAttendanceGateway', () => {
   it('sends only the filters that are set', () => {
     TestBed.configureTestingModule({
@@ -70,6 +83,18 @@ describe('HttpAttendanceGateway', () => {
     gateway.otherSite({ project: null, min_days: 2, search: ' ' }, 1, 50).subscribe();
     const req = http.expectOne((r) => r.url.endsWith('attendance/other-site'));
     expect(req.request.params.toString()).toBe('min_days=2&page=1&per_page=50');
+
+    gateway
+      .daily(
+        { date: '2026-12-22', project: 'p1', who: 'unknown', show: null, search: ' 28 ' },
+        2,
+        25,
+      )
+      .subscribe();
+    const daily = http.expectOne((r) => r.url.endsWith('attendance/daily'));
+    expect(daily.request.params.toString()).toBe(
+      'date=2026-12-22&page=2&per_page=25&project=p1&who=unknown&search=28',
+    );
     http.verify();
   });
 });
