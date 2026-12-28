@@ -19,6 +19,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged, filter, map } from 'rxjs';
 
+import { AuthService } from '../../core/auth/auth.service';
 import { ProjectContextService } from '../../core/project/project-context.service';
 import { DateInput } from '../../shared/forms/date-input';
 import { FieldError } from '../../shared/forms/field-error';
@@ -83,6 +84,7 @@ import {
             <mat-option [value]="null">Everyone</mat-option>
             <mat-option value="labour">Labour</mat-option>
             <mat-option value="staff">Staff</mat-option>
+            <mat-option value="supplier">Supplier workers</mat-option>
             <mat-option value="unknown">Not in the employee list</mat-option>
           </mat-select>
         </mat-form-field>
@@ -173,12 +175,25 @@ import {
                       } @else {
                         {{ e.full_name }}
                       }
+                    } @else if (r.supplier_worker; as s) {
+                      {{ s.name }}
+                      <div class="muted small">Supplier: {{ s.supplier }}</div>
                     } @else {
                       <span class="muted">Not in the employee list</span>
                     }
                     <div class="mono muted small">{{ r.punch_no }}</div>
+                    @if (!r.employee && !r.supplier_worker && canAdd(r)) {
+                      <a
+                        class="row-link small"
+                        routerLink="/manpower/supplier-workers"
+                        [queryParams]="{ add: r.punch_no, project: r.project?.id }"
+                        >Add supplier worker</a
+                      >
+                    }
                   </td>
-                  <td class="wrap">{{ r.employee?.position ?? '—' }}</td>
+                  <td class="wrap">
+                    {{ r.employee?.position ?? r.supplier_worker?.trade ?? '—' }}
+                  </td>
                   <td class="wrap">
                     @if (r.project; as p) {
                       <span [matTooltip]="p.name">{{ short(p) }}</span>
@@ -271,6 +286,7 @@ import {
 })
 export class DailyAttendancePage {
   private readonly gateway = inject(AttendanceGateway);
+  private readonly auth = inject(AuthService);
   private readonly projectContext = inject(ProjectContextService);
 
   protected readonly dateTime = displayDateTime;
@@ -312,6 +328,7 @@ export class DailyAttendancePage {
       { label: 'Present', value: t?.present ?? null, icon: 'groups' },
       { label: 'Labour', value: t?.labour ?? null, icon: 'engineering' },
       { label: 'Staff', value: t?.staff ?? null, icon: 'badge' },
+      { label: 'Supplier workers', value: t?.supplier ?? null, icon: 'group_add' },
       { label: 'Night shift', value: t?.night ?? null, icon: 'dark_mode' },
       { label: 'Not in the list', value: t?.unknown ?? null, icon: 'person_search', tone: 'due' },
       {
@@ -367,6 +384,10 @@ export class DailyAttendancePage {
       });
       onCleanup(() => sub.unsubscribe());
     });
+  }
+
+  protected canAdd(r: WorkDayRow): boolean {
+    return this.auth.can('manpower.manage', r.project?.id);
   }
 
   protected nextDay(r: WorkDayRow): boolean {

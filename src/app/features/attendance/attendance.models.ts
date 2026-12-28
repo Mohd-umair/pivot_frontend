@@ -47,13 +47,19 @@ export interface PunchDevicePayload {
 export interface WorkDayRow {
   readonly id: string;
   readonly punch_no: string;
-  /** null: the punch number is not in the employee list. */
+  /** null: not an employee (a supplier worker, or not known). */
   readonly employee: {
     readonly id: string;
     readonly full_name: string;
     readonly position: string | null;
     readonly contract_type: string;
     readonly can_open: boolean;
+  } | null;
+  /** Set when the punch number is a worker of a labour supplier. */
+  readonly supplier_worker: {
+    readonly name: string;
+    readonly supplier: string;
+    readonly trade: string | null;
   } | null;
   /** Where they worked; null when a shared gate does not tell. */
   readonly project: Project | null;
@@ -84,7 +90,7 @@ export interface WorkDayRow {
 export interface DailyAttendanceQuery {
   readonly date: string;
   readonly project: string | null;
-  readonly who: 'labour' | 'staff' | 'unknown' | null;
+  readonly who: 'labour' | 'staff' | 'supplier' | 'unknown' | null;
   readonly show: 'incomplete' | 'erp' | 'out_differs' | 'night' | null;
   readonly search: string;
 }
@@ -96,6 +102,7 @@ export interface DailyAttendancePage {
     readonly present: number;
     readonly labour: number;
     readonly staff: number;
+    readonly supplier: number;
     readonly unknown: number;
     readonly night: number;
     readonly incomplete: number;

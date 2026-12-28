@@ -22,6 +22,7 @@ export type Permission =
   | 'attendance.devices'
   | 'transfers.approve'
   | 'manpower.view'
+  | 'manpower.manage'
   | 'ppe.view'
   | 'ppe.issue'
   | 'ppe.settings'

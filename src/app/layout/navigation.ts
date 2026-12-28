@@ -59,6 +59,18 @@ export const NAVIGATION: readonly NavSection[] = [
         permissions: ['transfers.approve'],
         followsMenu: true,
       },
+      {
+        label: 'Supplier workers',
+        icon: 'group_add',
+        route: '/manpower/supplier-workers',
+        permissions: ['manpower.manage'],
+      },
+      {
+        label: 'Project zones',
+        icon: 'grid_view',
+        route: '/manpower/zones',
+        permissions: ['manpower.manage'],
+      },
     ],
   },
   {

@@ -24,6 +24,7 @@ import {
 } from './core/notifications/notifications.gateway';
 import { HttpMenuGateway, MenuGateway } from './core/menu/menu.gateway';
 import { HttpProjectGateway, ProjectGateway } from './core/project/project.gateway';
+import { HttpManpowerGateway, ManpowerGateway } from './features/manpower/manpower.gateway';
 import { AttendanceGateway, HttpAttendanceGateway } from './features/attendance/attendance.gateway';
 import { DashboardGateway, HttpDashboardGateway } from './features/dashboard/dashboard.gateway';
 import { EmployeesGateway, HttpEmployeesGateway } from './features/employees/employees.gateway';
@@ -46,6 +47,7 @@ export function appConfig(config: AppConfig): ApplicationConfig {
     providers: [
       { provide: APP_CONFIG, useValue: config },
       { provide: PpeGateway, useClass: HttpPpeGateway },
+      { provide: ManpowerGateway, useClass: HttpManpowerGateway },
       { provide: AttendanceGateway, useClass: HttpAttendanceGateway },
       provideBrowserGlobalErrorListeners(),
       provideZonelessChangeDetection(),
