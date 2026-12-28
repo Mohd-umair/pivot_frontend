@@ -69,6 +69,8 @@ export interface WorkDayRow {
   readonly out_device: string | null;
   /** The time that was missing on the machines and came from the timekeeper's ERP record. */
   readonly from_erp: 'in' | 'out' | null;
+  /** The ERP out (and the hours with it) when it is over an hour from the last punch. Only shown. */
+  readonly erp_out_differs: { readonly out_at: string; readonly minutes: number } | null;
   /** The shift is over and in or out is still missing. */
   readonly incomplete: boolean;
   /** Incomplete, but the ERP record can still arrive. */
@@ -79,7 +81,7 @@ export interface DailyAttendanceQuery {
   readonly date: string;
   readonly project: string | null;
   readonly who: 'labour' | 'staff' | 'unknown' | null;
-  readonly show: 'incomplete' | 'erp' | 'night' | null;
+  readonly show: 'incomplete' | 'erp' | 'out_differs' | 'night' | null;
   readonly search: string;
 }
 
@@ -93,6 +95,7 @@ export interface DailyAttendancePage {
     readonly unknown: number;
     readonly night: number;
     readonly incomplete: number;
+    readonly out_differs: number;
   };
   /** The first day there is attendance for. */
   readonly first_day: string | null;

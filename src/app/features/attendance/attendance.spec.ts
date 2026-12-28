@@ -2,18 +2,23 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
 import { APP_CONFIG } from '../../core/config/app-config';
+import { ProjectContextService } from '../../core/project/project-context.service';
 import { Project } from '../../core/project/project.models';
 import { AttendanceGateway, HttpAttendanceGateway } from './attendance.gateway';
 import {
+  DailyAttendancePage as DailyAnswer,
   PunchDevice,
   TransferRequestRow,
+  WorkDayRow,
   deviceState,
   suggestible,
   workedHours,
 } from './attendance.models';
+import { DailyAttendancePage } from './daily-attendance.page';
 import { TransferDecisionData, TransferDecisionDialog } from './transfer-decision.dialog';
 
 const project = {
@@ -166,5 +171,66 @@ describe('TransferDecisionDialog', () => {
   it('rejects without a project', async () => {
     const { rejectTransfer } = await press({ request: request([project, p2]), action: 'reject' });
     expect(rejectTransfer).toHaveBeenCalledWith('r1', '');
+  });
+});
+
+describe('DailyAttendancePage', () => {
+  const row: WorkDayRow = {
+    id: 'w1',
+    punch_no: '100200',
+    employee: null,
+    project,
+    own_project: null,
+    work_date: '2026-12-22',
+    shift: 'day',
+    in_at: '2026-12-22T02:00:00+00:00',
+    out_at: '2026-12-22T10:00:00+00:00',
+    minutes: 480,
+    punches: 2,
+    in_device: 'Gate',
+    out_device: 'Gate',
+    from_erp: null,
+    erp_out_differs: null,
+    incomplete: false,
+    waiting_for_erp: false,
+  };
+
+  it('shows a different ERP out under the punch, with both hours', async () => {
+    const answer: DailyAnswer = {
+      data: [
+        { ...row, erp_out_differs: { out_at: '2026-12-22T13:30:00+00:00', minutes: 690 } },
+        { ...row, id: 'w2' },
+      ],
+      meta: { total: 2 },
+      totals: {
+        present: 2,
+        labour: 0,
+        staff: 0,
+        unknown: 2,
+        night: 0,
+        incomplete: 0,
+        out_differs: 1,
+      },
+      first_day: null,
+      sync: {} as DailyAnswer['sync'],
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: ProjectContextService,
+          useValue: { selected: () => null, selectedId: () => null },
+        },
+        { provide: AttendanceGateway, useValue: { daily: () => of(answer) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(DailyAttendancePage);
+    await fixture.whenStable();
+    const rows = [...(fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr')].map((r) =>
+      r.textContent.replace(/\s+/g, ' '),
+    );
+    expect(rows[0]).toContain('14:00 ERP: 17:30');
+    expect(rows[0]).toContain('8 h 0 min ERP: 11 h 30 min');
+    expect(rows[1]).not.toContain('ERP');
   });
 });

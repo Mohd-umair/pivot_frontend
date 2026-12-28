@@ -39,7 +39,8 @@ import {
 /**
  * Daily attendance (/attendance/daily, manpower.view): who worked on a day,
  * with in, out and hours from the punch machines. A missing time comes from the
- * timekeeper's record in the ERP. View only.
+ * timekeeper's record in the ERP, and an ERP out far from the last punch is
+ * shown under it. View only.
  */
 @Component({
   selector: 'app-daily-attendance-page',
@@ -91,6 +92,7 @@ import {
             <mat-option [value]="null">All</mat-option>
             <mat-option value="incomplete">Missing out punch</mat-option>
             <mat-option value="erp">Filled from ERP</mat-option>
+            <mat-option value="out_differs">Different out in ERP</mat-option>
             <mat-option value="night">Night shift</mat-option>
           </mat-select>
         </mat-form-field>
@@ -214,8 +216,16 @@ import {
                     } @else {
                       <span class="muted">Still in</span>
                     }
+                    @if (r.erp_out_differs; as erp) {
+                      <div class="small differs">ERP: {{ time(erp.out_at) }}</div>
+                    }
                   </td>
-                  <td class="nowrap">{{ hours(r.minutes) }}</td>
+                  <td class="nowrap">
+                    {{ hours(r.minutes) }}
+                    @if (r.erp_out_differs; as erp) {
+                      <div class="small differs">ERP: {{ hours(erp.minutes) }}</div>
+                    }
+                  </td>
                   <td class="wrap site small">
                     {{ r.in_device ?? '—' }}
                     @if (r.out_device && r.out_device !== r.in_device) {
@@ -246,6 +256,9 @@ import {
       margin: 0 0 12px;
       font-size: 13px;
       color: var(--mat-sys-on-surface-variant);
+    }
+    .differs {
+      font-weight: 600;
     }
     .muted {
       color: var(--mat-sys-on-surface-variant);
@@ -301,6 +314,12 @@ export class DailyAttendancePage {
         label: 'Missing out punch',
         value: t?.incomplete ?? null,
         icon: 'running_with_errors',
+        tone: 'due',
+      },
+      {
+        label: 'Different out in ERP',
+        value: t?.out_differs ?? null,
+        icon: 'compare_arrows',
         tone: 'due',
       },
     ];
