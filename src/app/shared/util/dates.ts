@@ -32,6 +32,11 @@ export function displayDateTime(value: string | null | undefined): string {
   return formatDate(value, 'dd-MMM-yyyy HH:mm', 'en-US', '+0400');
 }
 
+/** The time of an ISO timestamp in Dubai as HH:mm. */
+export function displayTime(value: string | null | undefined): string {
+  return value ? formatDate(value, 'HH:mm', 'en-US', '+0400') : '';
+}
+
 /**
  * YYYY-MM-DD plus whole months, clamped to the month's last day (31-Aug + 6
  * = 28-Feb), the same rule as the API (Carbon addMonthsNoOverflow). Used only

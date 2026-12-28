@@ -39,6 +39,12 @@ export const NAVIGATION: readonly NavSection[] = [
     title: 'Attendance',
     items: [
       {
+        label: 'Daily attendance',
+        icon: 'event_available',
+        route: '/attendance/daily',
+        permissions: ['manpower.view'],
+      },
+      {
         label: 'At another site',
         icon: 'wrong_location',
         route: '/attendance/other-site',

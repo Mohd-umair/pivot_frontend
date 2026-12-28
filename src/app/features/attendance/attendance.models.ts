@@ -41,6 +41,63 @@ export interface PunchDevicePayload {
   readonly projects: readonly string[];
 }
 
+/** One person's working day, worked out from the punches. */
+export interface WorkDayRow {
+  readonly id: string;
+  readonly punch_no: string;
+  /** null: the punch number is not in the employee list. */
+  readonly employee: {
+    readonly id: string;
+    readonly full_name: string;
+    readonly position: string | null;
+    readonly contract_type: string;
+    readonly can_open: boolean;
+  } | null;
+  /** Where they worked; null when a shared gate does not tell. */
+  readonly project: Project | null;
+  /** Set only when it is another project than the one they worked on. */
+  readonly own_project: Project | null;
+  readonly work_date: string;
+  readonly shift: 'day' | 'night';
+  readonly in_at: string;
+  readonly out_at: string | null;
+  readonly minutes: number | null;
+  readonly punches: number;
+  readonly in_device: string | null;
+  readonly out_device: string | null;
+  /** The shift is over and there is no usable out punch. */
+  readonly incomplete: boolean;
+}
+
+export interface DailyAttendanceQuery {
+  readonly date: string;
+  readonly project: string | null;
+  readonly who: 'labour' | 'staff' | 'unknown' | null;
+  readonly show: 'incomplete' | 'night' | null;
+  readonly search: string;
+}
+
+export interface DailyAttendancePage {
+  readonly data: readonly WorkDayRow[];
+  readonly meta: { readonly total: number };
+  readonly totals: {
+    readonly present: number;
+    readonly labour: number;
+    readonly staff: number;
+    readonly unknown: number;
+    readonly night: number;
+    readonly incomplete: number;
+  };
+  /** The first day there is attendance for. */
+  readonly first_day: string | null;
+  readonly sync: AttendanceSyncStatus;
+}
+
+/** 635 minutes => "10 h 35 min". */
+export function workedHours(minutes: number | null): string {
+  return minutes === null ? '—' : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
 /** A worker whose latest punches are at another site than their current project. */
 export interface OtherSiteRow {
   readonly employee: {

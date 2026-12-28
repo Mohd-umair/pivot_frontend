@@ -6,6 +6,8 @@ import { ApiUrl } from '../../core/http/api-url';
 import { DownloadedFile, fileNameFrom, withJsonBody } from '../reports/reports.gateway';
 import {
   AttendanceSyncStatus,
+  DailyAttendancePage,
+  DailyAttendanceQuery,
   OtherSitePage,
   OtherSiteQuery,
   PunchDevice,
@@ -16,7 +18,7 @@ import {
   TransferRequestRow,
 } from './attendance.models';
 
-/** Punch devices (attendance.devices), workers at another site (attendance.view), transfer requests (transfers.approve). */
+/** Daily attendance (manpower.view), punch devices (attendance.devices), workers at another site (attendance.view), transfer requests (transfers.approve). */
 export abstract class AttendanceGateway {
   abstract devices(): Observable<PunchDevicesAnswer>;
   abstract updateDevice(id: string, payload: PunchDevicePayload): Observable<PunchDevice>;
@@ -24,6 +26,12 @@ export abstract class AttendanceGateway {
   abstract useSuggestions(): Observable<number>;
   /** "Update now": queued, answers at once. */
   abstract sync(): Observable<AttendanceSyncStatus>;
+  /** Who worked on a day (manpower.view). */
+  abstract daily(
+    query: DailyAttendanceQuery,
+    page: number,
+    perPage: number,
+  ): Observable<DailyAttendancePage>;
   abstract otherSite(
     query: OtherSiteQuery,
     page: number,
@@ -82,6 +90,15 @@ export class HttpAttendanceGateway extends AttendanceGateway {
     return this.http
       .post<Envelope<AttendanceSyncStatus>>(this.url.to('admin/attendance/sync'), {})
       .pipe(map((r) => r.data));
+  }
+
+  daily(q: DailyAttendanceQuery, page: number, perPage: number): Observable<DailyAttendancePage> {
+    let params = new HttpParams().set('date', q.date).set('page', page).set('per_page', perPage);
+    if (q.project) params = params.set('project', q.project);
+    if (q.who) params = params.set('who', q.who);
+    if (q.show) params = params.set('show', q.show);
+    if (q.search.trim()) params = params.set('search', q.search.trim());
+    return this.http.get<DailyAttendancePage>(this.url.to('attendance/daily'), { params });
   }
 
   otherSite(query: OtherSiteQuery, page: number, perPage: number): Observable<OtherSitePage> {
