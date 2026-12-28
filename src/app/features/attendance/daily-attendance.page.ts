@@ -39,8 +39,8 @@ import {
 /**
  * Daily attendance (/attendance/daily, manpower.view): who worked on a day,
  * with in, out and hours from the punch machines. A missing time comes from the
- * timekeeper's record in the ERP, and an ERP out far from the last punch is
- * shown under it. View only.
+ * timekeeper's record in the ERP, and the ERP out counts when it is
+ * far from the last punch. View only.
  */
 @Component({
   selector: 'app-daily-attendance-page',
@@ -216,14 +216,18 @@ import {
                     } @else {
                       <span class="muted">Still in</span>
                     }
-                    @if (r.erp_out_differs; as erp) {
-                      <div class="small differs">ERP: {{ time(erp.out_at) }}</div>
+                    @if (r.other_out; as other) {
+                      <div class="small differs">
+                        {{ other.from === 'erp' ? 'ERP' : 'Last punch' }}: {{ time(other.out_at) }}
+                      </div>
                     }
                   </td>
                   <td class="nowrap">
                     {{ hours(r.minutes) }}
-                    @if (r.erp_out_differs; as erp) {
-                      <div class="small differs">ERP: {{ hours(erp.minutes) }}</div>
+                    @if (r.other_out; as other) {
+                      <div class="small differs">
+                        {{ other.from === 'erp' ? 'ERP' : 'By punch' }}: {{ hours(other.minutes) }}
+                      </div>
                     }
                   </td>
                   <td class="wrap site small">

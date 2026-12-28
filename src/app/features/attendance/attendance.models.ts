@@ -67,10 +67,14 @@ export interface WorkDayRow {
   readonly punches: number;
   readonly in_device: string | null;
   readonly out_device: string | null;
-  /** The time that was missing on the machines and came from the timekeeper's ERP record. */
+  /** The time that comes from the timekeeper's ERP record. */
   readonly from_erp: 'in' | 'out' | null;
-  /** The ERP out (and the hours with it) when it is over an hour from the last punch. Only shown. */
-  readonly erp_out_differs: { readonly out_at: string; readonly minutes: number } | null;
+  /** The out that does not count, when the last punch and the ERP out are over an hour apart. */
+  readonly other_out: {
+    readonly from: 'punch' | 'erp';
+    readonly out_at: string;
+    readonly minutes: number;
+  } | null;
   /** The shift is over and in or out is still missing. */
   readonly incomplete: boolean;
   /** Incomplete, but the ERP record can still arrive. */
