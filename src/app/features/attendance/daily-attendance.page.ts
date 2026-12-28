@@ -38,7 +38,8 @@ import {
 
 /**
  * Daily attendance (/attendance/daily, manpower.view): who worked on a day,
- * with in, out and hours from the punch machines. View only.
+ * with in, out and hours from the punch machines. A missing time comes from the
+ * timekeeper's record in the ERP. View only.
  */
 @Component({
   selector: 'app-daily-attendance-page',
@@ -89,6 +90,7 @@ import {
           <mat-select [value]="show()" (valueChange)="show.set($event)">
             <mat-option [value]="null">All</mat-option>
             <mat-option value="incomplete">Missing out punch</mat-option>
+            <mat-option value="erp">Filled from ERP</mat-option>
             <mat-option value="night">Night shift</mat-option>
           </mat-select>
         </mat-form-field>
@@ -118,6 +120,10 @@ import {
       <p class="read">
         The app last read the punch machines on {{ dateTime(at) }}. Later punches are not counted
         yet.
+        @if (answer()?.sync?.erp_failed) {
+          The ERP could not be read, so missing times are not filled. The app tries again on the
+          next update.
+        }
       </p>
     }
 
@@ -186,13 +192,23 @@ import {
                       r.shift === 'night' ? 'Night' : 'Day'
                     }}</app-pill>
                   </td>
-                  <td class="nowrap">{{ time(r.in_at) }}</td>
+                  <td class="nowrap">
+                    {{ time(r.in_at) }}
+                    @if (r.from_erp === 'in') {
+                      <div class="muted small">From ERP</div>
+                    }
+                  </td>
                   <td class="nowrap">
                     @if (r.out_at; as out) {
                       {{ time(out) }}
                       @if (nextDay(r)) {
                         <div class="muted small">next day</div>
                       }
+                      @if (r.from_erp === 'out') {
+                        <div class="muted small">From ERP</div>
+                      }
+                    } @else if (r.waiting_for_erp) {
+                      <app-pill tone="neutral">Waiting for ERP</app-pill>
                     } @else if (r.incomplete) {
                       <app-pill tone="warning">Missing</app-pill>
                     } @else {
