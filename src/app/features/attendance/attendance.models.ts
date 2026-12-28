@@ -8,6 +8,8 @@ export interface AttendanceSyncStatus {
   readonly running: boolean;
   readonly failed_message: string | null;
   readonly last_success_at: string | null;
+  /** The punches are in, but missing times could not be read from the ERP. */
+  readonly erp_failed: boolean;
   /** Employee numbers that punched but are not in this app. */
   readonly unknown_people: number;
   readonly scheduled: boolean;
@@ -65,15 +67,19 @@ export interface WorkDayRow {
   readonly punches: number;
   readonly in_device: string | null;
   readonly out_device: string | null;
-  /** The shift is over and there is no usable out punch. */
+  /** The time that was missing on the machines and came from the timekeeper's ERP record. */
+  readonly from_erp: 'in' | 'out' | null;
+  /** The shift is over and in or out is still missing. */
   readonly incomplete: boolean;
+  /** Incomplete, but the ERP record can still arrive. */
+  readonly waiting_for_erp: boolean;
 }
 
 export interface DailyAttendanceQuery {
   readonly date: string;
   readonly project: string | null;
   readonly who: 'labour' | 'staff' | 'unknown' | null;
-  readonly show: 'incomplete' | 'night' | null;
+  readonly show: 'incomplete' | 'erp' | 'night' | null;
   readonly search: string;
 }
 
