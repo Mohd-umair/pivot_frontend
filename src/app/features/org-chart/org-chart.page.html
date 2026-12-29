@@ -1,5 +1,41 @@
-<app-page-header title="Organisation chart" [subtitle]="subtitle()">
+<header class="head">
+  <h1>Organisation chart</h1>
+  <app-help-button />
   @if (chart()) {
+    <span class="flex-1"></span>
+    <mat-form-field class="find" subscriptSizing="dynamic">
+      <mat-icon matPrefix aria-hidden="true">search</mat-icon>
+      <input
+        matInput
+        type="search"
+        placeholder="Find a person"
+        aria-label="Find a person"
+        autocomplete="off"
+        [value]="search()"
+        (input)="search.set($any($event.target).value)"
+        [matAutocomplete]="found"
+      />
+      <mat-autocomplete #found="matAutocomplete" (optionSelected)="show($event.option.value)">
+        @for (m of matches(); track m.id) {
+          <mat-option [value]="m">
+            {{ m.person.full_name }}
+            <span class="muted">· {{ m.person.position?.title }} · {{ m.person.employee_no }}</span>
+          </mat-option>
+        }
+      </mat-autocomplete>
+    </mat-form-field>
+    @if (canEdit()) {
+      <button
+        mat-stroked-button
+        type="button"
+        [attr.aria-pressed]="listOpen()"
+        matTooltip="Show or hide the list"
+        (click)="listOpen.set(!listOpen())"
+      >
+        <mat-icon>{{ listOpen() ? 'right_panel_close' : 'right_panel_open' }}</mat-icon>
+        Not placed yet ({{ waiting().length }})
+      </button>
+    }
     <button
       *appHasPermission="'org-chart.chart.import'; project: projectId()"
       mat-stroked-button
@@ -10,7 +46,7 @@
       Upload Excel
     </button>
   }
-</app-page-header>
+</header>
 
 @if (error(); as message) {
   <div class="error-banner" role="alert">
@@ -41,56 +77,31 @@
     <mat-progress-bar mode="indeterminate" aria-label="Loading the chart" />
   }
   @if (chart(); as c) {
-    <div class="bar">
-      <div class="towers" role="group" aria-label="Towers">
-        @for (t of towers(); track t.id) {
-          <button
-            type="button"
-            class="tower"
-            [class.on]="tower() === t.id"
-            [attr.aria-pressed]="tower() === t.id"
-            (click)="pickTower(t.id)"
-          >
-            <strong>{{ t.name }}</strong>
-            <span>
-              {{ t.people }} {{ t.people === 1 ? 'person' : 'people' }}
-              @if (t.onLeave > 0) {
-                · {{ t.onLeave }} on leave
-              }
-            </span>
-          </button>
-        }
-      </div>
-      <mat-form-field class="find" subscriptSizing="dynamic">
-        <mat-label>Find a person</mat-label>
-        <mat-icon matPrefix aria-hidden="true">search</mat-icon>
-        <input
-          matInput
-          type="search"
-          autocomplete="off"
-          [value]="search()"
-          (input)="search.set($any($event.target).value)"
-          [matAutocomplete]="found"
-        />
-        <mat-autocomplete #found="matAutocomplete" (optionSelected)="show($event.option.value)">
-          @for (m of matches(); track m.id) {
-            <mat-option [value]="m">
-              {{ m.person.full_name }}
-              <span class="muted"
-                >· {{ m.person.position?.title }} · {{ m.person.employee_no }}</span
-              >
-            </mat-option>
-          }
-        </mat-autocomplete>
-      </mat-form-field>
-    </div>
-
-    <div class="layout" [class.with-list]="canEdit()">
+    <div class="layout" [class.with-list]="canEdit() && listOpen()">
       <section class="panel panel--flush sheet" aria-label="Chart">
         <div class="tools">
+          <div class="towers" role="group" aria-label="Towers">
+            @for (t of towers(); track t.id) {
+              <button
+                type="button"
+                class="tower"
+                [class.on]="tower() === t.id"
+                [attr.aria-pressed]="tower() === t.id"
+                (click)="pickTower(t.id)"
+              >
+                <strong>{{ t.name }}</strong>
+                <span>
+                  {{ t.people }} {{ t.people === 1 ? 'person' : 'people' }}
+                  @if (t.onLeave > 0) {
+                    · {{ t.onLeave }} on leave
+                  }
+                </span>
+              </button>
+            }
+          </div>
+          <span class="flex-1"></span>
           <button mat-button type="button" (click)="openAll()">Open all</button>
           <button mat-button type="button" (click)="closeAll()">Close all</button>
-          <span class="flex-1"></span>
           <button mat-icon-button type="button" (click)="zoomBy(-0.1)" aria-label="Smaller">
             <mat-icon>remove</mat-icon>
           </button>
@@ -126,7 +137,7 @@
         </div>
       </section>
 
-      @if (canEdit()) {
+      @if (canEdit() && listOpen()) {
         <section class="panel panel--flush waiting" aria-label="Not placed yet">
           <div class="waiting-head">
             <h2>Not placed yet ({{ waiting().length }})</h2>

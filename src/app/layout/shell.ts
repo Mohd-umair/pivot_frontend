@@ -6,6 +6,7 @@ import {
   Injector,
   OnInit,
   afterNextRender,
+  computed,
   effect,
   inject,
   signal,
@@ -26,7 +27,8 @@ import { Topbar } from './topbar';
 /**
  * Authenticated app frame: full-height navy sidebar (brand + menu) beside
  * the top bar and content.
- * Under 1024 px the sidebar becomes an overlay drawer.
+ * Under 1024 px, and on pages whose route has `data.wide` (a page that needs the
+ * whole screen), the sidebar is a drawer: closed until the menu button is clicked.
  * No sidebar while the user must set a new password: no page is open to them yet.
  */
 @Component({
@@ -37,29 +39,32 @@ import { Topbar } from './topbar';
     <mat-sidenav-container class="shell-container">
       @if (auth.canUseApp()) {
         <mat-sidenav
-          [mode]="isMobile() ? 'over' : 'side'"
-          [opened]="isMobile() ? mobileOpen() : true"
-          (closedStart)="mobileOpen.set(false)"
-          [class.collapsed]="!isMobile() && collapsed()"
+          [mode]="drawer() ? 'over' : 'side'"
+          [opened]="drawer() ? drawerOpen() : true"
+          (closedStart)="drawerOpen.set(false)"
+          [class.collapsed]="!drawer() && collapsed()"
           class="shell-sidenav"
           (transitionend)="fitContent()"
         >
-          <a routerLink="/" class="brand" [class.brand--collapsed]="!isMobile() && collapsed()">
-            <span class="brand__name">{{ !isMobile() && collapsed() ? 'P' : 'PIVOT' }}</span>
-            @if (isMobile() || !collapsed()) {
+          <a routerLink="/" class="brand" [class.brand--collapsed]="!drawer() && collapsed()">
+            <span class="brand__name">{{ !drawer() && collapsed() ? 'P' : 'PIVOT' }}</span>
+            @if (drawer() || !collapsed()) {
               <span class="brand__tagline">Engineering &amp; General Contracting</span>
             }
           </a>
-          <app-sidebar [collapsed]="!isMobile() && collapsed()" />
+          <app-sidebar [collapsed]="!drawer() && collapsed()" />
         </mat-sidenav>
       }
       <mat-sidenav-content>
         <app-topbar
-          [showLogo]="isMobile() || !auth.canUseApp()"
+          [showLogo]="drawer() || !auth.canUseApp()"
           [showMenuButton]="auth.canUseApp()"
           (toggleMenu)="toggle()"
         />
-        <main id="main-content" class="mx-auto max-w-[1600px] p-4 md:p-6">
+        <main
+          id="main-content"
+          [class]="wide() ? 'px-3 pt-2 pb-3' : 'mx-auto max-w-[1600px] p-4 md:p-6'"
+        >
           <router-outlet />
         </main>
       </mat-sidenav-content>
@@ -137,20 +142,28 @@ export class Shell implements OnInit {
     { initialValue: false },
   );
   protected readonly collapsed = signal(false);
-  protected readonly mobileOpen = signal(false);
+  /** The page asks for the whole width (route `data.wide`). */
+  protected readonly wide = signal(false);
+  protected readonly drawer = computed(() => this.isMobile() || this.wide());
+  protected readonly drawerOpen = signal(false);
 
   constructor() {
     // On sign-in, or right after a forced password change.
     effect(() => {
       if (this.auth.canUseApp()) untracked(() => this.projects.load());
     });
-    // Close the mobile drawer after navigating.
+    // After navigating: close the drawer, and see how much room the new page wants.
+    this.wide.set(this.pageIsWide());
     this.router.events
       .pipe(
         filter((e) => e instanceof NavigationEnd),
         takeUntilDestroyed(),
       )
-      .subscribe(() => this.mobileOpen.set(false));
+      .subscribe(() => {
+        this.drawerOpen.set(false);
+        this.wide.set(this.pageIsWide());
+        afterNextRender(() => this.fitContent(), { injector: this.injector });
+      });
   }
 
   ngOnInit(): void {
@@ -158,11 +171,17 @@ export class Shell implements OnInit {
   }
 
   protected toggle(): void {
-    if (this.isMobile()) this.mobileOpen.update((o) => !o);
+    if (this.drawer()) this.drawerOpen.update((o) => !o);
     else {
       this.collapsed.update((c) => !c);
       afterNextRender(() => this.fitContent(), { injector: this.injector });
     }
+  }
+
+  private pageIsWide(): boolean {
+    let route = this.router.routerState.snapshot.root;
+    while (route.firstChild) route = route.firstChild;
+    return route.data['wide'] === true;
   }
 
   /**

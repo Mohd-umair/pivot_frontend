@@ -1,5 +1,6 @@
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { Observable, of } from 'rxjs';
 
 import { AuthGateway } from '../core/auth/auth.gateway';
@@ -20,6 +21,9 @@ const user = (mustChange: boolean): CurrentUser => ({
   permissions: { all: [], company_wide: [], projects: [] },
 });
 
+@Component({ selector: 'app-test-page', template: '' })
+class Page {}
+
 describe('Shell and a forced password change', () => {
   const myMenu = vi.fn(() => of([]));
   const listProjects = vi.fn(() => of([]));
@@ -31,7 +35,10 @@ describe('Shell and a forced password change', () => {
     listProjects.mockClear();
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([]),
+        provideRouter([
+          { path: 'normal', component: Page },
+          { path: 'chart', component: Page, data: { wide: true } },
+        ]),
         {
           provide: AuthGateway,
           useValue: {
@@ -75,5 +82,29 @@ describe('Shell and a forced password change', () => {
     await open(false);
     expect(has('app-sidebar')).toBe(true);
     expect(myMenu).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides the sidebar on a wide page until the menu button is clicked', async () => {
+    await open(false);
+    const router = TestBed.inject(Router);
+    const go = async (path: string): Promise<void> => {
+      await router.navigateByUrl(path);
+      await fixture.whenStable();
+      await new Promise((done) => setTimeout(done)); // the drawer reports its move a tick later
+    };
+    const opened = (): boolean => has('mat-sidenav.mat-drawer-opened');
+
+    await go('/normal');
+    expect(opened()).toBe(true);
+    await go('/chart');
+    expect(opened()).toBe(false);
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLElement>('[aria-label="Toggle navigation"]')
+      ?.click();
+    await vi.waitFor(() => expect(opened()).toBe(true));
+
+    await go('/normal');
+    expect(opened()).toBe(true);
   });
 });

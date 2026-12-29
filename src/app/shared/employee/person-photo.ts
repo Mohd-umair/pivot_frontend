@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { defaultPhoto } from '../../shared/employee/default-photo';
-import { ContractType } from '../../shared/employee/employee-status';
+import { defaultPhoto } from './default-photo';
+import { ContractType } from './employee-status';
 
 /** Round photo of a person, or the default drawing. Without colour while they are on leave. */
 @Component({

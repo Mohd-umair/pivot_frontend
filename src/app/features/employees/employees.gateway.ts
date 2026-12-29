@@ -25,6 +25,8 @@ import {
 /** Port for the employees API (bound in app.config.ts); pages never touch HttpClient. */
 export abstract class EmployeesGateway {
   abstract list(query: EmployeeQuery): Observable<Paged<EmployeeRow>>;
+  /** Small photos (data: URIs) by employee id, for at most one page of the list. */
+  abstract photos(ids: readonly string[]): Observable<Readonly<Record<string, string>>>;
   /** Counts for the same filters as the list. */
   abstract summary(filters: EmployeeFilters): Observable<EmployeeSummary>;
   abstract options(): Observable<EmployeeOptions>;
@@ -88,6 +90,11 @@ export class HttpEmployeesGateway extends EmployeesGateway {
   list(query: EmployeeQuery): Observable<Paged<EmployeeRow>> {
     const params = employeeQueryParams({ ...query, search: query.search.trim() });
     return this.http.get<Paged<EmployeeRow>>(this.url.to('employees'), { params });
+  }
+  photos(ids: readonly string[]): Observable<Readonly<Record<string, string>>> {
+    let params = new HttpParams();
+    for (const id of ids) params = params.append('people[]', id);
+    return this.data(this.http.get(this.url.to('employees/photos'), { params }));
   }
   summary(filters: EmployeeFilters): Observable<EmployeeSummary> {
     const params = employeeQueryParams({ ...filters, search: filters.search.trim() });

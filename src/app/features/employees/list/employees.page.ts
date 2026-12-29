@@ -79,6 +79,7 @@ import {
   blockToPage,
   toApiSort,
 } from './employee-grid';
+import { EmployeeNameCell, NameCellParams } from './employee-name-cell';
 import { EmployeeRowActions } from './employee-row-actions';
 import { ReportDownloads } from '../../reports/report-downloads';
 
@@ -290,6 +291,9 @@ export class EmployeesPage {
     wrapperBorder: false,
   });
 
+  /** Small photos by employee id, loaded after their rows. */
+  private readonly photos = signal<Readonly<Record<string, string>>>({});
+
   /**
    * Widths add up to what a 1536 px screen shows beside the open sidebar, so no column
    * hides behind a sideways scroll; long names wrap ('cell-wrap').
@@ -308,9 +312,10 @@ export class EmployeesPage {
         field: 'full_name',
         headerName: 'Name',
         flex: 1,
-        minWidth: 188,
+        minWidth: 200,
         cellClass: 'name-cell cell-wrap',
-        cellRenderer: wrappedText,
+        cellRenderer: EmployeeNameCell,
+        cellRendererParams: { photos: this.photos } satisfies NameCellParams,
       },
       {
         colId: 'contract_type',
@@ -437,6 +442,7 @@ export class EmployeesPage {
           this.total.set(page.meta.total);
           params.successCallback([...page.data], page.meta.total);
           this.loading.set(false);
+          this.loadPhotos(page.data);
         },
         error: (err: unknown) => {
           this.error.set(apiErrorMessage(err, 'Could not load employees.'));
@@ -446,6 +452,20 @@ export class EmployeesPage {
       });
     },
   };
+
+  /** Without a photo the default drawing stays, so a failure needs no message. */
+  private loadPhotos(rows: readonly EmployeeRow[]): void {
+    const have = this.photos();
+    const ids = rows.filter((r) => r.has_photo && !have[r.id]).map((r) => r.id);
+    if (ids.length === 0) return;
+    this.gateway
+      .photos(ids)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (photos) => this.photos.update((all) => ({ ...all, ...photos })),
+        error: () => undefined,
+      });
+  }
 
   // ---------------------------------------------------------------- views
   private readonly views = new SavedViewsStore(localStorage, this.auth.user()?.id ?? 'anonymous');

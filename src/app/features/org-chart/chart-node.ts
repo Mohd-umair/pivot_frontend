@@ -4,7 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { projectShort } from '../../shared/util/project-label';
 import { ChartNode } from './chart-tree';
 import { ChartView, boxId } from './chart-view';
-import { PersonPhoto } from './person-photo';
+import { PersonPhoto } from '../../shared/employee/person-photo';
 
 /**
  * One box of the chart with everything under it; draws itself again for each

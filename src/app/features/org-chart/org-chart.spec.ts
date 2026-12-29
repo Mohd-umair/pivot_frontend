@@ -198,6 +198,18 @@ describe('OrgChartPage', () => {
     expect(el.querySelectorAll('app-chart-node')).toHaveLength(2);
   });
 
+  it('hides the list of people without a place, and shows it again', async () => {
+    setup(gateway);
+    const { el, button, fixture } = await show(OrgChartPage);
+
+    button('Not placed yet (1)')?.click();
+    await fixture.whenStable();
+    expect(el.querySelector('.waiting')).toBeNull();
+    button('Not placed yet (1)')?.click();
+    await fixture.whenStable();
+    expect(el.querySelector('.waiting')).not.toBeNull();
+  });
+
   it('gives those who may only look no list and no upload', async () => {
     setup(gateway, { can: ['org-chart.chart.view'] });
     const { el, button } = await show(OrgChartPage);

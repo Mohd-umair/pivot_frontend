@@ -66,7 +66,7 @@ export const routes: Routes = [
       {
         path: 'org-chart',
         title: 'Organisation chart · Induction Records',
-        data: { help: 'org-chart' },
+        data: { help: 'org-chart', wide: true },
         canMatch: [permissionGuard('org-chart.chart.view')],
         loadComponent: () =>
           import('./features/org-chart/org-chart.page').then((m) => m.OrgChartPage),
