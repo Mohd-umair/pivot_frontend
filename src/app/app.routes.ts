@@ -35,15 +35,17 @@ export const routes: Routes = [
       {
         path: '',
         pathMatch: 'full',
-        // A foreman has no dashboard: their first page is their team. Signed out:
+        // A foreman, engineer or timekeeper without a dashboard starts on their own page. Signed out:
         // login first, and the choice is made after it.
         redirectTo: () => {
           const auth = inject(AuthService);
           return auth.ensureSession().pipe(
             map((ok) => {
               if (!ok) return '/login';
-              const team = !auth.can('employees.view') && auth.can('manpower.team');
-              return team ? '/manpower/team' : '/dashboard';
+              if (auth.can('employees.view')) return '/dashboard';
+              if (auth.can('manpower.team')) return '/manpower/team';
+              if (auth.can('manpower.approve')) return '/manpower/approvals';
+              return auth.can('manpower.correct') ? '/manpower/problems' : '/dashboard';
             }),
           );
         },
@@ -98,6 +100,22 @@ export const routes: Routes = [
         data: { help: 'manpower.team' },
         canMatch: [permissionGuard('manpower.team')],
         loadComponent: () => import('./features/manpower/team.page').then((m) => m.TeamPage),
+      },
+      {
+        path: 'manpower/approvals',
+        title: 'Team approvals · Induction Records',
+        data: { help: 'manpower.approvals' },
+        canMatch: [permissionGuard('manpower.approve')],
+        loadComponent: () =>
+          import('./features/manpower/approvals.page').then((m) => m.TeamApprovalsPage),
+      },
+      {
+        path: 'manpower/problems',
+        title: 'Attendance issues · Induction Records',
+        data: { help: 'manpower.problems' },
+        canMatch: [permissionGuard('manpower.correct')],
+        loadComponent: () =>
+          import('./features/manpower/problems.page').then((m) => m.AttendanceProblemsPage),
       },
       {
         path: 'attendance/other-site',

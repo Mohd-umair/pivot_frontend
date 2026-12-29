@@ -11,6 +11,8 @@ export abstract class TeamGateway {
   abstract day(project: string, date: string): Observable<TeamDay>;
   /** Adds people, or changes the zone and category of those already in the team. */
   abstract choose(choice: TeamChoice): Observable<TeamResult>;
+  /** Sends the day to the engineer; it cannot be changed after that. */
+  abstract send(project: string, date: string): Observable<void>;
   abstract remove(
     project: string,
     date: string,
@@ -45,6 +47,12 @@ export class HttpTeamGateway extends TeamGateway {
     return this.http
       .post<Envelope<TeamResult>>(this.url.to('manpower/team'), choice)
       .pipe(map((r) => r.data));
+  }
+
+  send(project: string, date: string): Observable<void> {
+    return this.http
+      .post<unknown>(this.url.to('manpower/team/send'), { project, date })
+      .pipe(map(() => undefined));
   }
 
   remove(

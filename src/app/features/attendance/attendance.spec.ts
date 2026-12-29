@@ -193,6 +193,7 @@ describe('DailyAttendancePage', () => {
     out_device: 'Gate',
     from_erp: null,
     other_out: null,
+    correction: null,
     incomplete: false,
     waiting_for_erp: false,
   };

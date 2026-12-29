@@ -95,6 +95,7 @@ import {
             <mat-option value="incomplete">Missing out punch</mat-option>
             <mat-option value="erp">Filled from ERP</mat-option>
             <mat-option value="out_differs">Different out in ERP</mat-option>
+            <mat-option value="corrected">Entered by hand</mat-option>
             <mat-option value="night">Night shift</mat-option>
           </mat-select>
         </mat-form-field>
@@ -239,6 +240,11 @@ import {
                   </td>
                   <td class="nowrap">
                     {{ hours(r.minutes) }}
+                    @if (r.correction; as c) {
+                      <div class="muted small by-hand">
+                        Entered by hand: {{ c.reason }} ({{ c.by }})
+                      </div>
+                    }
                     @if (r.other_out; as other) {
                       <div class="small differs">
                         {{ other.from === 'erp' ? 'ERP' : 'By punch' }}: {{ hours(other.minutes) }}
@@ -275,6 +281,10 @@ import {
       margin: 0 0 12px;
       font-size: 13px;
       color: var(--mat-sys-on-surface-variant);
+    }
+    .by-hand {
+      max-width: 220px;
+      white-space: normal;
     }
     .differs {
       font-weight: 600;
