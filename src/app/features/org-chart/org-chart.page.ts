@@ -346,7 +346,7 @@ export class OrgChartPage {
       parts.push(ids.slice(i, i + PHOTOS_AT_ONCE));
     this.photoRequest = from(parts)
       .pipe(
-        // Without a photo the initials stay, so a failure needs no message.
+        // Without a photo the default drawing stays, so a failure needs no message.
         concatMap((part) =>
           this.gateway.photos(chart.project.id, part).pipe(catchError(() => EMPTY)),
         ),

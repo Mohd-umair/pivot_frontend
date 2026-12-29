@@ -168,7 +168,7 @@ describe('OrgChartPage', () => {
       of(Object.fromEntries(people.slice(0, 1).map((id) => [id, 'data:image/png;base64,AA==']))),
   };
 
-  it('draws a box for everybody, grey on leave, with photo or initials', async () => {
+  it('draws a box for everybody, grey on leave, with photo or default drawing', async () => {
     setup(gateway);
     const { el } = await show(OrgChartPage);
 
@@ -176,7 +176,10 @@ describe('OrgChartPage', () => {
     const grey = el.querySelectorAll('.box.away');
     expect(grey).toHaveLength(1);
     expect(grey[0].textContent).toContain('On leave');
-    expect(el.querySelectorAll('.drawing img')).toHaveLength(1);
+    const photos = [...el.querySelectorAll('.drawing img')].map((i) => i.getAttribute('src'));
+    expect(photos).toHaveLength(6);
+    expect(photos.filter((src) => src?.startsWith('data:'))).toHaveLength(1);
+    expect(photos.filter((src) => src === 'people/default-staff.svg')).toHaveLength(5);
     expect(el.querySelector('.towers')?.textContent).toContain('1 on leave');
     expect(el.querySelector('.towers')?.textContent).not.toContain('Tower 2'); // empty and not in use
     expect(el.querySelector('.waiting')?.textContent).toContain('Not placed yet (1)');

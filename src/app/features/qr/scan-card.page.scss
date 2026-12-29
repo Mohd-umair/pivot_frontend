@@ -80,12 +80,6 @@
   object-fit: cover;
   background: var(--mat-sys-primary-container);
 }
-.person__photo--initials {
-  display: grid;
-  place-items: center;
-  font: 600 40px/1 var(--app-font);
-  color: var(--mat-sys-on-primary-container);
-}
 .person__meta {
   margin: 0;
   color: var(--mat-sys-on-surface-variant);

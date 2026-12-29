@@ -60,13 +60,7 @@
 
       @if (limited(); as l) {
         <section class="person">
-          @if (l.employee.photo; as photo) {
-            <img class="person__photo" [src]="photo" alt="" />
-          } @else {
-            <span class="person__photo person__photo--initials" aria-hidden="true">{{
-              initials(l.employee.full_name)
-            }}</span>
-          }
+          <img class="person__photo" [src]="l.employee.photo || defaultPhoto()" alt="" />
           <h1 class="person__name">{{ l.employee.full_name }}</h1>
           @if (l.employee.project; as p) {
             <p class="person__meta">{{ p.code }} · {{ p.name }}</p>
@@ -86,13 +80,7 @@
 
       @if (card(); as e) {
         <section class="person">
-          @if (e.photo; as photo) {
-            <img class="person__photo" [src]="photo" alt="" />
-          } @else {
-            <span class="person__photo person__photo--initials" aria-hidden="true">{{
-              initials(e.full_name)
-            }}</span>
-          }
+          <img class="person__photo" [src]="e.photo || defaultPhoto()" alt="" />
           <h1 class="person__name">{{ e.full_name }}</h1>
           <p class="person__meta">
             <span class="mono">{{ e.employee_no }}</span>

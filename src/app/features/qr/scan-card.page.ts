@@ -18,6 +18,7 @@ import { RouterLink } from '@angular/router';
 import { switchMap } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
+import { defaultPhoto } from '../../shared/employee/default-photo';
 import { ComplianceStatus, StatusPill } from '../../shared/ui/status-pill';
 import { displayDate, displayDateTime } from '../../shared/util/dates';
 import { QrGateway } from './qr.gateway';
@@ -46,6 +47,7 @@ export class ScanCardPage {
   private readonly gateway = inject(QrGateway);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly auth = inject(AuthService);
+  protected readonly defaultPhoto = defaultPhoto;
 
   /** Route param: the tag code. */
   readonly code = input.required<string>();
@@ -86,13 +88,6 @@ export class ScanCardPage {
 
   protected tel(phone: string): string {
     return `tel:${phone.replace(/[^\d+]/g, '')}`;
-  }
-
-  protected initials(name: string): string {
-    const parts = name.trim().split(/\s+/);
-    return (
-      (parts[0]?.[0] ?? '') + (parts.length > 1 ? (parts.at(-1)?.[0] ?? '') : '')
-    ).toUpperCase();
   }
 
   protected compliance(status: string | null): ComplianceStatus {

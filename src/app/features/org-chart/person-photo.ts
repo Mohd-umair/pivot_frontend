@@ -1,37 +1,27 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { initialsOf } from '../../shared/ui/entity-header';
+import { defaultPhoto } from '../../shared/employee/default-photo';
+import { ContractType } from '../../shared/employee/employee-status';
 
-/** Round photo of a person, or their initials. Without colour while they are on leave. */
+/** Round photo of a person, or the default drawing. Without colour while they are on leave. */
 @Component({
   selector: 'app-person-photo',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { 'aria-hidden': 'true', '[class.away]': 'away()' },
-  template: `
-    @if (photo(); as src) {
-      <img [src]="src" alt="" />
-    } @else {
-      {{ initials() }}
-    }
-  `,
+  template: `<img [src]="shown()" alt="" />`,
   styles: `
     :host {
-      display: grid;
-      place-items: center;
       flex: none;
       width: 44px;
       height: 44px;
       overflow: hidden;
       border-radius: 50%;
-      background: var(--app-nav-bg);
-      color: #fff;
-      font: 600 14px/1 var(--app-font);
     }
     :host(.away) {
-      background: light-dark(#8d9298, #5c6167);
       filter: grayscale(1);
     }
     img {
+      display: block;
       width: 100%;
       height: 100%;
       object-fit: cover;
@@ -39,8 +29,8 @@ import { initialsOf } from '../../shared/ui/entity-header';
   `,
 })
 export class PersonPhoto {
-  readonly name = input.required<string>();
+  readonly contract = input.required<ContractType>();
   readonly photo = input<string | null | undefined>(null);
   readonly away = input(false);
-  protected readonly initials = computed(() => initialsOf(this.name()));
+  protected readonly shown = computed(() => this.photo() || defaultPhoto(this.contract()));
 }

@@ -12,7 +12,11 @@
 }
 
 @if (employee(); as e) {
-  <app-entity-header id="summary" [title]="e.full_name" [photo]="e.photo">
+  <app-entity-header
+    id="summary"
+    [title]="e.full_name"
+    [photo]="e.photo || defaultPhoto(e.contract_type)"
+  >
     <app-employee-status headerBadges [status]="e.status" />
     <span headerMeta class="emp-no">#{{ e.employee_no }}</span>
     <span headerMeta>{{ contractLabels[e.contract_type] }}</span>
