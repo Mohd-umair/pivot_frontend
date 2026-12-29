@@ -20,6 +20,10 @@ import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, Router } from '@angular/router';
 import { debounceTime, distinctUntilChanged, filter, switchMap } from 'rxjs';
 
+import { Project } from '../../core/project/project.models';
+import { Permission } from '../../core/auth/auth.models';
+import { HasPermissionDirective } from '../../core/auth/has-permission.directive';
+import { AuthService } from '../../core/auth/auth.service';
 import { ProjectContextService } from '../../core/project/project-context.service';
 import { apiErrorMessage } from '../../shared/http/api-error';
 import { confirmAction } from '../../shared/ui/confirm.dialog';
@@ -43,14 +47,15 @@ import {
 } from './supplier-workers-import.dialog';
 
 /**
- * Supplier workers (/manpower/supplier-workers, manpower.manage): add, change,
- * delete, or upload a list. `?add=<punch number>&project=<id>` (from Daily
+ * Supplier workers (/manpower/supplier-workers, manpower.supplier-workers.view):
+ * add, change, delete, or upload a list. `?add=<punch number>&project=<id>` (from Daily
  * attendance) opens the form with that number filled in.
  */
 @Component({
   selector: 'app-supplier-workers-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    HasPermissionDirective,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
@@ -64,11 +69,21 @@ import {
   ],
   template: `
     <app-page-header title="Supplier workers" [subtitle]="subtitle()">
-      <button mat-stroked-button type="button" (click)="upload()">
+      <button
+        *appHasPermission="'manpower.supplier-workers.import'"
+        mat-stroked-button
+        type="button"
+        (click)="upload()"
+      >
         <mat-icon>upload_file</mat-icon>
         Upload Excel
       </button>
-      <button mat-flat-button type="button" (click)="edit()">
+      <button
+        *appHasPermission="'manpower.supplier-workers.add'"
+        mat-flat-button
+        type="button"
+        (click)="edit()"
+      >
         <mat-icon>add</mat-icon>
         Add worker
       </button>
@@ -123,11 +138,7 @@ import {
       }
       @if (!loading() && rows().length === 0) {
         <p class="empty">
-          {{
-            hasFilters()
-              ? 'No supplier worker matches.'
-              : 'No supplier workers yet. Click Add worker, or Upload Excel for a whole list.'
-          }}
+          {{ hasFilters() ? 'No supplier worker matches.' : 'No supplier workers yet.' }}
         </p>
       } @else {
         <div class="table-wrap">
@@ -162,6 +173,7 @@ import {
                   </td>
                   <td class="actions">
                     <button
+                      *appHasPermission="'manpower.supplier-workers.edit'; project: w.project.id"
                       mat-icon-button
                       type="button"
                       (click)="edit(w)"
@@ -170,6 +182,7 @@ import {
                       <mat-icon>edit</mat-icon>
                     </button>
                     <button
+                      *appHasPermission="'manpower.supplier-workers.delete'; project: w.project.id"
                       mat-icon-button
                       type="button"
                       (click)="remove(w)"
@@ -204,6 +217,7 @@ import {
 })
 export class SupplierWorkersPage {
   private readonly gateway = inject(ManpowerGateway);
+  private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
   private readonly toast = inject(Toast);
   private readonly context = inject(ProjectContextService);
@@ -291,7 +305,17 @@ export class SupplierWorkersPage {
   ): void {
     this.dialog
       .open<SupplierWorkerDialog, SupplierWorkerDialogData, SupplierWorker>(SupplierWorkerDialog, {
-        data: { worker, options: this.options(), project, punchNo },
+        data: {
+          worker,
+          options: {
+            ...this.options(),
+            projects: this.projectsFor(
+              worker ? 'manpower.supplier-workers.edit' : 'manpower.supplier-workers.add',
+            ),
+          },
+          project,
+          punchNo,
+        },
       })
       .afterClosed()
       .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
@@ -305,7 +329,12 @@ export class SupplierWorkersPage {
     this.dialog
       .open<SupplierWorkersImportDialog, SupplierWorkersImportData, SupplierWorkerImport>(
         SupplierWorkersImportDialog,
-        { data: { projects: this.options().projects, project: this.context.selectedId() } },
+        {
+          data: {
+            projects: this.projectsFor('manpower.supplier-workers.import'),
+            project: this.context.selectedId(),
+          },
+        },
       )
       .afterClosed()
       .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
@@ -335,6 +364,10 @@ export class SupplierWorkersPage {
         error: (err: unknown) =>
           this.toast.error(apiErrorMessage(err, 'Could not delete the worker.')),
       });
+  }
+
+  private projectsFor(permission: Permission): readonly Project[] {
+    return this.options().projects.filter((p) => this.auth.can(permission, p.id));
   }
 
   protected onPage(e: PageEvent): void {
@@ -367,6 +400,7 @@ export class SupplierWorkersPage {
     if (!punchNo) return;
     // Out of the address, so a page refresh does not open the form again.
     void this.router.navigate([], { relativeTo: this.route, replaceUrl: true });
+    if (!this.auth.can('manpower.supplier-workers.add')) return;
     this.edit(null, query.get('project') ?? this.context.selectedId(), punchNo);
   }
 }

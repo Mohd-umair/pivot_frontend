@@ -43,8 +43,6 @@ export interface MonthRecord extends OwnAndSupplier {
 
 export interface MonthOptions {
   readonly projects: readonly Project[];
-  /** Ids of the projects whose months the user may confirm. */
-  readonly confirm: readonly string[];
 }
 
 /** "2026-12" = "December 2026". */

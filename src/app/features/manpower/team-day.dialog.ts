@@ -1,3 +1,4 @@
+import { AuthService } from '../../core/auth/auth.service';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -131,7 +132,7 @@ const STEP_NAMES: Record<TeamDayStatus, string> = {
     <mat-dialog-actions align="end">
       <button mat-button type="button" mat-dialog-close [disabled]="saving()">Close</button>
       @if (day(); as d) {
-        @if (!d.own && d.status !== 'returned') {
+        @if (canDecide(d)) {
           @if (returning()) {
             <button mat-flat-button type="button" [disabled]="saving()" (click)="decide('return')">
               {{ saving() ? 'Saving…' : 'Send back' }}
@@ -190,6 +191,7 @@ const STEP_NAMES: Record<TeamDayStatus, string> = {
 export class TeamDayDialog {
   private readonly id = inject<string>(MAT_DIALOG_DATA);
   private readonly gateway = inject(ReviewGateway);
+  private readonly auth = inject(AuthService);
   private readonly ref = inject<MatDialogRef<TeamDayDialog, TeamDetail>>(MatDialogRef);
 
   protected readonly label = projectLabel;
@@ -213,6 +215,12 @@ export class TeamDayDialog {
       next: (d) => this.day.set(d),
       error: (err: unknown) => this.error.set(apiErrorMessage(err, 'Could not load the team.')),
     });
+  }
+
+  protected canDecide(d: TeamDetail): boolean {
+    return (
+      !d.own && d.status !== 'returned' && this.auth.can('manpower.approvals.approve', d.project.id)
+    );
   }
 
   protected decide(decision: 'approve' | 'return'): void {

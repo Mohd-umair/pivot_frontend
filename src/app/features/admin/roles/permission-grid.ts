@@ -31,13 +31,11 @@ export interface MissingNeed {
   readonly neededBy: readonly string[];
 }
 
-/** Features as rows, actions as columns. Null for a module without features (the old list). */
-export function gridOf(module: PermissionModule): PermissionGrid | null {
-  if (module.features.length === 0) return null;
-
+/** Features as rows, actions as columns. */
+export function gridOf(module: PermissionModule): PermissionGrid {
   const columns = COLUMN_ORDER.flatMap((action) => {
     const first = module.permissions.find((p) => p.action === action);
-    return first ? [{ action, label: first.action_label ?? action }] : [];
+    return first ? [{ action, label: first.action_label }] : [];
   });
   const rows = module.features
     .map((f) => {
@@ -46,7 +44,7 @@ export function gridOf(module: PermissionModule): PermissionGrid | null {
         feature: f.key,
         label: f.label,
         cells: columns.map((c) => permissions.find((p) => p.action === c.action) ?? null),
-        others: permissions.filter((p) => !COLUMN_ORDER.includes(p.action ?? '')),
+        others: permissions.filter((p) => !COLUMN_ORDER.includes(p.action)),
         permissions,
       };
     })
@@ -105,7 +103,7 @@ export function missingNeeds(
       for (const need of p.needs) {
         if (selected.has(need)) continue;
         const by = missing.get(need) ?? new Set<string>();
-        by.add(features.get(p.feature ?? '') ?? p.label);
+        by.add(features.get(p.feature) ?? p.label);
         missing.set(need, by);
       }
     }

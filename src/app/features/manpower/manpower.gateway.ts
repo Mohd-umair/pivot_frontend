@@ -14,7 +14,7 @@ import {
   ZonePayload,
 } from './manpower.models';
 
-/** Zones of a project and workers of labour suppliers (manpower.manage). */
+/** Zones of a project and workers of labour suppliers. */
 export abstract class ManpowerGateway {
   abstract options(): Observable<ManpowerOptions>;
   abstract zones(): Observable<readonly Zone[]>;

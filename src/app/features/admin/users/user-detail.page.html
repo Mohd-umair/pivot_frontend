@@ -53,6 +53,7 @@
       flush
     >
       <button
+        *appHasPermission="'admin.users.assign'"
         cardActions
         mat-stroked-button
         type="button"
@@ -119,6 +120,7 @@
                   </td>
                   <td class="actions">
                     <button
+                      *appHasPermission="'admin.users.assign'"
                       mat-icon-button
                       type="button"
                       [disabled]="isSelf() || busy()"
@@ -129,6 +131,7 @@
                       <mat-icon fontSet="material-symbols-rounded">edit_calendar</mat-icon>
                     </button>
                     <button
+                      *appHasPermission="'admin.users.assign'"
                       mat-icon-button
                       type="button"
                       [disabled]="isSelf() || busy()"
@@ -176,67 +179,75 @@
             <input matInput formControlName="designation" maxlength="255" autocomplete="off" />
             <mat-error appFieldError />
           </mat-form-field>
-          <div class="flex justify-end gap-2">
-            @if (profile.dirty) {
-              <button mat-button type="button" (click)="resetProfile(u)">Cancel</button>
-            }
-            <button mat-flat-button type="submit" [disabled]="!profile.dirty || busy()">
-              Save
-            </button>
-          </div>
-        </form>
-      </app-card>
-
-      <app-card title="Sign-in &amp; security">
-        <div class="security-actions">
-          @if (u.is_locked) {
-            <div class="security-row">
-              <div>
-                <strong>Locked</strong>
-                <p>Too many wrong passwords. It unlocks by itself, or clear it now.</p>
-              </div>
-              <button mat-stroked-button type="button" (click)="unlock()" [disabled]="busy()">
-                Unlock
+          @if (canEdit()) {
+            <div class="flex justify-end gap-2">
+              @if (profile.dirty) {
+                <button mat-button type="button" (click)="resetProfile(u)">Cancel</button>
+              }
+              <button mat-flat-button type="submit" [disabled]="!profile.dirty || busy()">
+                Save
               </button>
             </div>
           }
-          <div class="security-row">
-            <div>
-              <strong>Password</strong>
-              <p>Issue a one-time password and sign them out everywhere.</p>
-            </div>
-            <button
-              mat-stroked-button
-              type="button"
-              (click)="resetPassword()"
-              [disabled]="isSelf() || busy()"
-            >
-              Reset
-            </button>
-          </div>
-          <div class="security-row">
-            <div>
-              <strong>{{ u.is_active ? 'Deactivate' : 'Reactivate' }}</strong>
-              <p>
-                {{
-                  u.is_active
-                    ? 'Block sign-in at once. Roles are kept for later.'
-                    : 'Allow this user to sign in again.'
-                }}
-              </p>
-            </div>
-            <button
-              mat-stroked-button
-              type="button"
-              [class.danger]="u.is_active"
-              (click)="toggleActive()"
-              [disabled]="isSelf() || busy()"
-            >
-              {{ u.is_active ? 'Deactivate' : 'Reactivate' }}
-            </button>
-          </div>
-        </div>
+        </form>
       </app-card>
+
+      @if ((u.is_locked && canUnlock()) || canReset() || canSetStatus()) {
+        <app-card title="Sign-in &amp; security">
+          <div class="security-actions">
+            @if (u.is_locked && canUnlock()) {
+              <div class="security-row">
+                <div>
+                  <strong>Locked</strong>
+                  <p>Too many wrong passwords. It unlocks by itself, or clear it now.</p>
+                </div>
+                <button mat-stroked-button type="button" (click)="unlock()" [disabled]="busy()">
+                  Unlock
+                </button>
+              </div>
+            }
+            @if (canReset()) {
+              <div class="security-row">
+                <div>
+                  <strong>Password</strong>
+                  <p>Issue a one-time password and sign them out everywhere.</p>
+                </div>
+                <button
+                  mat-stroked-button
+                  type="button"
+                  (click)="resetPassword()"
+                  [disabled]="isSelf() || busy()"
+                >
+                  Reset
+                </button>
+              </div>
+            }
+            @if (canSetStatus()) {
+              <div class="security-row">
+                <div>
+                  <strong>{{ u.is_active ? 'Deactivate' : 'Reactivate' }}</strong>
+                  <p>
+                    {{
+                      u.is_active
+                        ? 'Block sign-in at once. Roles are kept for later.'
+                        : 'Allow this user to sign in again.'
+                    }}
+                  </p>
+                </div>
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [class.danger]="u.is_active"
+                  (click)="toggleActive()"
+                  [disabled]="isSelf() || busy()"
+                >
+                  {{ u.is_active ? 'Deactivate' : 'Reactivate' }}
+                </button>
+              </div>
+            }
+          </div>
+        </app-card>
+      }
     </div>
   </div>
 }

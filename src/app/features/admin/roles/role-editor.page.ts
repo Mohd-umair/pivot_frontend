@@ -19,7 +19,6 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router, RouterLink } from '@angular/router';
 import { filter, forkJoin, of } from 'rxjs';
 
@@ -79,7 +78,6 @@ const ROLE_COLOURS = [
     MatInputModule,
     MatProgressBarModule,
     MatSlideToggleModule,
-    MatTooltipModule,
     AlertBanner,
     Breadcrumb,
     Card,
@@ -129,8 +127,15 @@ export class RoleEditorPage {
     { label: 'Roles', link: '/admin/roles' },
     { label: this.isNew() ? 'New role' : (this.role()?.name ?? 'Role') },
   ]);
-  protected readonly canManageUsers = computed(() => this.auth.can('users.manage'));
-  protected readonly readOnly = computed(() => this.role()?.is_system ?? false);
+  protected readonly canManageUsers = computed(() => this.auth.can('admin.users.view'));
+  protected readonly canAdd = computed(() => this.auth.can('admin.roles.add'));
+  protected readonly isSystem = computed(() => this.role()?.is_system ?? false);
+  protected readonly readOnly = computed(
+    () => this.isSystem() || !(this.isNew() ? this.canAdd() : this.auth.can('admin.roles.edit')),
+  );
+  protected readonly canDelete = computed(
+    () => !this.isNew() && !this.isSystem() && this.auth.can('admin.roles.delete'),
+  );
   private readonly held = computed(() => new Set(this.auth.user()?.permissions.company_wide ?? []));
   protected readonly totalPermissions = computed(() =>
     this.catalog().reduce((n, m) => n + m.permissions.length, 0),
@@ -171,10 +176,6 @@ export class RoleEditorPage {
   }
 
   /* ---------- permission matrix ---------- */
-
-  protected isChecked(key: Permission): boolean {
-    return this.selected().has(key);
-  }
 
   /** Removing is always allowed; adding needs the permission company-wide. */
   protected canToggle(key: Permission): boolean {
@@ -341,7 +342,7 @@ export class RoleEditorPage {
       colour: role?.colour ?? '#257DE0',
       is_active: role?.is_active ?? true,
     });
-    if (role?.is_system) this.form.disable();
+    if (this.readOnly()) this.form.disable();
     else this.form.enable();
   }
 

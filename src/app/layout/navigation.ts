@@ -1,4 +1,5 @@
 import { Permission } from '../core/auth/auth.models';
+import { AuthService } from '../core/auth/auth.service';
 import { MenuNode, hasRoute } from '../core/menu/menu.models';
 
 export interface NavItem {
@@ -18,10 +19,23 @@ export interface NavSection {
   readonly items: readonly NavItem[];
 }
 
+/** Each opens one of the admin pages. */
+export const ADMIN_PERMISSIONS: readonly Permission[] = [
+  'admin.users.view',
+  'admin.roles.view',
+  'admin.projects.view',
+  'admin.settings.view',
+  'admin.alert-rules.view',
+  'admin.menu.view',
+  'admin.audit.view',
+  'admin.erp.view',
+  'attendance.devices.view',
+];
+
 /**
- * Static menu, now used ONLY by the role editor's "what this role will see"
- * preview. The real sidebar comes from the database (GET /me/menu, see
- * core/menu/menu.service.ts).
+ * Static menu, used by the role editor's "what this role will see" preview and
+ * to choose the first page after sign-in. The real sidebar comes from the
+ * database (GET /me/menu, see core/menu/menu.service.ts).
  */
 export const NAVIGATION: readonly NavSection[] = [
   {
@@ -47,13 +61,13 @@ export const NAVIGATION: readonly NavSection[] = [
         label: 'Daily attendance',
         icon: 'event_available',
         route: '/attendance/daily',
-        permissions: ['manpower.view'],
+        permissions: ['attendance.daily.view'],
       },
       {
         label: 'At another site',
         icon: 'wrong_location',
         route: '/attendance/other-site',
-        permissions: ['attendance.view'],
+        permissions: ['attendance.other-site.view'],
         followsMenu: true,
         companyWide: true,
       },
@@ -61,56 +75,56 @@ export const NAVIGATION: readonly NavSection[] = [
         label: 'Transfer requests',
         icon: 'move_location',
         route: '/attendance/transfers',
-        permissions: ['transfers.approve'],
+        permissions: ['attendance.transfer-requests.view'],
         followsMenu: true,
       },
       {
         label: 'Supplier workers',
         icon: 'group_add',
         route: '/manpower/supplier-workers',
-        permissions: ['manpower.manage'],
+        permissions: ['manpower.supplier-workers.view'],
       },
       {
         label: 'Project zones',
         icon: 'grid_view',
         route: '/manpower/zones',
-        permissions: ['manpower.manage'],
+        permissions: ['manpower.zones.view'],
       },
       {
         label: 'My team',
         icon: 'groups',
         route: '/manpower/team',
-        permissions: ['manpower.team'],
+        permissions: ['manpower.team.view'],
       },
       {
         label: 'Team approvals',
         icon: 'fact_check',
         route: '/manpower/approvals',
-        permissions: ['manpower.approve'],
+        permissions: ['manpower.approvals.view'],
       },
       {
         label: 'Attendance issues',
         icon: 'rule',
         route: '/manpower/problems',
-        permissions: ['manpower.correct'],
+        permissions: ['manpower.issues.view'],
       },
       {
         label: 'Manpower report',
         icon: 'summarize',
         route: '/manpower/report',
-        permissions: ['manpower.view'],
+        permissions: ['manpower.report.view'],
       },
       {
         label: 'Timesheets',
         icon: 'compare_arrows',
         route: '/manpower/timesheets',
-        permissions: ['manpower.view'],
+        permissions: ['manpower.timesheets.view'],
       },
       {
         label: 'Monthly record',
         icon: 'calendar_month',
         route: '/manpower/month',
-        permissions: ['manpower.view'],
+        permissions: ['manpower.month.view'],
       },
     ],
   },
@@ -242,15 +256,7 @@ export const NAVIGATION: readonly NavSection[] = [
         label: 'Admin',
         icon: 'admin_panel_settings',
         route: '/admin',
-        permissions: [
-          'users.manage',
-          'roles.manage',
-          'settings.manage',
-          'menu.manage',
-          'audit.view',
-          'erp.sync',
-          'attendance.devices',
-        ],
+        permissions: ADMIN_PERMISSIONS,
       },
     ],
   },
@@ -262,4 +268,25 @@ export function navigationInMenu(menu: readonly MenuNode[]): readonly NavSection
     ...s,
     items: s.items.filter((i) => !i.followsMenu || hasRoute(menu, i.route)),
   }));
+}
+
+/** Without a dashboard, a foreman, engineer, timekeeper or project head starts on their own page. */
+const START_FIRST = [
+  '/dashboard',
+  '/manpower/team',
+  '/manpower/approvals',
+  '/manpower/problems',
+  '/manpower/report',
+];
+
+/**
+ * Where the user lands after sign-in: the first page of the menu they may open.
+ * A page whose sidebar link can be hidden comes last.
+ */
+export function firstPage(auth: Pick<AuthService, 'can' | 'canCompanyWide'>): string {
+  const open = NAVIGATION.flatMap((s) => s.items).filter((i) =>
+    i.permissions.some((p) => (i.companyWide ? auth.canCompanyWide(p) : auth.can(p))),
+  );
+  const start = START_FIRST.find((r) => open.some((i) => i.route === r));
+  return start ?? (open.find((i) => !i.followsMenu) ?? open[0])?.route ?? '/forbidden';
 }

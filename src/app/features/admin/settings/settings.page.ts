@@ -18,6 +18,8 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { filter } from 'rxjs';
 
+import { HasPermissionDirective } from '../../../core/auth/has-permission.directive';
+import { AuthService } from '../../../core/auth/auth.service';
 import { apiErrorMessage } from '../../../shared/http/api-error';
 import { confirmAction } from '../../../shared/ui/confirm.dialog';
 import { PageHeader } from '../../../shared/ui/page-header';
@@ -34,6 +36,7 @@ import { AlertRule, AlertRuleOptions, SettingItem } from './settings.models';
   selector: 'app-settings-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    HasPermissionDirective,
     FormsModule,
     MatButtonModule,
     MatFormFieldModule,
@@ -57,138 +60,159 @@ import { AlertRule, AlertRuleOptions, SettingItem } from './settings.models';
       </div>
     }
 
-    <section class="panel" aria-labelledby="general-title">
-      <h2 id="general-title" class="panel__title">Limits</h2>
-      <p class="panel__subtitle">The line next to each number says where it is used.</p>
-      <form class="settings" (ngSubmit)="saveSettings()">
-        @for (s of settings(); track s.key) {
-          <div class="setting">
-            <mat-form-field subscriptSizing="dynamic">
-              <mat-label>{{ s.label }}</mat-label>
-              <input
-                matInput
-                [type]="s.type === 'integer' ? 'number' : 'text'"
-                [name]="s.key"
-                [ngModel]="draft()[s.key]"
-                (ngModelChange)="setDraft(s.key, $event)"
-                required
-              />
-            </mat-form-field>
-            <p class="muted setting__help">
-              {{ s.description }}
-              <span class="setting__default">Default {{ s.default }}.</span>
+    @if (canSeeSettings) {
+      <section class="panel" aria-labelledby="general-title">
+        <h2 id="general-title" class="panel__title">Limits</h2>
+        <p class="panel__subtitle">The line next to each number says where it is used.</p>
+        <form class="settings" (ngSubmit)="saveSettings()">
+          @for (s of settings(); track s.key) {
+            <div class="setting">
+              <mat-form-field subscriptSizing="dynamic">
+                <mat-label>{{ s.label }}</mat-label>
+                <input
+                  matInput
+                  [type]="s.type === 'integer' ? 'number' : 'text'"
+                  [name]="s.key"
+                  [ngModel]="draft()[s.key]"
+                  (ngModelChange)="setDraft(s.key, $event)"
+                  [disabled]="!canEditSettings()"
+                  required
+                />
+              </mat-form-field>
+              <p class="muted setting__help">
+                {{ s.description }}
+                <span class="setting__default">Default {{ s.default }}.</span>
+              </p>
+            </div>
+          }
+          @if (canEditSettings()) {
+            <div>
+              <button mat-flat-button type="submit" [disabled]="!dirty() || savingSettings()">
+                Save settings
+              </button>
+            </div>
+          }
+        </form>
+      </section>
+    }
+
+    @if (canSeeRules) {
+      <section class="panel panel--flush" aria-labelledby="rules-title">
+        <div class="panel__header rules-head">
+          <div>
+            <h2 id="rules-title" class="panel__title">Alert rules</h2>
+            <p class="panel__subtitle">
+              Emailed every morning at 07:00 (Dubai): one digest per project to people holding a
+              role on that project, one all-projects digest to people holding it on all projects.
             </p>
           </div>
-        }
-        <div>
-          <button mat-flat-button type="submit" [disabled]="!dirty() || savingSettings()">
-            Save settings
-          </button>
+          <div class="rules-actions">
+            <button mat-stroked-button type="button" [disabled]="!options()" (click)="preview()">
+              <mat-icon>visibility</mat-icon>
+              Preview today
+            </button>
+            <button
+              *appHasPermission="'admin.alert-rules.add'"
+              mat-flat-button
+              type="button"
+              [disabled]="!options()"
+              (click)="edit()"
+            >
+              <mat-icon>add</mat-icon>
+              New rule
+            </button>
+          </div>
         </div>
-      </form>
-    </section>
-
-    <section class="panel panel--flush" aria-labelledby="rules-title">
-      <div class="panel__header rules-head">
-        <div>
-          <h2 id="rules-title" class="panel__title">Alert rules</h2>
-          <p class="panel__subtitle">
-            Emailed every morning at 07:00 (Dubai): one digest per project to people holding a role
-            on that project, one all-projects digest to people holding it on all projects.
-          </p>
+        <div style="min-height: 4px">
+          @if (loading()) {
+            <mat-progress-bar mode="indeterminate" aria-label="Loading alert rules" />
+          }
         </div>
-        <div class="rules-actions">
-          <button mat-stroked-button type="button" [disabled]="!options()" (click)="preview()">
-            <mat-icon>visibility</mat-icon>
-            Preview today
-          </button>
-          <button mat-flat-button type="button" [disabled]="!options()" (click)="edit()">
-            <mat-icon>add</mat-icon>
-            New rule
-          </button>
-        </div>
-      </div>
-      <div style="min-height: 4px">
-        @if (loading()) {
-          <mat-progress-bar mode="indeterminate" aria-label="Loading alert rules" />
-        }
-      </div>
-      @if (!loading() && rules().length === 0) {
-        <p class="empty">No alert rules. Nobody receives alert emails.</p>
-      } @else if (rules().length > 0) {
-        <div class="table-wrap">
-          <table class="data-table">
-            <caption class="sr-only">
-              Alert rules
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">Alert</th>
-                <th scope="col">Window</th>
-                <th scope="col">Sent to</th>
-                <th scope="col">Channel</th>
-                <th scope="col">Status</th>
-                <th scope="col" class="actions"><span class="sr-only">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (r of rules(); track r.id) {
-                <tr class="clickable" (click)="edit(r)">
-                  <td>{{ r.event_label }}</td>
-                  <td>{{ usesDays(r) ? r.days_before + ' days ahead' : 'Any time overdue' }}</td>
-                  <td>
-                    <span class="roles">
-                      @for (role of r.recipients; track role.id) {
-                        <span class="role" [class.role--off]="!role.is_active">
-                          <span
-                            class="dot"
-                            [style.background]="role.colour"
-                            aria-hidden="true"
-                          ></span>
-                          {{ role.name }}
-                        </span>
-                      }
-                    </span>
-                  </td>
-                  <td>{{ r.channel_label }}</td>
-                  <td>
-                    @if (r.is_active) {
-                      <app-badge label="Active" icon="check_circle" tone="valid" />
-                    } @else {
-                      <app-badge label="Paused" icon="pause_circle" tone="missing" />
-                    }
-                  </td>
-                  <td class="actions" (click)="$event.stopPropagation()">
-                    <button
-                      mat-icon-button
-                      type="button"
-                      [matMenuTriggerFor]="menu"
-                      [attr.aria-label]="'Actions for ' + r.event_label"
-                    >
-                      <mat-icon>more_vert</mat-icon>
-                    </button>
-                    <mat-menu #menu="matMenu" xPosition="before">
-                      <button mat-menu-item type="button" (click)="edit(r)">
-                        <mat-icon>edit</mat-icon>
-                        Edit
-                      </button>
-                      <button mat-menu-item type="button" (click)="toggle(r)">
-                        <mat-icon>{{ r.is_active ? 'pause_circle' : 'play_circle' }}</mat-icon>
-                        {{ r.is_active ? 'Pause' : 'Activate' }}
-                      </button>
-                      <button mat-menu-item type="button" (click)="remove(r)">
-                        <mat-icon>delete</mat-icon>
-                        Delete
-                      </button>
-                    </mat-menu>
-                  </td>
+        @if (!loading() && rules().length === 0) {
+          <p class="empty">No alert rules. Nobody receives alert emails.</p>
+        } @else if (rules().length > 0) {
+          <div class="table-wrap">
+            <table class="data-table">
+              <caption class="sr-only">
+                Alert rules
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Alert</th>
+                  <th scope="col">Window</th>
+                  <th scope="col">Sent to</th>
+                  <th scope="col">Channel</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" class="actions"><span class="sr-only">Actions</span></th>
                 </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      }
-    </section>
+              </thead>
+              <tbody>
+                @for (r of rules(); track r.id) {
+                  <tr [class.clickable]="canEditRules()" (click)="canEditRules() && edit(r)">
+                    <td>{{ r.event_label }}</td>
+                    <td>{{ usesDays(r) ? r.days_before + ' days ahead' : 'Any time overdue' }}</td>
+                    <td>
+                      <span class="roles">
+                        @for (role of r.recipients; track role.id) {
+                          <span class="role" [class.role--off]="!role.is_active">
+                            <span
+                              class="dot"
+                              [style.background]="role.colour"
+                              aria-hidden="true"
+                            ></span>
+                            {{ role.name }}
+                          </span>
+                        }
+                      </span>
+                    </td>
+                    <td>{{ r.channel_label }}</td>
+                    <td>
+                      @if (r.is_active) {
+                        <app-badge label="Active" icon="check_circle" tone="valid" />
+                      } @else {
+                        <app-badge label="Paused" icon="pause_circle" tone="missing" />
+                      }
+                    </td>
+                    <td class="actions" (click)="$event.stopPropagation()">
+                      @if (canEditRules() || canDeleteRules()) {
+                        <button
+                          mat-icon-button
+                          type="button"
+                          [matMenuTriggerFor]="menu"
+                          [attr.aria-label]="'Actions for ' + r.event_label"
+                        >
+                          <mat-icon>more_vert</mat-icon>
+                        </button>
+                        <mat-menu #menu="matMenu" xPosition="before">
+                          @if (canEditRules()) {
+                            <button mat-menu-item type="button" (click)="edit(r)">
+                              <mat-icon>edit</mat-icon>
+                              Edit
+                            </button>
+                            <button mat-menu-item type="button" (click)="toggle(r)">
+                              <mat-icon>{{
+                                r.is_active ? 'pause_circle' : 'play_circle'
+                              }}</mat-icon>
+                              {{ r.is_active ? 'Pause' : 'Activate' }}
+                            </button>
+                          }
+                          @if (canDeleteRules()) {
+                            <button mat-menu-item type="button" (click)="remove(r)">
+                              <mat-icon>delete</mat-icon>
+                              Delete
+                            </button>
+                          }
+                        </mat-menu>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
   `,
   styleUrl: '../admin.scss',
   styles: `
@@ -262,9 +286,17 @@ import { AlertRule, AlertRuleOptions, SettingItem } from './settings.models';
 })
 export class SettingsPage {
   private readonly gateway = inject(SettingsGateway);
+  private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
+
+  /** The page opens with either; only that part is shown and loaded. */
+  protected readonly canSeeSettings = this.auth.can('admin.settings.view');
+  protected readonly canSeeRules = this.auth.can('admin.alert-rules.view');
+  protected readonly canEditSettings = computed(() => this.auth.can('admin.settings.edit'));
+  protected readonly canEditRules = computed(() => this.auth.can('admin.alert-rules.edit'));
+  protected readonly canDeleteRules = computed(() => this.auth.can('admin.alert-rules.delete'));
 
   protected readonly settings = signal<readonly SettingItem[]>([]);
   protected readonly draft = signal<Record<string, number | string>>({});
@@ -279,14 +311,16 @@ export class SettingsPage {
   protected readonly error = signal<string | null>(null);
 
   constructor() {
-    this.gateway
-      .settings()
-      .pipe(takeUntilDestroyed())
-      .subscribe({
-        next: (items) => this.showSettings(items),
-        error: (err: unknown) => this.error.set(apiErrorMessage(err, 'Could not load settings.')),
-      });
-    this.loadRules();
+    if (this.canSeeSettings) {
+      this.gateway
+        .settings()
+        .pipe(takeUntilDestroyed())
+        .subscribe({
+          next: (items) => this.showSettings(items),
+          error: (err: unknown) => this.error.set(apiErrorMessage(err, 'Could not load settings.')),
+        });
+    }
+    if (this.canSeeRules) this.loadRules();
   }
 
   protected setDraft(key: string, value: number | string): void {

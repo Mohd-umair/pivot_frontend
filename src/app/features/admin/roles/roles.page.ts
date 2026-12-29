@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -9,6 +16,8 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router, RouterLink } from '@angular/router';
 import { filter } from 'rxjs';
 
+import { HasPermissionDirective } from '../../../core/auth/has-permission.directive';
+import { AuthService } from '../../../core/auth/auth.service';
 import { apiErrorMessage } from '../../../shared/http/api-error';
 import { confirmAction } from '../../../shared/ui/confirm.dialog';
 import { PageHeader } from '../../../shared/ui/page-header';
@@ -21,6 +30,7 @@ import { CloneRoleData, CloneRoleDialog } from './clone-role.dialog';
   selector: 'app-roles-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    HasPermissionDirective,
     RouterLink,
     MatButtonModule,
     MatIconModule,
@@ -34,7 +44,7 @@ import { CloneRoleData, CloneRoleDialog } from './clone-role.dialog';
       title="Roles & permissions"
       subtitle="A role is a named set of permissions. Grant roles to users on the Users tab."
     >
-      <a mat-flat-button routerLink="/admin/roles/new">
+      <a *appHasPermission="'admin.roles.add'" mat-flat-button routerLink="/admin/roles/new">
         <mat-icon fontSet="material-symbols-rounded">add</mat-icon>
         New role
       </a>
@@ -115,21 +125,25 @@ import { CloneRoleData, CloneRoleDialog } from './clone-role.dialog';
                     <mat-menu #menu="matMenu" xPosition="before">
                       <button mat-menu-item type="button" (click)="open(r)">
                         <mat-icon fontSet="material-symbols-rounded">{{
-                          r.is_system ? 'visibility' : 'edit'
+                          canEdit(r) ? 'edit' : 'visibility'
                         }}</mat-icon>
-                        {{ r.is_system ? 'View' : 'Edit' }}
+                        {{ canEdit(r) ? 'Edit' : 'View' }}
                       </button>
-                      <button mat-menu-item type="button" (click)="clone(r)">
-                        <mat-icon fontSet="material-symbols-rounded">content_copy</mat-icon>
-                        Clone
-                      </button>
-                      @if (!r.is_system) {
+                      @if (canAdd()) {
+                        <button mat-menu-item type="button" (click)="clone(r)">
+                          <mat-icon fontSet="material-symbols-rounded">content_copy</mat-icon>
+                          Clone
+                        </button>
+                      }
+                      @if (canEdit(r)) {
                         <button mat-menu-item type="button" (click)="toggleActive(r)">
                           <mat-icon fontSet="material-symbols-rounded">{{
                             r.is_active ? 'block' : 'check_circle'
                           }}</mat-icon>
                           {{ r.is_active ? 'Deactivate' : 'Activate' }}
                         </button>
+                      }
+                      @if (canDelete(r)) {
                         <button mat-menu-item type="button" (click)="remove(r)">
                           <mat-icon fontSet="material-symbols-rounded">delete</mat-icon>
                           Delete
@@ -166,6 +180,7 @@ import { CloneRoleData, CloneRoleDialog } from './clone-role.dialog';
 })
 export class RolesPage {
   private readonly gateway = inject(RolesGateway);
+  private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
@@ -176,8 +191,18 @@ export class RolesPage {
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
 
+  protected readonly canAdd = computed(() => this.auth.can('admin.roles.add'));
+
   constructor() {
     this.load();
+  }
+
+  protected canEdit(role: Role): boolean {
+    return !role.is_system && this.auth.can('admin.roles.edit');
+  }
+
+  protected canDelete(role: Role): boolean {
+    return !role.is_system && this.auth.can('admin.roles.delete');
   }
 
   protected open(role: Role): void {

@@ -2,11 +2,23 @@
   title="Menu"
   subtitle="Sidebar items for everyone. Each user only sees the items their permissions allow."
 >
-  <button mat-stroked-button type="button" [disabled]="loading()" (click)="addSection()">
+  <button
+    *appHasPermission="'admin.menu.add'"
+    mat-stroked-button
+    type="button"
+    [disabled]="loading()"
+    (click)="addSection()"
+  >
     <mat-icon>title</mat-icon>
     Add section
   </button>
-  <button mat-flat-button type="button" [disabled]="loading()" (click)="addChild()">
+  <button
+    *appHasPermission="'admin.menu.add'"
+    mat-flat-button
+    type="button"
+    [disabled]="loading()"
+    (click)="addChild()"
+  >
     <mat-icon>add</mat-icon>
     {{ selected() && isContainer(selected()!) ? 'Add child' : 'Add item' }}
   </button>
@@ -23,10 +35,12 @@
   <section class="panel panel--flush tree-panel" aria-labelledby="tree-title">
     <div class="panel__header tree-head">
       <h2 id="tree-title" class="panel__title">Menu tree</h2>
-      <p class="panel__subtitle">
-        Drag <mat-icon inline aria-hidden="true">drag_indicator</mat-icon> to reorder or move an
-        item into another section or group. Click an item to edit it.
-      </p>
+      @if (canEdit()) {
+        <p class="panel__subtitle">
+          Drag <mat-icon inline aria-hidden="true">drag_indicator</mat-icon> to reorder or move an
+          item into another section or group. Click an item to edit it.
+        </p>
+      }
     </div>
     <div class="bar">
       @if (loading() || busy()) {
@@ -44,7 +58,7 @@
         [cdkDropListData]="parentId"
         [cdkDropListConnectedTo]="listIds()"
         [cdkDropListEnterPredicate]="canEnter"
-        [cdkDropListDisabled]="busy()"
+        [cdkDropListDisabled]="busy() || !canEdit()"
         (cdkDropListDropped)="dropped($event)"
         (cdkDropListEntered)="listEntered()"
       >
@@ -62,7 +76,9 @@
               [class.row--inactive]="!node.is_active"
               [class.row--section]="node.type === 'section'"
             >
-              <mat-icon class="handle" cdkDragHandle aria-hidden="true">drag_indicator</mat-icon>
+              @if (canEdit()) {
+                <mat-icon class="handle" cdkDragHandle aria-hidden="true">drag_indicator</mat-icon>
+              }
               <button type="button" class="row__main" (click)="select(node)">
                 <mat-icon class="row__icon" aria-hidden="true">{{ iconFor(node) }}</mat-icon>
                 <span class="row__label">{{ node.label }}</span>
@@ -77,26 +93,28 @@
                   }
                 </span>
               </button>
-              <span class="row__actions">
-                <button
-                  mat-icon-button
-                  type="button"
-                  [disabled]="busy() || !canMove(node, -1)"
-                  [attr.aria-label]="'Move ' + node.label + ' up'"
-                  (click)="move(node, -1)"
-                >
-                  <mat-icon>arrow_upward</mat-icon>
-                </button>
-                <button
-                  mat-icon-button
-                  type="button"
-                  [disabled]="busy() || !canMove(node, 1)"
-                  [attr.aria-label]="'Move ' + node.label + ' down'"
-                  (click)="move(node, 1)"
-                >
-                  <mat-icon>arrow_downward</mat-icon>
-                </button>
-              </span>
+              @if (canEdit()) {
+                <span class="row__actions">
+                  <button
+                    mat-icon-button
+                    type="button"
+                    [disabled]="busy() || !canMove(node, -1)"
+                    [attr.aria-label]="'Move ' + node.label + ' up'"
+                    (click)="move(node, -1)"
+                  >
+                    <mat-icon>arrow_upward</mat-icon>
+                  </button>
+                  <button
+                    mat-icon-button
+                    type="button"
+                    [disabled]="busy() || !canMove(node, 1)"
+                    [attr.aria-label]="'Move ' + node.label + ' down'"
+                    (click)="move(node, 1)"
+                  >
+                    <mat-icon>arrow_downward</mat-icon>
+                  </button>
+                </span>
+              }
             </div>
             <div *cdkDragPlaceholder class="drop-placeholder"></div>
             @if (isContainer(node)) {
@@ -114,7 +132,7 @@
 
     @if (!loading()) {
       @if (tree().length === 0) {
-        <p class="empty">The menu is empty. Add a section or an item to start.</p>
+        <p class="empty">The menu is empty.</p>
       }
       <ng-container *ngTemplateOutlet="list; context: { $implicit: tree(), parentId: null }" />
     }
@@ -122,11 +140,15 @@
 
   <section class="panel form-panel" aria-labelledby="form-title">
     @if (selectedId() === null) {
-      <h2 id="form-title" class="panel__title">Edit item</h2>
-      <p class="muted">Choose an item in the tree, or add a new one.</p>
+      <h2 id="form-title" class="panel__title">Menu item</h2>
+      <p class="muted">Choose an item in the tree.</p>
     } @else {
       <h2 id="form-title" class="panel__title">
-        {{ selectedId() === 'new' ? 'New menu item' : 'Edit "' + (selected()?.label ?? '') + '"' }}
+        {{
+          selectedId() === 'new'
+            ? 'New menu item'
+            : (canEdit() ? 'Edit ' : '') + '"' + (selected()?.label ?? '') + '"'
+        }}
       </h2>
 
       @if (formError(); as message) {
@@ -258,6 +280,7 @@
         <div class="form__actions">
           @if (selected(); as node) {
             <button
+              *appHasPermission="'admin.menu.delete'"
               mat-button
               type="button"
               class="danger"
@@ -269,10 +292,12 @@
             </button>
           }
           <span class="spacer"></span>
-          <button mat-button type="button" [disabled]="busy()" (click)="cancel()">Cancel</button>
-          <button mat-flat-button type="submit" [disabled]="busy()">
-            {{ selectedId() === 'new' ? 'Add' : 'Save' }}
-          </button>
+          @if (form.enabled) {
+            <button mat-button type="button" [disabled]="busy()" (click)="cancel()">Cancel</button>
+            <button mat-flat-button type="submit" [disabled]="busy()">
+              {{ selectedId() === 'new' ? 'Add' : 'Save' }}
+            </button>
+          }
         </div>
       </form>
     }
@@ -307,7 +332,13 @@
               <td>{{ t.parent_label ?? 'Top level' }}</td>
               <td class="capitalize">{{ t.type }}</td>
               <td class="actions">
-                <button mat-button type="button" [disabled]="busy()" (click)="restore(t)">
+                <button
+                  *appHasPermission="'admin.menu.add'"
+                  mat-button
+                  type="button"
+                  [disabled]="busy()"
+                  (click)="restore(t)"
+                >
                   <mat-icon>restore</mat-icon>
                   Restore
                 </button>

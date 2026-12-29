@@ -18,6 +18,8 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { filter, finalize } from 'rxjs';
 
+import { Permission } from '../../core/auth/auth.models';
+import { AuthService } from '../../core/auth/auth.service';
 import { ProjectContextService } from '../../core/project/project-context.service';
 import { apiErrorMessage } from '../../shared/http/api-error';
 import { CountCard, CountCards } from '../../shared/ui/count-cards';
@@ -64,7 +66,7 @@ const STEP = 50;
       title="Supplier timesheets"
       subtitle="The hours the suppliers wrote, next to the punches"
     >
-      @if (canChange()) {
+      @if (canUpload()) {
         <button mat-flat-button type="button" (click)="upload()">
           <mat-icon>upload</mat-icon>
           Upload timesheet
@@ -205,7 +207,7 @@ const STEP = 50;
                         }
                       </td>
                       <td class="actions">
-                        @if (canChange() && w.differences.length > 0 && !w.settled) {
+                        @if (canSettle() && w.differences.length > 0 && !w.settled) {
                           <button mat-stroked-button type="button" (click)="settle(s, w)">
                             Settle
                           </button>
@@ -325,6 +327,7 @@ const STEP = 50;
   `,
 })
 export class SupplierTimesheetsPage {
+  private readonly auth = inject(AuthService);
   private readonly gateway = inject(TimesheetGateway);
   private readonly dialog = inject(MatDialog);
   private readonly toast = inject(Toast);
@@ -362,11 +365,8 @@ export class SupplierTimesheetsPage {
     return this.all() ? people : people.filter((p) => p.differences.length > 0);
   });
 
-  protected readonly canChange = computed(
-    () =>
-      this.answer()?.closed === false &&
-      (this.options()?.change ?? []).includes(this.project() ?? ''),
-  );
+  protected readonly canUpload = computed(() => this.canChange('manpower.timesheets.import'));
+  protected readonly canSettle = computed(() => this.canChange('manpower.timesheets.settle'));
 
   protected readonly cards = computed<readonly CountCard[]>(() => {
     const s = this.answer()?.suppliers;
@@ -422,6 +422,11 @@ export class SupplierTimesheetsPage {
         });
       onCleanup(() => sub.unsubscribe());
     });
+  }
+
+  /** Not after the month is confirmed. */
+  private canChange(permission: Permission): boolean {
+    return this.answer()?.closed === false && this.auth.can(permission, this.project());
   }
 
   protected days(n: number): string {

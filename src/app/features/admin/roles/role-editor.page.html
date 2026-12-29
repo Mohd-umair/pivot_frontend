@@ -29,10 +29,12 @@
           See users
         </a>
       }
-      <button mat-stroked-button type="button" (click)="clone()">
-        <mat-icon fontSet="material-symbols-rounded">content_copy</mat-icon>
-        Clone
-      </button>
+      @if (canAdd()) {
+        <button mat-stroked-button type="button" (click)="clone()">
+          <mat-icon fontSet="material-symbols-rounded">content_copy</mat-icon>
+          Clone
+        </button>
+      }
     }
   </div>
 </app-entity-header>
@@ -49,10 +51,12 @@
 }
 
 @if (deletedRole(); as deleted) {
-  <app-deleted-role-offer [role]="deleted" (restored)="onRestored($event)" />
+  @if (canAdd()) {
+    <app-deleted-role-offer [role]="deleted" (restored)="onRestored($event)" />
+  }
 }
 
-@if (readOnly()) {
+@if (isSystem()) {
   <app-alert-banner
     tone="info"
     icon="shield_lock"
@@ -157,7 +161,7 @@
 
       <div class="modules">
         @for (m of visibleCatalog(); track m.module) {
-          <fieldset class="module" [class.module--wide]="m.features.length > 0">
+          <fieldset class="module">
             <legend class="module__head">
               <mat-checkbox
                 [checked]="moduleState(m) === 'all'"
@@ -176,34 +180,14 @@
                 Only takes effect when the role is granted on all projects.
               </p>
             }
-            @if (m.features.length > 0) {
-              <app-permission-table
-                [module]="m"
-                [selected]="selected()"
-                [lockReason]="lockReason"
-                [readOnly]="readOnly()"
-                [explain]="search().trim() !== ''"
-                (toggled)="toggle($event)"
-              />
-            } @else {
-              <ul class="perm-list" role="list">
-                @for (p of m.permissions; track p.key) {
-                  <li [matTooltip]="lockReason(p)" matTooltipPosition="above">
-                    <mat-checkbox
-                      [checked]="isChecked(p.key)"
-                      [disabled]="!canToggle(p.key)"
-                      (change)="toggle({ keys: [p.key], on: $event.checked })"
-                    >
-                      <span class="perm">
-                        <span class="perm__label">{{ p.label }}</span>
-                        <span class="perm__desc">{{ p.description }}</span>
-                        <span class="perm__key mono">{{ p.key }}</span>
-                      </span>
-                    </mat-checkbox>
-                  </li>
-                }
-              </ul>
-            }
+            <app-permission-table
+              [module]="m"
+              [selected]="selected()"
+              [lockReason]="lockReason"
+              [readOnly]="readOnly()"
+              [explain]="search().trim() !== ''"
+              (toggled)="toggle($event)"
+            />
           </fieldset>
         } @empty {
           <p class="hint" role="status">No permissions match “{{ search() }}”.</p>
@@ -211,25 +195,27 @@
       </div>
     </app-card>
 
-    @if (!readOnly()) {
+    @if (!readOnly() || canDelete()) {
       <div class="savebar">
-        @if (role(); as r) {
+        @if (canDelete()) {
           <button mat-button type="button" class="danger" (click)="remove()">
             <mat-icon fontSet="material-symbols-rounded">delete</mat-icon>
             Delete role
           </button>
         }
         <span class="flex-1"></span>
-        @if (!isNew() && (form.dirty || permissionsChanged())) {
-          <button mat-button type="button" (click)="reset()">Discard changes</button>
+        @if (!readOnly()) {
+          @if (!isNew() && (form.dirty || permissionsChanged())) {
+            <button mat-button type="button" (click)="reset()">Discard changes</button>
+          }
+          <button
+            mat-flat-button
+            type="submit"
+            [disabled]="saving() || (!isNew() && !form.dirty && !permissionsChanged())"
+          >
+            {{ isNew() ? 'Create role' : 'Save changes' }}
+          </button>
         }
-        <button
-          mat-flat-button
-          type="submit"
-          [disabled]="saving() || (!isNew() && !form.dirty && !permissionsChanged())"
-        >
-          {{ isNew() ? 'Create role' : 'Save changes' }}
-        </button>
       </div>
     }
   </form>

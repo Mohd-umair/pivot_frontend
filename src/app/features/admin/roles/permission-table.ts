@@ -22,112 +22,109 @@ export interface PermissionToggle {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatCheckboxModule, MatIconModule, MatTooltipModule],
   template: `
-    @if (grid(); as g) {
-      <div class="scroll">
-        <table>
-          <caption class="sr-only">
-            {{
-              module().label
-            }}
-            permissions
-          </caption>
-          <thead>
+    @let g = grid();
+    <div class="scroll">
+      <table>
+        <caption class="sr-only">
+          {{
+            module().label
+          }}
+          permissions
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Feature</th>
+            @for (c of g.columns; track c.action; let i = $index) {
+              <th scope="col" class="tick">
+                @if (g.rows.length > 1) {
+                  <mat-checkbox
+                    labelPosition="before"
+                    [checked]="state(column(i)) === 'all'"
+                    [indeterminate]="state(column(i)) === 'some'"
+                    [disabled]="allLocked(column(i))"
+                    (change)="emit(column(i), $event.checked)"
+                    >{{ c.label }}</mat-checkbox
+                  >
+                } @else {
+                  {{ c.label }}
+                }
+              </th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of g.rows; track r.feature) {
             <tr>
-              <th scope="col">Feature</th>
-              @for (c of g.columns; track c.action; let i = $index) {
-                <th scope="col" class="tick">
-                  @if (g.rows.length > 1) {
+              <th scope="row">
+                <mat-checkbox
+                  [checked]="state(r.permissions) === 'all'"
+                  [indeterminate]="state(r.permissions) === 'some'"
+                  [disabled]="allLocked(r.permissions)"
+                  (change)="emit(r.permissions, $event.checked)"
+                  >{{ r.label }}</mat-checkbox
+                >
+              </th>
+              @for (p of r.cells; track $index) {
+                <td class="tick">
+                  @if (p) {
                     <mat-checkbox
-                      labelPosition="before"
-                      [checked]="state(column(i)) === 'all'"
-                      [indeterminate]="state(column(i)) === 'some'"
-                      [disabled]="allLocked(column(i))"
-                      (change)="emit(column(i), $event.checked)"
-                      >{{ c.label }}</mat-checkbox
-                    >
+                      [checked]="selected().has(p.key)"
+                      [disabled]="locked(p)"
+                      [aria-label]="p.label"
+                      [matTooltip]="hint(p)"
+                      matTooltipPosition="above"
+                      (change)="emit([p], $event.checked)"
+                    />
                   } @else {
-                    {{ c.label }}
+                    <span class="none" aria-hidden="true">–</span>
+                    <span class="sr-only">Not available</span>
                   }
-                </th>
+                </td>
               }
             </tr>
-          </thead>
-          <tbody>
-            @for (r of g.rows; track r.feature) {
-              <tr>
-                <th scope="row">
-                  <mat-checkbox
-                    [checked]="state(r.permissions) === 'all'"
-                    [indeterminate]="state(r.permissions) === 'some'"
-                    [disabled]="allLocked(r.permissions)"
-                    (change)="emit(r.permissions, $event.checked)"
-                    >{{ r.label }}</mat-checkbox
-                  >
-                </th>
-                @for (p of r.cells; track $index) {
-                  <td class="tick">
-                    @if (p) {
+            @if (r.others.length > 0) {
+              <tr class="more">
+                <td [attr.colspan]="g.columns.length + 1">
+                  <div class="others">
+                    @for (p of r.others; track p.key) {
                       <mat-checkbox
                         [checked]="selected().has(p.key)"
                         [disabled]="locked(p)"
-                        [aria-label]="p.label"
                         [matTooltip]="hint(p)"
                         matTooltipPosition="above"
                         (change)="emit([p], $event.checked)"
-                      />
-                    } @else {
-                      <span class="none" aria-hidden="true">–</span>
-                      <span class="sr-only">Not available</span>
+                        >{{ p.action_label }}</mat-checkbox
+                      >
                     }
-                  </td>
-                }
+                  </div>
+                </td>
               </tr>
-              @if (r.others.length > 0) {
-                <tr class="more">
-                  <td [attr.colspan]="g.columns.length + 1">
-                    <div class="others">
-                      @for (p of r.others; track p.key) {
-                        <mat-checkbox
-                          [checked]="selected().has(p.key)"
-                          [disabled]="locked(p)"
-                          [matTooltip]="hint(p)"
-                          matTooltipPosition="above"
-                          (change)="emit([p], $event.checked)"
-                          >{{ p.action_label }}</mat-checkbox
-                        >
-                      }
-                    </div>
-                  </td>
-                </tr>
-              }
             }
-          </tbody>
-        </table>
-      </div>
-      <details [open]="explain()">
-        <summary>What each permission does</summary>
-        <dl>
-          @for (p of module().permissions; track p.key) {
-            <div>
-              <dt>
-                {{ p.label }}
-                @if (p.company_wide_only && !module().company_wide_only) {
-                  <span class="wide">
-                    <mat-icon fontSet="material-symbols-rounded" aria-hidden="true"
-                      >public</mat-icon
-                    >
-                    all projects only
-                  </span>
-                }
-              </dt>
-              <dd>
-                {{ p.description }} <span class="mono">{{ p.key }}</span>
-              </dd>
-            </div>
           }
-        </dl>
-      </details>
-    }
+        </tbody>
+      </table>
+    </div>
+    <details [open]="explain()">
+      <summary>What each permission does</summary>
+      <dl>
+        @for (p of module().permissions; track p.key) {
+          <div>
+            <dt>
+              {{ p.label }}
+              @if (p.company_wide_only && !module().company_wide_only) {
+                <span class="wide">
+                  <mat-icon fontSet="material-symbols-rounded" aria-hidden="true">public</mat-icon>
+                  all projects only
+                </span>
+              }
+            </dt>
+            <dd>
+              {{ p.description }} <span class="mono">{{ p.key }}</span>
+            </dd>
+          </div>
+        }
+      </dl>
+    </details>
   `,
   styles: `
     :host {
@@ -231,7 +228,7 @@ export class PermissionTable {
   protected readonly grid = computed(() => gridOf(this.module()));
 
   protected column(index: number): readonly CatalogPermission[] {
-    return (this.grid()?.rows ?? []).flatMap((r) => r.cells[index] ?? []);
+    return this.grid().rows.flatMap((r) => r.cells[index] ?? []);
   }
 
   protected locked(p: CatalogPermission): boolean {

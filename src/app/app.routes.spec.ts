@@ -115,6 +115,14 @@ describe('one page, one permission', () => {
     ['safety.inductions.view', 'inductions'],
     ['employees.list.export', 'reports'],
     ['safety.compliance.export', 'reports'],
+    ['manpower.zones.view', 'manpower/zones'],
+    ['manpower.supplier-workers.view', 'manpower/supplier-workers'],
+    ['manpower.timesheets.view', 'manpower/timesheets'],
+    ['manpower.month.view', 'manpower/month'],
+    ['admin.projects.view', 'admin/projects'],
+    ['admin.settings.view', 'admin/settings'],
+    ['admin.alert-rules.view', 'admin/settings'],
+    ['admin.menu.view', 'admin/settings/menu'],
   ] as [Permission, string][])('%s opens only %s', async (permission, page) => {
     const always = await openPages([]);
     expect((await openPages([permission])).filter((p) => !always.includes(p))).toEqual([page]);
@@ -130,13 +138,20 @@ describe('one page, one permission', () => {
 
 describe('the first page', () => {
   it.each([
-    [['dashboard.overview.view', 'employees.list.view', 'manpower.team'], '/dashboard'],
+    [['dashboard.overview.view', 'employees.list.view', 'manpower.team.view'], '/dashboard'],
     [['employees.list.view'], '/employees'],
-    [['employees.list.view', 'manpower.team'], '/manpower/team'],
-    [['manpower.team', 'manpower.approve'], '/manpower/team'],
-    [['manpower.approve'], '/manpower/approvals'],
-    [['manpower.correct', 'manpower.view'], '/manpower/problems'],
-    [['manpower.absent', 'manpower.view'], '/manpower/report'],
+    [['employees.list.view', 'manpower.team.view'], '/manpower/team'],
+    [['manpower.team.view', 'manpower.approvals.view'], '/manpower/team'],
+    [['manpower.approvals.view'], '/manpower/approvals'],
+    [['manpower.issues.view', 'attendance.daily.view'], '/manpower/problems'],
+    [['manpower.report.view', 'attendance.daily.view'], '/manpower/report'],
+    [['attendance.daily.view'], '/attendance/daily'],
+    [['ppe.reports.view', 'ppe.stock.view'], '/ppe/expiring'],
+    [['ppe.kits.view'], '/ppe/kits'],
+    [['qr.tags.scan'], '/scan'],
+    [['admin.roles.view', 'attendance.other-site.view'], '/admin'],
+    [['attendance.transfer-requests.view'], '/attendance/transfers'],
+    [[], '/forbidden'],
   ] as [Permission[], string][])('%s starts on %s', async (permissions, url) => {
     await openPages(permissions); // sets up the signed-in user
     const start = routes.flatMap((r) => r.children ?? []).find((r) => r.path === '');

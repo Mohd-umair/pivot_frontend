@@ -3,6 +3,8 @@ import { MatDialog } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
+import { Permission } from '../../core/auth/auth.models';
+import { signedInWith } from '../../core/auth/auth.testing';
 import { ProjectContextService } from '../../core/project/project-context.service';
 import { ReportGateway } from './report.gateway';
 import { AbsentList, ManpowerReport, Sum, hoursText } from './report.models';
@@ -74,10 +76,10 @@ const absent: AbsentList = {
   },
 };
 
-async function render(confirm: readonly string[] = []) {
+async function render(permissions: readonly Permission[] = ['manpower.absent.view']) {
   const confirmAbsent = vi.fn(() => of(absent));
   const gateway = {
-    options: () => of({ projects: [project], confirm }),
+    options: () => of({ projects: [project] }),
     report: () => of(report),
     absent: () => of(absent),
     confirmAbsent,
@@ -85,6 +87,7 @@ async function render(confirm: readonly string[] = []) {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
+      signedInWith(permissions),
       { provide: ReportGateway, useValue: gateway },
       { provide: ProjectContextService, useValue: { selectedId: () => null } },
       { provide: MatDialog, useValue: { open: () => ({ afterClosed: () => of(true) }) } },
@@ -121,8 +124,18 @@ describe('ManpowerReportPage', () => {
     expect(text()).not.toContain('Confirm list');
   });
 
+  it('shows the absent list and Excel only with their own permission', async () => {
+    const { el } = await render([]);
+    const names = [...el.querySelectorAll('button')].map((b) => b.textContent.trim());
+    expect(names).not.toContain('Absent');
+    expect(names.some((n) => n.includes('Excel'))).toBe(false);
+  });
+
   it('confirms the list with the number the user saw', async () => {
-    const { click, confirmAbsent } = await render(['p1']);
+    const { click, confirmAbsent } = await render([
+      'manpower.absent.view',
+      'manpower.absent.confirm',
+    ]);
     await click('Absent');
     await click('Confirm list');
     expect(confirmAbsent).toHaveBeenCalledWith('p1', expect.stringMatching(/^\d{4}-/), 1);

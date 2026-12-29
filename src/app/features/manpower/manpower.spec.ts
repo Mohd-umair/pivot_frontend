@@ -4,6 +4,7 @@ import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dial
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
+import { signedInWith } from '../../core/auth/auth.testing';
 import { ProjectContextService } from '../../core/project/project-context.service';
 import { ManpowerGateway } from './manpower.gateway';
 import { ManpowerOptions, SupplierWorkerImport, Zone } from './manpower.models';
@@ -32,6 +33,7 @@ function setup(gateway: object, data: unknown = null, selected: string | null = 
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
+      signedInWith(),
       { provide: MAT_DIALOG_DATA, useValue: data },
       { provide: MatDialogRef, useValue: { close } },
       { provide: ManpowerGateway, useValue: gateway },

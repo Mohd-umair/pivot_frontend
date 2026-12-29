@@ -3,6 +3,7 @@ import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dial
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
+import { signedInWith } from '../../core/auth/auth.testing';
 import { ProjectContextService } from '../../core/project/project-context.service';
 import { TeamApprovalsPage } from './approvals.page';
 import { ProblemDialog, ProblemDialogData } from './problem.dialog';
@@ -26,6 +27,7 @@ async function render<T>(type: new () => T, gateway: object, extra: unknown[] = 
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
+      signedInWith(),
       { provide: ReviewGateway, useValue: gateway },
       { provide: ProjectContextService, useValue: { selectedId: () => null } },
       { provide: MatDialog, useValue: { open } },
@@ -108,6 +110,16 @@ describe('TeamDayDialog', () => {
     fixture.componentInstance['note'].setValue(' Zone is wrong ');
     await click('Send back');
     expect(decide).toHaveBeenCalledWith('t1', 'return', 'Zone is wrong');
+  });
+
+  it('only shows the team without the right to approve', async () => {
+    const { el } = await render(TeamDayDialog, { team: () => of(detail) }, [
+      signedInWith(['manpower.approvals.view']),
+      { provide: MAT_DIALOG_DATA, useValue: 't1' },
+      { provide: MatDialogRef, useValue: { close: vi.fn() } },
+    ]);
+    expect(el.textContent).toContain('No punch here');
+    expect(el.textContent).not.toContain('Send back');
   });
 
   it('gives no decision on your own team', async () => {

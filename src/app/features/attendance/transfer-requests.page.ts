@@ -43,7 +43,7 @@ const EMPTY: Record<TransferList, string> = {
 };
 
 /**
- * Transfer requests (/attendance/transfers, transfers.approve): workers of
+ * Transfer requests (/attendance/transfers, attendance.transfer-requests.view): workers of
  * other projects who punch at the user's site. OK transfers them, Reject keeps
  * them where they are. The bell opens it with ?search=<employee no>.
  */
@@ -161,24 +161,26 @@ const EMPTY: Record<TransferList, string> = {
                     </td>
                     <td class="nowrap">{{ dateTime(r.last_punch_at) }}</td>
                     <td class="actions">
-                      <div class="decide">
-                        <button
-                          mat-stroked-button
-                          type="button"
-                          [attr.aria-label]="'Reject ' + r.employee.full_name"
-                          (click)="decide(r, 'reject')"
-                        >
-                          Reject
-                        </button>
-                        <button
-                          mat-flat-button
-                          type="button"
-                          [attr.aria-label]="'OK, transfer ' + r.employee.full_name"
-                          (click)="decide(r, 'approve')"
-                        >
-                          OK
-                        </button>
-                      </div>
+                      @if (r.choices.length > 0) {
+                        <div class="decide">
+                          <button
+                            mat-stroked-button
+                            type="button"
+                            [attr.aria-label]="'Reject ' + r.employee.full_name"
+                            (click)="decide(r, 'reject')"
+                          >
+                            Reject
+                          </button>
+                          <button
+                            mat-flat-button
+                            type="button"
+                            [attr.aria-label]="'OK, transfer ' + r.employee.full_name"
+                            (click)="decide(r, 'approve')"
+                          >
+                            OK
+                          </button>
+                        </div>
+                      }
                     </td>
                   } @else {
                     <td class="wrap">{{ short(r.from_project) }}</td>

@@ -3,6 +3,8 @@ import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dial
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
+import { Permission } from '../../core/auth/auth.models';
+import { signedInWith } from '../../core/auth/auth.testing';
 import { ProjectContextService } from '../../core/project/project-context.service';
 import { TeamChoiceData, TeamChoiceDialog, addDays } from './team-choice.dialog';
 import { TeamGateway } from './team.gateway';
@@ -64,11 +66,16 @@ const day: TeamDay = {
 };
 
 describe('TeamPage', () => {
-  async function page(gateway: object, answer: unknown) {
+  async function page(
+    gateway: object,
+    answer: unknown,
+    permissions: readonly Permission[] | 'all' = 'all',
+  ) {
     const open = vi.fn<(...args: unknown[]) => object>(() => ({ afterClosed: () => of(answer) }));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
+        signedInWith(permissions),
         {
           provide: TeamGateway,
           useValue: { options: () => of(options), day: () => of(day), ...gateway },
@@ -107,6 +114,17 @@ describe('TeamPage', () => {
     });
     expect(el.textContent).toContain('Sunil: Omar, P164 (1 day)');
     expect(el.textContent).not.toContain('1 chosen');
+  });
+
+  it('lets one person choose and another send', async () => {
+    const send = await page({}, null, ['manpower.team.view', 'manpower.team.send']);
+    expect(send.el.querySelector<HTMLInputElement>('input[type=checkbox]')?.disabled).toBe(true);
+    expect(send.el.textContent).toContain('Send to engineer');
+
+    TestBed.resetTestingModule();
+    const edit = await page({}, null, ['manpower.team.view', 'manpower.team.edit']);
+    expect(edit.el.querySelector<HTMLInputElement>('input[type=checkbox]')?.disabled).toBe(false);
+    expect(edit.el.textContent).not.toContain('Send to engineer');
   });
 
   it('removes on this and later days when asked', async () => {

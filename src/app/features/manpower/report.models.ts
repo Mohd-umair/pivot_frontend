@@ -76,8 +76,6 @@ export interface AbsentList {
 
 export interface ReportOptions {
   readonly projects: readonly Project[];
-  /** Ids of the projects whose absent list the user may confirm. */
-  readonly confirm: readonly string[];
 }
 
 export function addSums(sums: readonly Sum[]): Sum {

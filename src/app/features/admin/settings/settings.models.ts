@@ -1,4 +1,4 @@
-/** Admin > Settings: business settings and alert rules (settings.manage). */
+/** Admin > Settings: business settings and alert rules. */
 
 export interface SettingItem {
   readonly key: string;

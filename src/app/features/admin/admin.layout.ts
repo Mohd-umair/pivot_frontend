@@ -35,6 +35,6 @@ export class AdminLayout {
   private readonly menu = inject(MenuService);
   // auth.can() reads session signals, so this recomputes when the session changes.
   protected readonly sections = computed(() =>
-    sectionsInMenu(this.menu.items()).filter((s) => this.auth.can(s.permission)),
+    sectionsInMenu(this.menu.items()).filter((s) => this.auth.canAny(s.permissions)),
   );
 }

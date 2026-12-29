@@ -3,6 +3,8 @@ import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dial
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
+import { Permission } from '../../core/auth/auth.models';
+import { signedInWith } from '../../core/auth/auth.testing';
 import { ProjectContextService } from '../../core/project/project-context.service';
 import { MonthGateway } from './month.gateway';
 import { MonthRecord, lastMonths, monthName } from './month.models';
@@ -90,10 +92,15 @@ const dialog = {
   }),
 };
 
-async function render(page: typeof MonthPage | typeof SupplierTimesheetsPage, gateway: object) {
+async function render(
+  page: typeof MonthPage | typeof SupplierTimesheetsPage,
+  gateway: object,
+  permissions: readonly Permission[] | 'all',
+) {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
+      signedInWith(permissions),
       { provide: page === MonthPage ? MonthGateway : TimesheetGateway, useValue: gateway },
       { provide: ProjectContextService, useValue: { selectedId: () => null } },
       { provide: MatDialog, useValue: dialog },
@@ -115,14 +122,14 @@ async function render(page: typeof MonthPage | typeof SupplierTimesheetsPage, ga
 }
 
 describe('MonthPage', () => {
-  const page = (r: MonthRecord, confirm: readonly string[] = ['p1']) => {
+  const page = (r: MonthRecord, permissions: readonly Permission[] | 'all' = 'all') => {
     const gateway = {
-      options: () => of({ projects: [project], confirm }),
+      options: () => of({ projects: [project] }),
       record: () => of(r),
       confirm: vi.fn(() => of(r)),
       reopen: vi.fn(() => of(r)),
     };
-    return render(MonthPage, gateway).then((x) => ({ ...x, gateway }));
+    return render(MonthPage, gateway, permissions).then((x) => ({ ...x, gateway }));
   };
 
   it('confirms with the total the user saw and the note about what is open', async () => {
@@ -163,19 +170,20 @@ describe('MonthPage', () => {
   });
 
   it('leaves confirming to those who may', async () => {
-    const { button } = await page(record, []);
+    const { button } = await page(record, ['manpower.month.reopen']);
     expect(button('Confirm month')).toBeUndefined();
+    expect(button('Final report')).toBeUndefined();
   });
 });
 
 describe('SupplierTimesheetsPage', () => {
-  const page = (answer: TimesheetMonth, change: readonly string[] = ['p1']) => {
+  const page = (answer: TimesheetMonth, permissions: readonly Permission[] | 'all' = 'all') => {
     const gateway = {
-      options: () => of({ projects: [project], change, suppliers: [] }),
+      options: () => of({ projects: [project], suppliers: [] }),
       month: () => of(answer),
       settle: vi.fn(() => of(undefined)),
     };
-    return render(SupplierTimesheetsPage, gateway).then((x) => ({ ...x, gateway }));
+    return render(SupplierTimesheetsPage, gateway, permissions).then((x) => ({ ...x, gateway }));
   };
 
   it('opens a supplier on the workers who differ and settles one', async () => {
@@ -194,6 +202,15 @@ describe('SupplierTimesheetsPage', () => {
     );
     await click('All workers');
     expect(text()).toContain('Hired Two');
+  });
+
+  it('keeps Upload and Settle apart', async () => {
+    const { button, click } = await page({ closed: false, suppliers: [supplier] }, [
+      'manpower.timesheets.import',
+    ]);
+    expect(button('Upload timesheet')).toBeDefined();
+    await click('Open');
+    expect(button('Settle')).toBeUndefined();
   });
 
   it('has nothing to change in a confirmed month', async () => {

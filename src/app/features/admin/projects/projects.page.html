@@ -1,5 +1,5 @@
 <app-page-header title="Projects" subtitle="Every site and department employees can belong to">
-  <button mat-flat-button type="button" (click)="edit()">
+  <button *appHasPermission="'admin.projects.add'" mat-flat-button type="button" (click)="edit()">
     <mat-icon fontSet="material-symbols-rounded">add</mat-icon>
     Add project
   </button>
@@ -62,11 +62,7 @@
   @if (projects()) {
     @if (rows().length === 0) {
       <p class="empty">
-        {{
-          hasFilters()
-            ? 'No projects match these filters.'
-            : 'No projects yet. Click Add project to add the first one.'
-        }}
+        {{ hasFilters() ? 'No projects match these filters.' : 'No projects yet.' }}
       </p>
     } @else {
       <div class="table-wrap">
@@ -110,6 +106,7 @@
                 </td>
                 <td class="actions">
                   <button
+                    *appHasPermission="'admin.projects.edit'"
                     mat-icon-button
                     type="button"
                     (click)="edit(p)"

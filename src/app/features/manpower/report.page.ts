@@ -21,6 +21,8 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { Observable, filter, finalize, switchMap, tap } from 'rxjs';
 
+import { HasPermissionDirective } from '../../core/auth/has-permission.directive';
+import { AuthService } from '../../core/auth/auth.service';
 import { ProjectContextService } from '../../core/project/project-context.service';
 import { saveBlob } from '../../shared/files/file-viewer';
 import { DateInput } from '../../shared/forms/date-input';
@@ -66,6 +68,7 @@ const STEP = 50;
   selector: 'app-manpower-report-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    HasPermissionDirective,
     CountCards,
     DateInput,
     FieldError,
@@ -87,6 +90,7 @@ const STEP = 50;
       subtitle="Who worked on a day, made from the punches and the foremen's teams"
     >
       <button
+        *appHasPermission="'manpower.report.export'; project: project()"
         mat-stroked-button
         type="button"
         [disabled]="!project() || downloading()"
@@ -116,15 +120,17 @@ const STEP = 50;
           <input matInput type="date" [formControl]="dateBox" [min]="null" [max]="today" />
           <mat-error appFieldError="Choose a day" />
         </mat-form-field>
-        <mat-button-toggle-group
-          [value]="view()"
-          (change)="view.set($event.value)"
-          hideSingleSelectionIndicator
-          aria-label="Report or absent list"
-        >
-          <mat-button-toggle value="report">Report</mat-button-toggle>
-          <mat-button-toggle value="absent">Absent</mat-button-toggle>
-        </mat-button-toggle-group>
+        @if (canSeeAbsent()) {
+          <mat-button-toggle-group
+            [value]="view()"
+            (change)="asked.set($event.value)"
+            hideSingleSelectionIndicator
+            aria-label="Report or absent list"
+          >
+            <mat-button-toggle value="report">Report</mat-button-toggle>
+            <mat-button-toggle value="absent">Absent</mat-button-toggle>
+          </mat-button-toggle-group>
+        }
       </div>
     </div>
 
@@ -427,6 +433,7 @@ const STEP = 50;
   `,
 })
 export class ManpowerReportPage {
+  private readonly auth = inject(AuthService);
   private readonly gateway = inject(ReportGateway);
   private readonly dialog = inject(MatDialog);
   private readonly toast = inject(Toast);
@@ -450,7 +457,11 @@ export class ManpowerReportPage {
   protected readonly project = computed(() =>
     chosenProject(this.projects(), this.picked(), this.context.selectedId()),
   );
-  protected readonly view = signal<'report' | 'absent'>('report');
+  protected readonly canSeeAbsent = computed(() =>
+    this.auth.can('manpower.absent.view', this.project()),
+  );
+  protected readonly asked = signal<'report' | 'absent'>('report');
+  protected readonly view = computed(() => (this.canSeeAbsent() ? this.asked() : 'report'));
   protected readonly limit = signal(STEP);
 
   protected readonly report = signal<ManpowerReport | null>(null);
@@ -461,8 +472,7 @@ export class ManpowerReportPage {
   private readonly version = signal(0); // +1 loads again
 
   protected readonly canConfirm = computed(
-    () =>
-      this.date() < this.today && (this.options()?.confirm ?? []).includes(this.project() ?? ''),
+    () => this.date() < this.today && this.auth.can('manpower.absent.confirm', this.project()),
   );
 
   protected readonly cards = computed<readonly CountCard[]>(() => {
