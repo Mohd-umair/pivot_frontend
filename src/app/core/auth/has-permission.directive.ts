@@ -7,8 +7,8 @@ import { Permission } from './auth.models';
  * Renders its content only when the user holds the permission (optionally
  * on a given project). Reacts to login/logout and project changes.
  *
- *   <button *appHasPermission="'hse.edit'">Edit</button>
- *   <section *appHasPermission="'medical.view'; project: projectId()">...</section>
+ *   <button *appHasPermission="'safety.inductions.edit'">Edit</button>
+ *   <section *appHasPermission="'medical.screenings.view'; project: projectId()">...</section>
  */
 @Directive({ selector: '[appHasPermission]' })
 export class HasPermissionDirective {

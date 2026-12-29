@@ -1,6 +1,7 @@
+import { Permission } from '../../../core/auth/auth.models';
 import { ComplianceStatus } from '../../../shared/ui/status-pill';
 import { displayDate } from '../../../shared/util/dates';
-import { Employee } from '../employees.models';
+import { ComplianceSummary, Employee, allows } from '../employees.models';
 
 /** The profile's sections, top to bottom. Each is an element id on the page. */
 export const PROFILE_SECTIONS = [
@@ -19,6 +20,27 @@ export type FoldingSection = Exclude<ProfileSection, 'summary' | 'personal'>;
 const FOLDING: readonly FoldingSection[] = ['training', 'ppe', 'health', 'documents', 'history'];
 export const isFolding = (s: ProfileSection): s is FoldingSection =>
   (FOLDING as readonly string[]).includes(s);
+
+/** Any of these opens the Induction & training section. */
+export const TRAINING_VIEW: readonly Permission[] = [
+  'safety.inductions.view',
+  'safety.certificates.view',
+  'safety.violations.view',
+  'safety.incidents.view',
+];
+/** What can clear a training warning (induction or certificate missing or out of date). */
+const TRAINING_CHANGE: readonly Permission[] = [
+  'safety.inductions.add',
+  'safety.inductions.edit',
+  'safety.certificates.add',
+  'safety.certificates.edit',
+];
+/** The confidential health records; `medical.summary.view` gives only the fitness results. */
+export const HEALTH_VIEW: readonly Permission[] = [
+  'medical.screenings.view',
+  'medical.diseases.view',
+  'medical.register.view',
+];
 
 /** Old `?tab=` values (from when the profile had tabs), so saved links still work. */
 const LEGACY_TABS: Readonly<Record<string, ProfileSection>> = {
@@ -65,46 +87,43 @@ function statusWords(s: ComplianceStatus, what: string, due: string | null): str
   }
 }
 
-export function personalStatus(e: Employee): SectionStatus {
-  const parts = [
-    e.nationality?.name,
-    e.date_of_birth ? `Born ${displayDate(e.date_of_birth)}` : null,
-    e.primary_contact
-      ? `Emergency contact: ${e.primary_contact.contact_name}`
-      : 'No emergency contact',
-  ];
-  return {
-    text: parts.filter(Boolean).join(' · '),
-    warn: !e.primary_contact || !!e.compliance?.missing_hr,
-  };
-}
-
-export function trainingStatus(e: Employee): SectionStatus {
+/** Null when the user sees neither inductions nor certificates (only violations or incidents). */
+export function trainingStatus(e: Employee): SectionStatus | null {
   const c = e.compliance;
   if (!c) return { text: 'Tracked for active employees only', warn: false };
-  const parts = [statusWords(c.induction_status, 'Induction', c.next_refresher_due)];
-  parts.push(
-    c.certificate_status
-      ? statusWords(c.certificate_status, 'Certificates', c.nearest_certificate_expiry)
-      : 'No certificates',
-  );
+  const parts: string[] = [];
+  if (c.induction_status) {
+    parts.push(statusWords(c.induction_status, 'Induction', c.next_refresher_due));
+  }
+  if (allows(e, 'safety.certificates.view')) {
+    parts.push(
+      c.certificate_status
+        ? statusWords(c.certificate_status, 'Certificates', c.nearest_certificate_expiry)
+        : 'No certificates',
+    );
+  }
+  if (parts.length === 0) return null;
   const certWarn = c.certificate_status === 'overdue' || c.certificate_status === 'due_soon';
   return { text: parts.join(' · '), warn: needsWork(c.induction_status) || certWarn };
 }
 
 export function healthStatus(e: Employee): SectionStatus {
-  const missing = !!e.compliance?.missing_medical;
-  const scope = e.abilities.medical_view ? 'Confidential' : 'Fitness results only';
-  return { text: `${missing ? 'Not recorded yet' : 'Recorded'} · ${scope}`, warn: missing };
+  const missing = e.compliance?.missing_medical ?? null;
+  const scope = allows(e, ...HEALTH_VIEW) ? 'Confidential' : 'Fitness results only';
+  // null = the user sees no screenings, or the worker is not active (nothing is tracked).
+  const recorded = missing === null ? null : missing ? 'Not recorded yet' : 'Recorded';
+  return { text: [recorded, scope].filter(Boolean).join(' · '), warn: missing === true };
 }
 
-export function documentsStatus(e: Employee): SectionStatus {
+/** Null when the user may not see ID documents (the section then holds only the photo). */
+export function documentsStatus(e: Employee): SectionStatus | null {
+  if (!allows(e, 'employees.documents.view')) return null;
   const c = e.compliance;
   const n = e.counts.documents;
   const parts = [
     n === null ? null : n === 0 ? 'No documents' : n === 1 ? '1 document' : `${n} documents`,
   ];
-  if (c) parts.push(statusWords(c.id_status, 'ID', c.nearest_id_expiry));
+  if (c?.id_status) parts.push(statusWords(c.id_status, 'ID', c.nearest_id_expiry));
   return {
     text: parts.filter(Boolean).join(' · ') || 'Identity documents',
     warn: needsWork(c?.id_status),
@@ -117,11 +136,17 @@ export function documentsStatus(e: Employee): SectionStatus {
  * everything is still missing) is not one long list again.
  */
 export function sectionsNeedingAction(e: Employee): FoldingSection[] {
-  const a = e.abilities;
   const out: FoldingSection[] = [];
-  if (a.hse_edit && trainingStatus(e).warn) out.push('training');
-  if (a.medical_edit && healthStatus(e).warn) out.push('health');
-  if (a.update && documentsStatus(e).warn) out.push('documents');
+  if (allows(e, ...TRAINING_CHANGE) && trainingStatus(e)?.warn) out.push('training');
+  if (allows(e, 'medical.screenings.add', 'medical.screenings.edit') && healthStatus(e).warn) {
+    out.push('health');
+  }
+  if (
+    allows(e, 'employees.documents.add', 'employees.documents.edit') &&
+    documentsStatus(e)?.warn
+  ) {
+    out.push('documents');
+  }
   return out;
 }
 
@@ -132,34 +157,14 @@ export interface MissingPart {
 
 /**
  * Parts of the record still to fill in, top to bottom, each with the section
- * that holds it. Parts the user cannot see (`visible`) are left out.
+ * that holds it. The API sends null for a part the user may not see, so it is left out.
  */
-export function missingParts(
-  c: NonNullable<Employee['compliance']>,
-  visible: { readonly training: boolean; readonly health: boolean } = {
-    training: true,
-    health: true,
-  },
-): MissingPart[] {
+export function missingParts(c: ComplianceSummary): MissingPart[] {
   const out: MissingPart[] = [];
   if (c.missing_hr) out.push({ section: 'personal', label: 'Personal details' });
-  if (visible.training && c.missing_hse) {
-    out.push({ section: 'training', label: 'Induction & training' });
-  }
-  if (visible.health && c.missing_medical) out.push({ section: 'health', label: 'Health' });
+  if (c.missing_hse) out.push({ section: 'training', label: 'Induction & training' });
+  if (c.missing_medical) out.push({ section: 'health', label: 'Health' });
   return out;
-}
-
-/** The same parts as plain words, or 'None'. */
-export function missingPartsLabel(
-  c: NonNullable<Employee['compliance']>,
-  visible?: { readonly training: boolean; readonly health: boolean },
-): string {
-  return (
-    missingParts(c, visible)
-      .map((p) => p.label)
-      .join(', ') || 'None'
-  );
 }
 
 export interface OverallCompliance {
@@ -170,14 +175,13 @@ export interface OverallCompliance {
 /**
  * One word for the Compliance card: anything missing or overdue makes the
  * worker not compliant; something due soon needs attention. Only the parts
- * this user can see count (the medical team never sees training).
+ * this user may see count (the rest is null); null when there is none.
  */
-export function overallCompliance(
-  c: NonNullable<Employee['compliance']>,
-  showTraining: boolean,
-): OverallCompliance {
-  const statuses: (ComplianceStatus | null)[] = [c.id_status];
-  if (showTraining) statuses.push(c.induction_status, c.certificate_status);
+export function overallCompliance(c: ComplianceSummary): OverallCompliance | null {
+  const statuses = [c.id_status, c.induction_status, c.certificate_status].filter(
+    (s) => s !== null,
+  );
+  if (statuses.length === 0) return null;
   if (statuses.some((s) => s === 'missing' || s === 'overdue')) {
     return { label: 'Not compliant', tone: 'danger' };
   }

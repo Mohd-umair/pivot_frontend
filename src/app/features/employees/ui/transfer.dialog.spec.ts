@@ -27,7 +27,7 @@ function setup(employees: TransferDialogData['employees']) {
   const data: TransferDialogData = {
     options: {
       ...EMPTY_OPTIONS,
-      projects: [A, B, C, D].map((x) => ({ ...x, can_edit: x.id !== '01D' })),
+      projects: [A, B, C, D].map((x) => ({ ...x, can_add: true, can_transfer_to: x.id !== '01D' })),
     },
     employees,
   };

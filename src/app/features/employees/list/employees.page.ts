@@ -169,10 +169,11 @@ export class EmployeesPage {
     this.gateway.options().pipe(catchError(() => of(EMPTY_OPTIONS))),
     { initialValue: EMPTY_OPTIONS },
   );
-  protected readonly canCreate = computed(() => this.options().projects.some((p) => p.can_edit));
-  protected readonly canTransfer = computed(() => this.auth.can('hr.edit'));
-  /** Induction filter and column: only for users who may see the HSE part. */
-  protected readonly canSeeHse = computed(() => this.auth.can('hse.view'));
+  protected readonly canCreate = computed(() => this.options().projects.some((p) => p.can_add));
+  protected readonly canTransfer = computed(() => this.auth.can('employees.transfers.add'));
+  /** Induction filter, column and cards. */
+  protected readonly canSeeInductions = computed(() => this.auth.can('safety.inductions.view'));
+  protected readonly canSeeDocuments = computed(() => this.auth.can('employees.documents.view'));
 
   // ---------------------------------------------------------------- number cards
   protected readonly summary = signal<EmployeeSummary | null>(null);
@@ -183,7 +184,7 @@ export class EmployeesPage {
       { label: 'Employees', value: s?.total ?? null, icon: 'groups' },
       { label: 'Active', value: s?.active ?? null, icon: 'check_circle', tone: 'valid' },
     ];
-    if (this.canSeeHse()) {
+    if (this.canSeeInductions()) {
       cards.push(
         {
           label: 'Induction missing',
@@ -199,12 +200,14 @@ export class EmployeesPage {
         },
       );
     }
-    cards.push({
-      label: 'ID missing',
-      value: s?.id_missing ?? null,
-      icon: 'badge',
-      tone: 'missing',
-    });
+    if (this.canSeeDocuments()) {
+      cards.push({
+        label: 'ID missing',
+        value: s?.id_missing ?? null,
+        icon: 'badge',
+        tone: 'missing',
+      });
+    }
     return cards;
   });
 
@@ -386,9 +389,11 @@ export class EmployeesPage {
       cellRenderer: EmployeeRowActions,
     },
   ];
-  // The Induction column only for users who may see the HSE part (not the medical team).
+  /** The status columns only for users who may see that part. */
   protected readonly columns = this.allColumns.filter(
-    (c) => c.colId !== 'induction' || this.canSeeHse(),
+    (c) =>
+      (c.colId !== 'induction' || this.canSeeInductions()) &&
+      (c.colId !== 'id_docs' || this.canSeeDocuments()),
   );
 
   /** Columns the user can show or hide (employee no and name always stay). */

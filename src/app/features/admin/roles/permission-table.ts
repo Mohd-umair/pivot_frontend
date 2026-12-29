@@ -14,7 +14,7 @@ export interface PermissionToggle {
 
 /**
  * One module of the role editor as a table: a row per feature, a column per
- * action, and the actions that only some features have under "Other". Rows and
+ * action, and the actions that only some features have on a line under the feature. Rows and
  * columns come from the server catalog, so a new permission shows by itself.
  */
 @Component({
@@ -50,9 +50,6 @@ export interface PermissionToggle {
                   }
                 </th>
               }
-              @if (g.hasOthers) {
-                <th scope="col">Other</th>
-              }
             </tr>
           </thead>
           <tbody>
@@ -84,8 +81,10 @@ export interface PermissionToggle {
                     }
                   </td>
                 }
-                @if (g.hasOthers) {
-                  <td>
+              </tr>
+              @if (r.others.length > 0) {
+                <tr class="more">
+                  <td [attr.colspan]="g.columns.length + 1">
                     <div class="others">
                       @for (p of r.others; track p.key) {
                         <mat-checkbox
@@ -96,13 +95,11 @@ export interface PermissionToggle {
                           (change)="emit([p], $event.checked)"
                           >{{ p.action_label }}</mat-checkbox
                         >
-                      } @empty {
-                        <span class="none" aria-hidden="true">–</span>
                       }
                     </div>
                   </td>
-                }
-              </tr>
+                </tr>
+              }
             }
           </tbody>
         </table>
@@ -167,6 +164,11 @@ export interface PermissionToggle {
     }
     .none {
       color: var(--mat-sys-outline);
+    }
+    /* Under its feature, not in a last column that could scroll out of sight. */
+    .more td {
+      padding-left: 40px;
+      border-top: 0;
     }
     .others {
       display: flex;

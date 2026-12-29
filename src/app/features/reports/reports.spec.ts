@@ -101,7 +101,9 @@ describe('audit helpers', () => {
     expect(auditValue(true)).toBe('Yes');
     expect(auditValue('health_register')).toBe('health register');
     expect(auditValue('2026-12-15')).toBe('2026-12-15');
-    expect(auditValue({ added: ['hr.edit'], removed: [] })).toBe('added: hr.edit; removed: ');
+    expect(auditValue({ added: ['employees.list.edit'], removed: [] })).toBe(
+      'added: employees.list.edit; removed: ',
+    );
   });
 
   it('leaves empty filters out of the query', () => {

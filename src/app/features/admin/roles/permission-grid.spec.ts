@@ -21,7 +21,7 @@ const p = (key: Permission, more: Partial<CatalogPermission> = {}): CatalogPermi
   };
 };
 
-const needs: Permission[] = ['employees.view'];
+const needs: Permission[] = ['users.manage'];
 const qr: PermissionModule = {
   module: 'qr',
   label: 'Helmet QR',
@@ -36,11 +36,11 @@ const qr: PermissionModule = {
   ],
 };
 const old: PermissionModule = {
-  module: 'employees',
-  label: 'Employees',
+  module: 'admin',
+  label: 'Administration',
   company_wide_only: false,
   features: [],
-  permissions: [p('employees.view', { label: 'View employees' }), p('hr.edit')],
+  permissions: [p('users.manage', { label: 'Manage users' }), p('roles.manage')],
 };
 const catalog = [old, qr];
 const set = (...keys: Permission[]) => new Set<Permission>(keys);
@@ -57,8 +57,7 @@ describe('gridOf', () => {
     ]);
   });
 
-  it('puts every other action under Other, so a new one needs no code here', () => {
-    expect(gridOf(qr)?.hasOthers).toBe(true);
+  it('puts every other action on its own line, so a new one needs no code here', () => {
     expect(gridOf(qr)?.rows[0]?.others.map((c) => c.key)).toEqual([
       'qr.tags.scan',
       'qr.tags.print',
@@ -90,11 +89,11 @@ describe('ticking', () => {
 
   it('removes what cannot work without View when View is unticked', () => {
     const left = without(
-      set('employees.view', 'qr.tags.view', 'qr.tags.add', 'qr.tags.print', 'qr.tags.scan'),
+      set('users.manage', 'qr.tags.view', 'qr.tags.add', 'qr.tags.print', 'qr.tags.scan'),
       ['qr.tags.view'],
       catalog,
     );
-    expect([...left]).toEqual(['employees.view', 'qr.tags.scan']);
+    expect([...left]).toEqual(['users.manage', 'qr.tags.scan']);
   });
 
   it('keeps View when only an action is unticked', () => {
@@ -107,12 +106,12 @@ describe('ticking', () => {
 describe('missingNeeds', () => {
   it('names the permission a page also needs, once per page', () => {
     expect(missingNeeds(set('qr.tags.view', 'qr.tags.add'), catalog)).toEqual([
-      { key: 'employees.view', label: 'View employees', neededBy: ['Helmet tags'] },
+      { key: 'users.manage', label: 'Manage users', neededBy: ['Helmet tags'] },
     ]);
   });
 
   it('is empty when the role has it, or when nothing ticked needs it', () => {
-    expect(missingNeeds(set('qr.tags.view', 'employees.view'), catalog)).toEqual([]);
+    expect(missingNeeds(set('qr.tags.view', 'users.manage'), catalog)).toEqual([]);
     expect(missingNeeds(set('qr.tags.scan'), catalog)).toEqual([]);
   });
 });

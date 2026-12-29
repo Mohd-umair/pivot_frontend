@@ -1,11 +1,11 @@
 <app-page-header title="Employees" subtitle="Labour and staff on your projects">
-  @if (auth.canCompanyWide('import.run')) {
+  @if (auth.canCompanyWide('employees.list.import')) {
     <a mat-stroked-button routerLink="/import">
       <mat-icon>upload_file</mat-icon>
       Import
     </a>
   }
-  @if (auth.can('reports.export')) {
+  @if (auth.can('employees.list.export')) {
     <button
       mat-stroked-button
       type="button"
@@ -93,7 +93,7 @@
       </mat-select>
     </mat-form-field>
 
-    @if (canSeeHse()) {
+    @if (canSeeInductions()) {
       <mat-form-field class="toolbar__select toolbar__select--sm" subscriptSizing="dynamic">
         <mat-label>Induction</mat-label>
         <mat-select [value]="filters().compliance" (valueChange)="setFilter('compliance', $event)">

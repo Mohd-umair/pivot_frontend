@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
+import { Permission } from '../../../core/auth/auth.models';
 import { ComplianceSummary, Employee } from '../employees.models';
 import { initialsOf } from '../../../shared/ui/entity-header';
 import {
   OpenSectionsStore,
   ageInYears,
   documentsStatus,
+  healthStatus,
   missingParts,
-  missingPartsLabel,
   overallCompliance,
-  personalStatus,
   sectionFromQuery,
   sectionsNeedingAction,
   trainingStatus,
@@ -32,18 +32,19 @@ const compliance = (over: Partial<ComplianceSummary> = {}): ComplianceSummary =>
 const NONE = {
   update: false,
   delete: false,
-  view_sensitive: false,
-  hse_view: false,
-  hse_edit: false,
   ppe_view: false,
   ppe_issue: false,
   qr_add: false,
   qr_delete: false,
   qr_print: false,
-  medical_view: false,
-  medical_edit: false,
-  medical_summary: false,
 };
+
+const SEES_ALL: Permission[] = [
+  'employees.documents.view',
+  'safety.inductions.view',
+  'safety.certificates.view',
+  'medical.screenings.view',
+];
 
 const employee = (over: Partial<Employee> = {}): Employee =>
   ({
@@ -68,6 +69,7 @@ const employee = (over: Partial<Employee> = {}): Employee =>
     counts: { documents: 2, contacts: 1 },
     created_at: null,
     updated_at: null,
+    permissions: SEES_ALL,
     abilities: NONE,
     ...over,
   }) as Employee;
@@ -95,42 +97,46 @@ describe('section status lines', () => {
     const c = compliance({ missing_hr: true, missing_hse: true, missing_medical: true });
     const e = employee({ compliance: c });
     for (const text of [
-      missingPartsLabel(c),
-      personalStatus(e).text,
-      trainingStatus(e).text,
-      documentsStatus(e).text,
+      ...missingParts(c).map((p) => p.label),
+      trainingStatus(e)?.text,
+      healthStatus(e).text,
+      documentsStatus(e)?.text,
     ]) {
       expect(text).not.toMatch(/\bHR\b|\bHSE\b|Medical/);
     }
-    expect(missingPartsLabel(c)).toBe('Personal details, Induction & training, Health');
   });
 
-  it('flags a missing induction and no emergency contact', () => {
-    const e = employee({
-      primary_contact: null,
-      compliance: compliance({ induction_status: 'missing' }),
-    });
+  it('flags a missing induction', () => {
+    const e = employee({ compliance: compliance({ induction_status: 'missing' }) });
     expect(trainingStatus(e)).toEqual({
       text: 'Induction missing · No certificates',
       warn: true,
     });
-    expect(personalStatus(e).text).toContain('No emergency contact');
-    expect(personalStatus(e).warn).toBe(true);
   });
 
-  it('leaves out parts the user cannot see in "still to fill in"', () => {
-    const c = compliance({ missing_hr: true, missing_hse: true, missing_medical: true });
-    expect(missingPartsLabel(c, { training: false, health: true })).toBe(
-      'Personal details, Health',
-    );
-    expect(
-      missingPartsLabel(compliance({ missing_hse: true }), { training: false, health: true }),
-    ).toBe('None');
+  it('leaves out what the user may not see', () => {
+    const hidden = compliance({ induction_status: null, certificate_status: 'overdue' });
+    const certificatesOnly = employee({
+      compliance: hidden,
+      permissions: ['safety.certificates.view'],
+    });
+    expect(trainingStatus(certificatesOnly)).toEqual({ text: 'Certificates overdue', warn: true });
+    expect(documentsStatus(certificatesOnly)).toBeNull();
+    const violationsOnly = employee({
+      compliance: compliance({ induction_status: null }),
+      permissions: ['safety.violations.view'],
+    });
+    expect(trainingStatus(violationsOnly)).toBeNull();
+    const diseasesOnly = employee({
+      compliance: compliance({ missing_medical: null }),
+      permissions: ['medical.diseases.view'],
+    });
+    expect(healthStatus(diseasesOnly)).toEqual({ text: 'Confidential', warn: false });
   });
 
   it('is calm when everything is in date', () => {
     const e = employee();
-    expect(trainingStatus(e).warn).toBe(false);
+    expect(trainingStatus(e)?.warn).toBe(false);
     expect(documentsStatus(e)).toEqual({ text: '2 documents · ID in date', warn: false });
   });
 });
@@ -143,17 +149,21 @@ describe('sectionsNeedingAction', () => {
 
   it('opens only sections this user can act on', () => {
     expect(sectionsNeedingAction(pending)).toEqual([]);
-    expect(sectionsNeedingAction({ ...pending, abilities: { ...NONE, hse_edit: true } })).toEqual([
-      'training',
-    ]);
-    expect(
-      sectionsNeedingAction({ ...pending, abilities: { ...NONE, medical_edit: true } }),
-    ).toEqual(['health']);
+    const may = (...p: Permission[]) =>
+      sectionsNeedingAction({ ...pending, permissions: [...SEES_ALL, ...p] });
+    expect(may('safety.inductions.add')).toEqual(['training']);
+    expect(may('safety.violations.add')).toEqual([]);
+    expect(may('medical.screenings.add')).toEqual(['health']);
   });
 
   it('opens nothing when nothing is pending', () => {
-    const all = { ...NONE, update: true, hse_edit: true, medical_edit: true };
-    expect(sectionsNeedingAction(employee({ abilities: all }))).toEqual([]);
+    const all: Permission[] = [
+      ...SEES_ALL,
+      'safety.inductions.add',
+      'medical.screenings.add',
+      'employees.documents.add',
+    ];
+    expect(sectionsNeedingAction(employee({ permissions: all }))).toEqual([]);
   });
 });
 
@@ -190,24 +200,22 @@ describe('missingParts', () => {
       { section: 'training', label: 'Induction & training' },
       { section: 'health', label: 'Health' },
     ]);
-    expect(missingParts(c, { training: false, health: false })).toEqual([
-      { section: 'personal', label: 'Personal details' },
-    ]);
+    const hidden = compliance({ missing_hr: true, missing_hse: null, missing_medical: null });
+    expect(missingParts(hidden)).toEqual([{ section: 'personal', label: 'Personal details' }]);
     expect(missingParts(compliance())).toEqual([]);
   });
 });
 
 describe('overallCompliance', () => {
   it('is not compliant when anything visible is missing or overdue', () => {
-    expect(overallCompliance(compliance({ induction_status: 'missing' }), true)).toEqual({
+    expect(overallCompliance(compliance({ induction_status: 'missing' }))).toEqual({
       label: 'Not compliant',
       tone: 'danger',
     });
-    // The medical team does not see training, so a missing induction does not count for them.
-    expect(overallCompliance(compliance({ induction_status: 'missing' }), false).label).toBe(
-      'Compliant',
-    );
-    expect(overallCompliance(compliance({ id_status: 'due_soon' }), false).label).toBe('Due soon');
+    // A hidden part (null) does not count.
+    expect(overallCompliance(compliance({ induction_status: null }))?.label).toBe('Compliant');
+    expect(overallCompliance(compliance({ id_status: 'due_soon' }))?.label).toBe('Due soon');
+    expect(overallCompliance(compliance({ induction_status: null, id_status: null }))).toBeNull();
   });
 });
 

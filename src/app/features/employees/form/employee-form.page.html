@@ -4,7 +4,7 @@
   [title]="mode() === 'edit' ? 'Edit ' + (employee()?.full_name ?? 'employee') : 'Add employee'"
   [subtitle]="
     mode() === 'edit'
-      ? 'HR details. Documents and emergency contacts are edited on the profile.'
+      ? 'Personal and job details. Documents and emergency contacts are edited on the profile.'
       : 'A helmet tag and the project assignment are created automatically.'
   "
 />
@@ -23,7 +23,7 @@
 @if (mode() === 'create' && options().projects.length > 0 && editableProjects().length === 0) {
   <div class="info-banner">
     <mat-icon aria-hidden="true">info</mat-icon>
-    You cannot add employees: no project gives you HR edit rights.
+    You may not add employees on any project.
   </div>
 }
 
@@ -114,7 +114,7 @@
       </div>
     </mat-step>
 
-    @if (mode() === 'create') {
+    @if (mode() === 'create' && documentsStep()) {
       <!-- 2. Identity documents ------------------------------------------- -->
       <mat-step [stepControl]="documents" label="Identity documents">
         <p class="step-note">
@@ -213,7 +213,9 @@
           <button mat-flat-button matStepperNext type="button">Next</button>
         </div>
       </mat-step>
+    }
 
+    @if (mode() === 'create' && contactsStep()) {
       <!-- 3. Emergency contacts ------------------------------------------- -->
       <mat-step [stepControl]="contacts" label="Emergency contacts" [optional]="true">
         <p class="step-note">The primary contact is shown on the helmet QR emergency card.</p>
@@ -283,6 +285,11 @@
                 <mat-option [value]="p.id">{{ p | projectLabel }}</mat-option>
               }
             </mat-select>
+            @if (leftOut(); as parts) {
+              <mat-hint
+                >You may not add {{ parts }} on this project, so they are not saved.</mat-hint
+              >
+            }
             <mat-error appFieldError="Choose the project." />
           </mat-form-field>
           <mat-form-field>

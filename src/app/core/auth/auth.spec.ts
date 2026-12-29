@@ -16,9 +16,11 @@ const user: CurrentUser = {
   must_change_password: false,
   last_login_at: null,
   permissions: {
-    all: ['employees.view', 'hse.edit'],
-    company_wide: ['employees.view'],
-    projects: [{ id: 'P1', code: 'P172C', name: 'Villas', permissions: ['hse.edit'] }],
+    all: ['employees.list.view', 'safety.inductions.edit'],
+    company_wide: ['employees.list.view'],
+    projects: [
+      { id: 'P1', code: 'P172C', name: 'Villas', permissions: ['safety.inductions.edit'] },
+    ],
   },
 };
 
@@ -49,18 +51,18 @@ describe('AuthService.can', () => {
   });
 
   it('applies company-wide permissions to every project', () => {
-    expect(auth.can('employees.view', 'ANY')).toBe(true);
+    expect(auth.can('employees.list.view', 'ANY')).toBe(true);
   });
 
   it('scopes project permissions to that project', () => {
-    expect(auth.can('hse.edit', 'P1')).toBe(true);
-    expect(auth.can('hse.edit', 'P2')).toBe(false);
-    expect(auth.can('hse.edit')).toBe(true); // anywhere
+    expect(auth.can('safety.inductions.edit', 'P1')).toBe(true);
+    expect(auth.can('safety.inductions.edit', 'P2')).toBe(false);
+    expect(auth.can('safety.inductions.edit')).toBe(true); // anywhere
   });
 
   it('denies everything after the session is cleared', () => {
     auth.clearSession();
-    expect(auth.can('employees.view')).toBe(false);
+    expect(auth.can('employees.list.view')).toBe(false);
   });
 });
 
@@ -98,10 +100,14 @@ describe('guards on a link opened directly', () => {
             children: [
               {
                 path: 'employees/:id',
-                canMatch: [permissionGuard('employees.view')],
+                canMatch: [permissionGuard('employees.list.view')],
                 component: Blank,
               },
-              { path: 'imports', canMatch: [companyWideGuard('import.run')], component: Blank },
+              {
+                path: 'imports',
+                canMatch: [companyWideGuard('employees.list.import')],
+                component: Blank,
+              },
               { path: 'forbidden', component: Blank },
               { path: '**', component: Blank },
             ],

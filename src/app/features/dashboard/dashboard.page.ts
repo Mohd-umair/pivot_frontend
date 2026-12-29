@@ -45,8 +45,8 @@ const PROJECT_PREVIEW = 8;
  * projects; the project switcher narrows it to one project.
  *
  * Who sees what: the API sends null for every part the user may not see
- * (hse.view: inductions and certificates; sensitive.view or hr.edit: ID
- * documents; medical.view: screenings; ppe.view: PPE) and the page leaves that
+ * (safety.inductions.view, safety.certificates.view, medical.screenings.view,
+ * ppe.view; ID documents: employees.documents.reveal or .edit) and the page leaves that
  * card out. Never by role name. No department labels are shown.
  *
  * Charts follow the data-viz rules: status colours only for status (with a
@@ -79,8 +79,11 @@ export class DashboardPage {
   protected readonly reports = inject(ReportDownloads);
   protected readonly projectContext = inject(ProjectContextService);
 
-  /** Induction and certificate figures: null in the API's answer when the user may not see them. */
-  protected readonly showHse = computed(() => !!this.summary()?.compliance.induction);
+  /** Figures are null in the API's answer when the user may not see them. */
+  protected readonly showInductions = computed(() => !!this.summary()?.compliance.induction);
+  protected readonly showCertificates = computed(
+    () => (this.summary()?.compliance.certificates_expiring ?? null) !== null,
+  );
   protected readonly showIds = computed(
     () => (this.summary()?.compliance.ids_expiring ?? null) !== null,
   );
@@ -94,14 +97,13 @@ export class DashboardPage {
   );
   /** Anything for the wide column; without it the cards sit in one narrow column. */
   protected readonly hasMain = computed(
-    () => this.showHse() || this.screenings() !== null || this.ppe() !== null,
+    () => this.showInductions() || this.screenings() !== null || this.ppe() !== null,
   );
-  protected readonly canExport = computed(() => this.auth.can('reports.export'));
-  protected readonly canImport = computed(() => this.auth.canCompanyWide('import.run'));
+  protected readonly canExport = computed(() => this.auth.can('safety.compliance.export'));
+  protected readonly canImport = computed(() => this.auth.canCompanyWide('employees.list.import'));
   protected readonly canRecord = computed(() =>
-    this.projectContext.projects().some((p) => this.auth.can('hse.edit', p.id)),
+    this.projectContext.projects().some((p) => this.auth.can('safety.inductions.add', p.id)),
   );
-  protected readonly canViewEmployees = computed(() => this.auth.can('employees.view'));
 
   protected readonly summary = signal<DashboardSummary | null>(null);
   protected readonly alerts = signal<DashboardAlerts | null>(null);

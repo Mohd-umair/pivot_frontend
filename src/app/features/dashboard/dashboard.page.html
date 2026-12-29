@@ -11,7 +11,7 @@
       {{ reports.isBusy('compliance') ? 'Preparing…' : 'Export report' }}
     </button>
   }
-  @if (showHse() && canRecord()) {
+  @if (showInductions() && canRecord()) {
     <a mat-flat-button routerLink="/inductions" [queryParams]="{ status: 'missing' }">
       <mat-icon fontSet="material-symbols-rounded">add</mat-icon>
       Record induction
@@ -64,9 +64,9 @@
     }
   }
 
-  @if (showHse() || showIds()) {
-    <div class="top-grid" [class.top-grid--single]="!showHse()">
-      @if (showHse()) {
+  @if (showInductions() || showCertificates() || showIds()) {
+    <div class="top-grid" [class.top-grid--tiles]="!showInductions()">
+      @if (showInductions()) {
         @if (compliance(); as c) {
           <section class="card compliance" aria-labelledby="compliance-title">
             <header class="card__header">
@@ -149,15 +149,17 @@
               s.compliance.refresher_overdue ? 'Past the refresher date' : 'Nobody is overdue'
             "
           />
-          <app-stat-tile
-            label="Certificates expiring"
-            icon="workspace_premium"
-            tone="info"
-            [value]="s.compliance.certificates_expiring ?? 0"
-            [badge]="t.certificates"
-            [hint]="(s.compliance.certificates_expired | number) + ' expired'"
-          />
         }
+      }
+      @if (showCertificates() && tiles(); as t) {
+        <app-stat-tile
+          label="Certificates expiring"
+          icon="workspace_premium"
+          tone="info"
+          [value]="s.compliance.certificates_expiring ?? 0"
+          [badge]="t.certificates"
+          [hint]="(s.compliance.certificates_expired | number) + ' expired'"
+        />
       }
       @if (showIds() && tiles(); as t) {
         <app-stat-tile
@@ -189,7 +191,7 @@
             [groups]="groups"
           />
         }
-        @if (showHse()) {
+        @if (showInductions()) {
           <!-- Induction status by project: part-to-whole per category -> 100% stacked bars, status colours -->
           <section class="card card--flush viz-root" aria-labelledby="by-project-title">
             <header class="card__header card__header--pad">

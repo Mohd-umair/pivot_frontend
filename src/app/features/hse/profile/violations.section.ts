@@ -16,7 +16,8 @@ import { businessToday, displayDate } from '../../../shared/util/dates';
 import { Violation, WARNING_LABELS, WarningLevel } from '../hse.models';
 import { Card } from '../../../shared/ui/card';
 import { Pill } from '../../../shared/ui/pill';
-import { HseRecordDialog, HseSection, textOrNull } from './hse-base';
+import { allows } from '../../employees/employees.models';
+import { HseRecordDialog, HseSection, textOrNull, RecordAction } from './hse-base';
 import { FieldError } from '../../../shared/forms/field-error';
 import { DateInput } from '../../../shared/forms/date-input';
 
@@ -166,7 +167,7 @@ export class ViolationDialog extends HseRecordDialog<'violations'> {
       @if (isEmpty()) {
         <app-pill cardStatus>Nothing recorded yet</app-pill>
       }
-      @if (canEdit()) {
+      @if (canAdd()) {
         <button cardActions mat-stroked-button type="button" (click)="add()">
           <mat-icon>add</mat-icon>
           Record violation
@@ -224,6 +225,8 @@ export class ViolationDialog extends HseRecordDialog<'violations'> {
                       >
                         <mat-icon>edit</mat-icon>
                       </button>
+                    }
+                    @if (canDelete()) {
                       <button
                         mat-icon-button
                         type="button"
@@ -251,6 +254,10 @@ export class ViolationsSection extends HseSection<'violations'> {
   protected readonly noun = 'violation';
   protected readonly levelLabels = WARNING_LABELS;
   protected readonly levelIcons = LEVEL_ICONS;
+
+  protected allowed(action: RecordAction): boolean {
+    return allows(this.employee(), `safety.violations.${action}`);
+  }
 
   protected describe(v: Violation): string {
     return `"${v.violation_type.name}" on ${displayDate(v.occurred_on)}`;

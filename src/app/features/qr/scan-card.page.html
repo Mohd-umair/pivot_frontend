@@ -189,7 +189,7 @@
           }
         </section>
 
-        @if (auth.can('employees.view')) {
+        @if (auth.can('employees.list.view')) {
           <a mat-button class="profile-link" [routerLink]="['/employees', e.id]">
             Open full profile
             <mat-icon iconPositionEnd aria-hidden="true">chevron_right</mat-icon>

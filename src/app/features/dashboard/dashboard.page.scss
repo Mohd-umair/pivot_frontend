@@ -168,8 +168,9 @@
 .top-grid .compliance {
   grid-row: span 2;
 }
-.top-grid--single {
-  grid-template-columns: minmax(0, 320px);
+/* No induction card: the tiles stand alone. */
+.top-grid--tiles {
+  grid-template-columns: repeat(2, minmax(0, 320px));
 }
 @media (max-width: 1199.98px) {
   .top-grid {

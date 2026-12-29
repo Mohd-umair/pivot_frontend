@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -6,6 +6,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { catchError, of } from 'rxjs';
 
+import { Permission } from '../../core/auth/auth.models';
+import { AuthService } from '../../core/auth/auth.service';
 import { ProjectContextService } from '../../core/project/project-context.service';
 import { PageHeader } from '../../shared/ui/page-header';
 import { SelectSearch } from '../../shared/ui/select-search.directive';
@@ -27,15 +29,44 @@ import { ReportKind } from './reports.gateway';
 
 interface ReportCard {
   readonly kind: ReportKind;
+  readonly permission: Permission;
   readonly icon: string;
   readonly title: string;
   readonly description: string;
   readonly contents: readonly string[];
 }
 
+const REPORTS: readonly ReportCard[] = [
+  {
+    kind: 'employees',
+    permission: 'employees.list.export',
+    icon: 'groups',
+    title: 'Employee list',
+    description: 'Everyone matching the filters, one row per employee.',
+    contents: [
+      'Employee no, name, contract, status, position, department, nationality',
+      'Project, joining date, blood group',
+      'Induction, certificate and ID status with their dates, where you may see them',
+      'No ID numbers and no medical data',
+    ],
+  },
+  {
+    kind: 'compliance',
+    permission: 'safety.compliance.export',
+    icon: 'verified_user',
+    title: 'Compliance report',
+    description: 'Active employees only: who is valid, due soon, overdue or missing.',
+    contents: [
+      'Summary sheet: counts per project with a total row',
+      'Employees sheet: induction, certificate and ID status per person',
+      'Flags for missing personal details, induction and health data, where you may see them',
+    ],
+  },
+];
+
 /**
- * Reports (reports.export): Excel downloads with filters. Rows come only
- * from projects where the user holds reports.export; every download is
+ * Reports: Excel downloads with filters. Each report has its own permission, and
+ * its rows come only from projects where the user holds it; every download is
  * written to the audit log by the API.
  */
 @Component({
@@ -58,7 +89,9 @@ interface ReportCard {
 
     <section class="panel" aria-labelledby="filters-title">
       <h2 id="filters-title" class="panel__title">Filters</h2>
-      <p class="panel__subtitle">Both reports use these filters. Leave a filter empty for all.</p>
+      <p class="panel__subtitle">
+        Every report here uses these filters. Leave a filter empty for all.
+      </p>
       <div class="filters">
         <mat-form-field subscriptSizing="dynamic">
           <mat-label>Project</mat-label>
@@ -96,15 +129,17 @@ interface ReportCard {
             }
           </mat-select>
         </mat-form-field>
-        <mat-form-field subscriptSizing="dynamic">
-          <mat-label>Induction</mat-label>
-          <mat-select [value]="filters().compliance" (valueChange)="set('compliance', $event)">
-            <mat-option [value]="null">Any</mat-option>
-            @for (c of complianceValues; track c) {
-              <mat-option [value]="c">{{ complianceLabels[c] }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
+        @if (canSeeInductions()) {
+          <mat-form-field subscriptSizing="dynamic">
+            <mat-label>Induction</mat-label>
+            <mat-select [value]="filters().compliance" (valueChange)="set('compliance', $event)">
+              <mat-option [value]="null">Any</mat-option>
+              @for (c of complianceValues; track c) {
+                <mat-option [value]="c">{{ complianceLabels[c] }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
         <button mat-button type="button" (click)="filters.set(noFilters)">
           <mat-icon>filter_alt_off</mat-icon>
           Clear
@@ -113,7 +148,7 @@ interface ReportCard {
     </section>
 
     <div class="cards">
-      @for (r of cards; track r.kind) {
+      @for (r of cards(); track r.kind) {
         <section class="panel card" [attr.aria-labelledby]="r.kind + '-title'">
           <div class="card__head">
             <mat-icon class="card__icon" aria-hidden="true">{{ r.icon }}</mat-icon>
@@ -221,31 +256,10 @@ export class ReportsPage {
   protected readonly statusValues: EmployeeStatus[] = ['active', 'on_leave', 'left'];
   protected readonly complianceValues = Object.keys(COMPLIANCE_LABELS) as ComplianceStatus[];
 
-  protected readonly cards: readonly ReportCard[] = [
-    {
-      kind: 'employees',
-      icon: 'groups',
-      title: 'Employee list',
-      description: 'Everyone matching the filters, one row per employee.',
-      contents: [
-        'Employee no, name, contract, status, position, department, nationality',
-        'Project, joining date, blood group',
-        'Induction, certificate and ID status with their dates',
-        'No ID numbers and no medical data',
-      ],
-    },
-    {
-      kind: 'compliance',
-      icon: 'verified_user',
-      title: 'Compliance report',
-      description: 'Active employees only: who is valid, due soon, overdue or missing.',
-      contents: [
-        'Summary sheet: counts per project with a total row',
-        'Employees sheet: induction, certificate and ID status per person',
-        'Flags for missing HR, HSE and medical data',
-      ],
-    },
-  ];
+  private readonly auth = inject(AuthService);
+  protected readonly canSeeInductions = computed(() => this.auth.can('safety.inductions.view'));
+
+  protected readonly cards = computed(() => REPORTS.filter((r) => this.auth.can(r.permission)));
 
   protected set<K extends keyof EmployeeFilters>(key: K, value: EmployeeFilters[K]): void {
     this.filters.update((f) => ({ ...f, [key]: value }));

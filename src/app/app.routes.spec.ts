@@ -55,9 +55,14 @@ async function openPages(permissions: Permission[]): Promise<string[]> {
 }
 
 const NAV_ITEMS = NAVIGATION.flatMap((s) => s.items);
-// hse.edit is on no sidebar link, but must not open a PPE page either.
+// These are on no sidebar link, but must not open another page either.
 const ALL: Permission[] = [
-  ...new Set([...NAV_ITEMS.flatMap((i) => i.permissions), 'hse.edit' as const]),
+  ...new Set<Permission>([
+    ...NAV_ITEMS.flatMap((i) => i.permissions),
+    'safety.inductions.edit',
+    'safety.incidents.add',
+    'employees.list.edit',
+  ]),
 ];
 
 describe('pages opened by typing the address', () => {
@@ -73,10 +78,18 @@ describe('pages opened by typing the address', () => {
     },
   );
 
-  it('opens nothing outside their menu for an HSE user', async () => {
-    const hse: Permission[] = ['employees.view', 'hse.view', 'hse.edit'];
+  it('opens nothing outside their menu for a safety user', async () => {
+    const safety: Permission[] = [
+      'dashboard.overview.view',
+      'employees.list.view',
+      'safety.inductions.view',
+      'safety.inductions.edit',
+      'safety.certificates.view',
+      'safety.incidents.view',
+      'safety.incidents.add',
+    ];
 
-    expect((await openPages(hse)).sort()).toEqual(
+    expect((await openPages(safety)).sort()).toEqual(
       [
         '**',
         'certificates',
@@ -96,9 +109,30 @@ describe('pages opened by typing the address', () => {
   });
 });
 
+describe('one page, one permission', () => {
+  it.each([
+    ['safety.certificates.view', 'certificates'],
+    ['safety.inductions.view', 'inductions'],
+    ['employees.list.export', 'reports'],
+    ['safety.compliance.export', 'reports'],
+  ] as [Permission, string][])('%s opens only %s', async (permission, page) => {
+    const always = await openPages([]);
+    expect((await openPages([permission])).filter((p) => !always.includes(p))).toEqual([page]);
+  });
+
+  it('opens Add and Edit employee separately', async () => {
+    const view: Permission[] = ['employees.list.view'];
+    expect(await openPages([...view, 'employees.list.add'])).toContain('employees/new');
+    expect(await openPages([...view, 'employees.list.add'])).not.toContain('employees/:id/edit');
+    expect(await openPages([...view, 'employees.list.edit'])).not.toContain('employees/new');
+  });
+});
+
 describe('the first page', () => {
   it.each([
-    [['employees.view', 'manpower.team'], '/dashboard'],
+    [['dashboard.overview.view', 'employees.list.view', 'manpower.team'], '/dashboard'],
+    [['employees.list.view'], '/employees'],
+    [['employees.list.view', 'manpower.team'], '/manpower/team'],
     [['manpower.team', 'manpower.approve'], '/manpower/team'],
     [['manpower.approve'], '/manpower/approvals'],
     [['manpower.correct', 'manpower.view'], '/manpower/problems'],

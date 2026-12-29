@@ -277,7 +277,7 @@ export class MedicalWorklistPage {
   }
 
   protected canRecord(row: WorklistRow): boolean {
-    return this.auth.can('medical.edit', row.project?.id ?? null);
+    return this.auth.can('medical.screenings.add', row.project?.id ?? null);
   }
 
   protected record(row: WorklistRow): void {
