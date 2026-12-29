@@ -42,11 +42,12 @@ export const routes: Routes = [
           return auth.ensureSession().pipe(
             map((ok) => {
               if (!ok) return '/login';
-              if (auth.can('employees.view')) return '/dashboard';
+              if (auth.can('dashboard.overview.view')) return '/dashboard';
               if (auth.can('manpower.team')) return '/manpower/team';
               if (auth.can('manpower.approve')) return '/manpower/approvals';
               if (auth.can('manpower.correct')) return '/manpower/problems';
-              return auth.can('manpower.view') ? '/manpower/report' : '/dashboard';
+              if (auth.can('manpower.view')) return '/manpower/report';
+              return auth.can('employees.list.view') ? '/employees' : '/dashboard';
             }),
           );
         },
@@ -55,7 +56,7 @@ export const routes: Routes = [
         path: 'dashboard',
         title: 'Dashboard · Induction Records',
         data: { help: 'dashboard' },
-        canMatch: [permissionGuard('employees.view')],
+        canMatch: [permissionGuard('dashboard.overview.view')],
         loadComponent: () =>
           import('./features/dashboard/dashboard.page').then((m) => m.DashboardPage),
       },
@@ -68,7 +69,7 @@ export const routes: Routes = [
       },
       {
         path: 'employees',
-        canMatch: [permissionGuard('employees.view')],
+        canMatch: [permissionGuard('employees.list.view')],
         loadChildren: () =>
           import('./features/employees/employees.routes').then((m) => m.EMPLOYEE_ROUTES),
       },
@@ -163,7 +164,7 @@ export const routes: Routes = [
         path: 'import',
         title: 'Import HR list · Induction Records',
         data: { help: 'import' },
-        canMatch: [companyWideGuard('import.run')],
+        canMatch: [companyWideGuard('employees.list.import')],
         loadComponent: () =>
           import('./features/imports/import-wizard.page').then((m) => m.ImportWizardPage),
       },
@@ -171,7 +172,7 @@ export const routes: Routes = [
         path: 'inductions',
         title: 'Induction register · Induction Records',
         data: { help: 'inductions' },
-        canMatch: [permissionGuard('hse.view')],
+        canMatch: [permissionGuard('safety.inductions.view')],
         loadComponent: () =>
           import('./features/hse/inductions/induction-register.page').then(
             (m) => m.InductionRegisterPage,
@@ -181,14 +182,14 @@ export const routes: Routes = [
         path: 'certificates',
         title: 'Certificates · Induction Records',
         data: { help: 'certificates' },
-        canMatch: [permissionGuard('hse.view')],
+        canMatch: [permissionGuard('safety.certificates.view')],
         loadComponent: () =>
           import('./features/hse/certificates/certificates.page').then((m) => m.CertificatesPage),
       },
       {
         path: 'incidents',
         data: { help: 'incidents' },
-        canMatch: [permissionGuard('hse.view')],
+        canMatch: [permissionGuard('safety.incidents.view')],
         children: [
           {
             path: '',
@@ -199,7 +200,7 @@ export const routes: Routes = [
           {
             path: 'new',
             title: 'Report incident · Induction Records',
-            canMatch: [permissionGuard('hse.edit')],
+            canMatch: [permissionGuard('safety.incidents.add')],
             loadComponent: () =>
               import('./features/hse/incidents/incident-form.page').then((m) => m.IncidentFormPage),
           },
@@ -224,7 +225,7 @@ export const routes: Routes = [
         path: 'medical',
         title: 'Medical worklist · Induction Records',
         data: { help: 'medical' },
-        canMatch: [permissionGuard('medical.view')],
+        canMatch: [permissionGuard('medical.screenings.view')],
         loadComponent: () =>
           import('./features/medical/worklist.page').then((m) => m.MedicalWorklistPage),
       },
@@ -232,7 +233,7 @@ export const routes: Routes = [
         path: 'reports',
         title: 'Reports · Induction Records',
         data: { help: 'reports' },
-        canMatch: [permissionGuard('reports.export')],
+        canMatch: [permissionGuard('employees.list.export', 'safety.compliance.export')],
         loadComponent: () => import('./features/reports/reports.page').then((m) => m.ReportsPage),
       },
       // Guards ask for the same permission as the page's sidebar link (app.routes.spec.ts).

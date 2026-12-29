@@ -32,7 +32,7 @@ interface ProjectRef {
   readonly name: string;
 }
 
-/** Observations are decrypted by the API for medical.view holders only. */
+/** Observations are decrypted by the API for medical.screenings.view holders only. */
 export interface Screening {
   readonly id: string;
   readonly screening_type: ScreeningType;

@@ -44,7 +44,7 @@ const STATUSES = ['valid', 'due_soon', 'overdue', 'missing'] as const;
 /**
  * Induction register: every active worker in scope with their last induction
  * and next refresher, latest induction first. Workers ticked here can be recorded
- * as attending one session (needs hse.edit on their project).
+ * as attending one session (needs safety.inductions.add on their project).
  */
 @Component({
   selector: 'app-induction-register-page',
@@ -120,7 +120,7 @@ export class InductionRegisterPage {
 
   /** Projects the user may record sessions on. */
   protected readonly editableProjects = computed(() =>
-    this.projectContext.projects().filter((p) => this.auth.can('hse.edit', p.id)),
+    this.projectContext.projects().filter((p) => this.auth.can('safety.inductions.add', p.id)),
   );
   protected readonly canRecord = computed(() => this.editableProjects().length > 0);
 
@@ -190,7 +190,7 @@ export class InductionRegisterPage {
   }
 
   protected selectable(r: RegisterRow): boolean {
-    return !!r.project && this.auth.can('hse.edit', r.project.id);
+    return !!r.project && this.auth.can('safety.inductions.add', r.project.id);
   }
 
   protected toggle(r: RegisterRow): void {

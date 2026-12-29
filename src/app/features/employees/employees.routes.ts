@@ -3,7 +3,7 @@ import { Routes } from '@angular/router';
 import { permissionGuard } from '../../core/auth/auth.guards';
 import { unsavedChangesGuard } from '../../shared/forms/unsaved-changes.guard';
 
-/** /employees/... (the parent route already requires employees.view). */
+/** /employees/... (the parent route already requires employees.list.view). */
 export const EMPLOYEE_ROUTES: Routes = [
   {
     path: '',
@@ -15,7 +15,7 @@ export const EMPLOYEE_ROUTES: Routes = [
     path: 'new',
     title: 'Add employee · Induction Records',
     data: { help: 'employees.form' },
-    canMatch: [permissionGuard('hr.edit')],
+    canMatch: [permissionGuard('employees.list.add')],
     canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./form/employee-form.page').then((m) => m.EmployeeFormPage),
   },
@@ -23,7 +23,7 @@ export const EMPLOYEE_ROUTES: Routes = [
     path: ':id/edit',
     title: 'Edit employee · Induction Records',
     data: { help: 'employees.form' },
-    canMatch: [permissionGuard('hr.edit')],
+    canMatch: [permissionGuard('employees.list.edit')],
     canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./form/employee-form.page').then((m) => m.EmployeeFormPage),
   },

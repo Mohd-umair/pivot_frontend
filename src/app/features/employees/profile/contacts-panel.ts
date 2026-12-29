@@ -20,7 +20,7 @@ import { Card } from '../../../shared/ui/card';
 import { confirmAction } from '../../../shared/ui/confirm.dialog';
 import { Pill } from '../../../shared/ui/pill';
 import { EmployeesGateway } from '../employees.gateway';
-import { EmergencyContact, Employee } from '../employees.models';
+import { EmergencyContact, Employee, allows } from '../employees.models';
 import { ContactDialog, ContactDialogData } from './contact.dialog';
 
 const MAX_CONTACTS = 5;
@@ -36,7 +36,7 @@ const MAX_CONTACTS = 5;
       subtitle="The primary contact appears on the helmet QR emergency card."
       flush
     >
-      @if (employee().abilities.update && contacts().length < max) {
+      @if (can('add') && contacts().length < max) {
         <button cardActions mat-stroked-button type="button" (click)="open()">
           <mat-icon>add</mat-icon>
           Add contact
@@ -64,7 +64,7 @@ const MAX_CONTACTS = 5;
                 <th scope="col">Relationship</th>
                 <th scope="col">Phone</th>
                 <th scope="col">Other phone</th>
-                @if (employee().abilities.update) {
+                @if (can('edit') || can('delete')) {
                   <th scope="col" class="actions">Actions</th>
                 }
               </tr>
@@ -89,25 +89,29 @@ const MAX_CONTACTS = 5;
                       —
                     }
                   </td>
-                  @if (employee().abilities.update) {
+                  @if (can('edit') || can('delete')) {
                     <td class="actions">
-                      <button
-                        mat-icon-button
-                        type="button"
-                        (click)="open(c)"
-                        [attr.aria-label]="'Edit ' + c.contact_name"
-                      >
-                        <mat-icon>edit</mat-icon>
-                      </button>
-                      <button
-                        mat-icon-button
-                        type="button"
-                        class="delete"
-                        (click)="remove(c)"
-                        [attr.aria-label]="'Delete ' + c.contact_name"
-                      >
-                        <mat-icon>delete</mat-icon>
-                      </button>
+                      @if (can('edit')) {
+                        <button
+                          mat-icon-button
+                          type="button"
+                          (click)="open(c)"
+                          [attr.aria-label]="'Edit ' + c.contact_name"
+                        >
+                          <mat-icon>edit</mat-icon>
+                        </button>
+                      }
+                      @if (can('delete')) {
+                        <button
+                          mat-icon-button
+                          type="button"
+                          class="delete"
+                          (click)="remove(c)"
+                          [attr.aria-label]="'Delete ' + c.contact_name"
+                        >
+                          <mat-icon>delete</mat-icon>
+                        </button>
+                      }
                     </td>
                   }
                 </tr>
@@ -148,6 +152,10 @@ export class ContactsPanel {
     // Reload only when the employee changes, not when the parent refreshes the same record.
     const employeeId = computed(() => this.employee().id);
     effect(() => this.load(employeeId()));
+  }
+
+  protected can(action: 'add' | 'edit' | 'delete'): boolean {
+    return allows(this.employee(), `employees.contacts.${action}`);
   }
 
   private load(id: string): void {

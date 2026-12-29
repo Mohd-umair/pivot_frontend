@@ -3,6 +3,7 @@ import { Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { AuthService } from '../../../core/auth/auth.service';
 import { ProjectContextService } from '../../../core/project/project-context.service';
 import { HelpGateway } from '../../../core/help/help.gateway';
 import { FilesGateway } from '../../../shared/files/files.gateway';
@@ -28,9 +29,14 @@ const employee = {
   abilities: { update: true },
 } as unknown as Employee;
 
-async function open(id?: string) {
+const projects = [
+  { id: 'p1', code: 'PMTN', name: 'MAINTENANCE', can_add: true, can_transfer_to: true },
+  { id: 'p2', code: 'P172C', name: 'VILLAS', can_add: true, can_transfer_to: true },
+];
+
+async function open(id?: string, can: (key: string, project?: string) => boolean = () => true) {
   const gateway = {
-    options: () => of(EMPTY_OPTIONS),
+    options: () => of({ ...EMPTY_OPTIONS, projects }),
     get: vi.fn(() => of(employee)),
     updateHr: vi.fn(() => of(employee)),
     create: vi.fn(() => of(employee)),
@@ -39,6 +45,7 @@ async function open(id?: string) {
     providers: [
       provideRouter([]),
       { provide: EmployeesGateway, useValue: gateway },
+      { provide: AuthService, useValue: { can } },
       { provide: FilesGateway, useValue: {} },
       { provide: HelpGateway, useValue: {} },
       { provide: ProjectContextService, useValue: { selectedId: () => null } },
@@ -70,7 +77,12 @@ async function open(id?: string) {
     find<HTMLButtonElement>('button[matStepperNext]').click();
     await fixture.whenStable();
   };
-  return { gateway, navigate, el, save, activeStep, type, next };
+  const pickProject = async (project: string) => {
+    fixture.componentInstance['form'].controls.assignment.controls.project.setValue(project);
+    await fixture.whenStable();
+  };
+  const steps = () => [...el.querySelectorAll('.mat-step-text-label')].map((l) => l.textContent);
+  return { gateway, navigate, el, save, activeStep, type, next, pickProject, steps };
 }
 
 describe('EmployeeFormPage', () => {
@@ -124,5 +136,35 @@ describe('EmployeeFormPage', () => {
     const page = await open();
     const legends = [...page.el.querySelectorAll('legend')].map((l) => l.textContent?.trim());
     expect(legends).toEqual(['Passport', 'Emirates ID']);
+  });
+
+  it('leaves out the steps the user may not fill in, and saves without them', async () => {
+    const page = await open(undefined, (key) => key === 'employees.list.add');
+    expect(page.steps()).toEqual(['Personal details', 'Assignment']);
+    await page.type('employee_no', '2001');
+    await page.type('full_name', 'NEW WORKER');
+    await page.pickProject('p1');
+    await page.save();
+
+    expect(page.gateway.create).toHaveBeenCalledWith(
+      expect.objectContaining({ project: 'p1', documents: [], contacts: [] }),
+    );
+  });
+
+  it('says so when the chosen project does not take documents from this user', async () => {
+    const page = await open(
+      undefined,
+      (key, project) => key !== 'employees.documents.add' || project === 'p1',
+    );
+    await page.pickProject('p1');
+    expect(page.el.textContent).not.toContain('so they are not saved');
+    await page.pickProject('p2');
+    expect(page.el.textContent).toContain('You may not add ID documents on this project');
+    await page.type('employee_no', '2001');
+    await page.type('full_name', 'NEW WORKER');
+    await page.save();
+    expect(page.gateway.create).toHaveBeenCalledWith(
+      expect.objectContaining({ project: 'p2', documents: [] }),
+    );
   });
 });

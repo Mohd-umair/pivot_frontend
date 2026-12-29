@@ -21,7 +21,8 @@ import { Certificate } from '../hse.models';
 import { Card } from '../../../shared/ui/card';
 import { Pill } from '../../../shared/ui/pill';
 import { EmployeeDetails } from '../../../shared/employee/employee-details';
-import { HseRecordDialog, HseSection, textOrNull } from './hse-base';
+import { allows } from '../../employees/employees.models';
+import { HseRecordDialog, HseSection, textOrNull, RecordAction } from './hse-base';
 import { FieldError } from '../../../shared/forms/field-error';
 import { DateInput } from '../../../shared/forms/date-input';
 
@@ -217,7 +218,7 @@ export class CertificateDialog extends HseRecordDialog<'certificates'> {
       @if (isEmpty()) {
         <app-pill cardStatus>Nothing recorded yet</app-pill>
       }
-      @if (canEdit()) {
+      @if (canAdd()) {
         <button cardActions mat-stroked-button type="button" (click)="add()">
           <mat-icon>add</mat-icon>
           Add certificate
@@ -279,7 +280,7 @@ export class CertificateDialog extends HseRecordDialog<'certificates'> {
                       [file]="c.file"
                       [target]="{ category: 'certificate', employee: employee().id, record: c.id }"
                       [canView]="true"
-                      [canEdit]="canEdit()"
+                      [canEdit]="canEdit() || (!c.file && canAdd())"
                       [what]="c.certificate_type.name + ' certificate copy'"
                       (changed)="load()"
                     />
@@ -295,6 +296,8 @@ export class CertificateDialog extends HseRecordDialog<'certificates'> {
                       >
                         <mat-icon>edit</mat-icon>
                       </button>
+                    }
+                    @if (canDelete()) {
                       <button
                         mat-icon-button
                         type="button"
@@ -320,6 +323,10 @@ export class CertificatesSection extends HseSection<'certificates'> {
   protected readonly kind = 'certificates';
   protected readonly editor = CertificateDialog;
   protected readonly noun = 'certificate';
+
+  protected allowed(action: RecordAction): boolean {
+    return allows(this.employee(), `safety.certificates.${action}`);
+  }
 
   protected describe(c: Certificate): string {
     return `The ${c.certificate_type.name} certificate${c.certificate_no ? ' ' + c.certificate_no : ''}`;

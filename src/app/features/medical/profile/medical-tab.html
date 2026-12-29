@@ -7,7 +7,7 @@
       Fitness results only. Clinical notes and diseases are visible to medical staff.
     }
   </p>
-  @if (!canEdit()) {
+  @if (readOnly()) {
     <span class="read-only"><mat-icon aria-hidden="true">visibility</mat-icon>Read only</span>
   }
 </div>
@@ -21,21 +21,25 @@
   <mat-progress-bar mode="indeterminate" aria-label="Loading medical record" />
 }
 
-<ul class="fitness" aria-label="Latest fitness result per screening">
-  @for (t of types; track t) {
-    <li class="fitness__card">
-      <span class="fitness__type">{{ typeLabels[t] }}</span>
-      @if (latest()[t]; as s) {
-        <app-screening-result [result]="s.result" />
-        <span class="fitness__date">{{ date(s.screened_on) }}</span>
-      } @else {
-        <span class="fitness__none"><mat-icon aria-hidden="true">help</mat-icon>Not screened</span>
-      }
-    </li>
-  }
-</ul>
+@if (can('medical.screenings.view', 'medical.summary.view')) {
+  <ul class="fitness" aria-label="Latest fitness result per screening">
+    @for (t of types; track t) {
+      <li class="fitness__card">
+        <span class="fitness__type">{{ typeLabels[t] }}</span>
+        @if (latest()[t]; as s) {
+          <app-screening-result [result]="s.result" />
+          <span class="fitness__date">{{ date(s.screened_on) }}</span>
+        } @else {
+          <span class="fitness__none"
+            ><mat-icon aria-hidden="true">help</mat-icon>Not screened</span
+          >
+        }
+      </li>
+    }
+  </ul>
+}
 
-@if (full()) {
+@if (can('medical.screenings.view')) {
   <app-card
     nested
     class="block"
@@ -45,7 +49,7 @@
     @if (!loading() && screenings().length === 0) {
       <app-pill cardStatus>Nothing recorded yet</app-pill>
     }
-    @if (canEdit()) {
+    @if (can('medical.screenings.add')) {
       <button cardActions mat-stroked-button type="button" (click)="addScreening()">
         <mat-icon>add</mat-icon>
         Record screening
@@ -84,7 +88,7 @@
                   }
                 </td>
                 <td class="actions">
-                  @if (canEdit()) {
+                  @if (can('medical.screenings.edit')) {
                     <button
                       mat-icon-button
                       type="button"
@@ -94,6 +98,8 @@
                     >
                       <mat-icon>edit</mat-icon>
                     </button>
+                  }
+                  @if (can('medical.screenings.delete')) {
                     <button
                       mat-icon-button
                       type="button"
@@ -121,12 +127,14 @@
       </div>
     }
   </app-card>
+}
 
+@if (can('medical.diseases.view')) {
   <app-card nested class="block" title="Diseases" subtitle="Chronic and occupational conditions.">
     @if (!loading() && diseases().length === 0) {
       <app-pill cardStatus>Nothing recorded yet</app-pill>
     }
-    @if (canEdit()) {
+    @if (can('medical.diseases.add')) {
       <button cardActions mat-stroked-button type="button" (click)="addDisease()">
         <mat-icon>add</mat-icon>
         Add disease
@@ -165,7 +173,7 @@
                 </td>
                 <td class="notes">{{ d.notes ?? '—' }}</td>
                 <td class="actions">
-                  @if (canEdit()) {
+                  @if (can('medical.diseases.edit')) {
                     <button
                       mat-icon-button
                       type="button"
@@ -175,6 +183,8 @@
                     >
                       <mat-icon>edit</mat-icon>
                     </button>
+                  }
+                  @if (can('medical.diseases.delete')) {
                     <button
                       mat-icon-button
                       type="button"
@@ -193,7 +203,9 @@
       </div>
     }
   </app-card>
+}
 
+@if (can('medical.register.view')) {
   <app-card
     nested
     class="block"
@@ -203,7 +215,7 @@
     @if (!loading() && !register()) {
       <app-pill cardStatus>Not opened yet</app-pill>
     }
-    @if (canEdit()) {
+    @if (can('medical.register.edit')) {
       <button cardActions mat-stroked-button type="button" (click)="editRegister()">
         <mat-icon>{{ register() ? 'edit' : 'add' }}</mat-icon>
         {{ register() ? 'Edit' : 'Open register' }}
@@ -221,8 +233,8 @@
             [employee]="employee()"
             [file]="r.file"
             [target]="{ category: 'health_register', employee: employee().id }"
-            [canView]="full()"
-            [canEdit]="canEdit()"
+            [canView]="true"
+            [canEdit]="can('medical.register.edit')"
             what="health register copy"
             (changed)="afterChange()"
           />

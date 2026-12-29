@@ -62,7 +62,7 @@ import { ProjectLabelPipe } from '../shared/util/project-label';
         <span class="w-2"></span>
       }
 
-      @if (auth.can('employees.view')) {
+      @if (auth.can('employees.list.view')) {
         <form class="search hidden md:flex" role="search" (submit)="search($event, query)">
           <mat-icon fontSet="material-symbols-rounded" aria-hidden="true">search</mat-icon>
           <input

@@ -23,7 +23,8 @@ import { catchError, map, of } from 'rxjs';
 import { apiErrorMessage } from '../../../shared/http/api-error';
 import { displayDate, displayDateTime } from '../../../shared/util/dates';
 import { EmployeesGateway } from '../employees.gateway';
-import { CONTRACT_LABELS, EMPTY_OPTIONS, Employee } from '../employees.models';
+import { CONTRACT_LABELS, EMPTY_OPTIONS, Employee, allows } from '../employees.models';
+import { Permission } from '../../../core/auth/auth.models';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ComplianceBadge, EmployeeStatusChip } from '../ui/employee-badges';
 import { DeleteEmployeeDialog, DeleteEmployeeDialogData } from '../ui/delete-employee.dialog';
@@ -39,8 +40,10 @@ import { MedicalTab } from '../../medical/profile/medical-tab';
 import { ProjectLabelPipe } from '../../../shared/util/project-label';
 import {
   FoldingSection,
+  HEALTH_VIEW,
   OpenSectionsStore,
   ProfileSection,
+  TRAINING_VIEW,
   ageInYears,
   documentsStatus,
   healthStatus,
@@ -65,7 +68,8 @@ import { Pill } from '../../../shared/ui/pill';
  * strip, a "still to fill in" strip, then the record (left) and at-a-glance
  * cards (right). No tabs, no department names. The lower sections fold and
  * open when this user has something to do there, when the link names them,
- * or when the user opened them before. Buttons follow the API's `abilities`.
+ * or when the user opened them before. Parts and buttons follow the API's
+ * `permissions` and `abilities` for this worker's project.
  */
 @Component({
   selector: 'app-employee-profile-page',
@@ -123,11 +127,17 @@ export class EmployeeProfilePage {
   protected readonly date = displayDate;
   protected readonly dateTime = displayDateTime;
 
-  /** Full medical part, or fitness results only (decided by the API per project). */
-  protected readonly canMedical = computed(() => {
-    const a = this.employee()?.abilities;
-    return !!a && (a.medical_view || a.medical_summary);
-  });
+  /** Any of these permissions on the worker's project. */
+  protected can(...keys: Permission[]): boolean {
+    const e = this.employee();
+    return !!e && allows(e, ...keys);
+  }
+  protected readonly canTraining = computed(() => this.can(...TRAINING_VIEW));
+  /** Full health part, or fitness results only. */
+  protected readonly canMedical = computed(() => this.can(...HEALTH_VIEW, 'medical.summary.view'));
+  protected readonly canCompliance = computed(() =>
+    this.can('safety.inductions.view', 'safety.certificates.view', 'employees.documents.view'),
+  );
   private readonly auth = inject(AuthService);
   private readonly remembered = new OpenSectionsStore(
     localStorage,
@@ -146,16 +156,12 @@ export class EmployeeProfilePage {
   protected readonly age = computed(() => ageInYears(this.employee()?.date_of_birth ?? null));
   /** Parts still to fill in that this user can see, with the section that holds each. */
   protected readonly missing = computed(() => {
-    const e = this.employee();
-    if (!e?.compliance) return [];
-    return missingParts(e.compliance, {
-      training: e.abilities.hse_view,
-      health: e.abilities.medical_view || e.abilities.medical_summary,
-    });
+    const c = this.employee()?.compliance;
+    return c ? missingParts(c) : [];
   });
   protected readonly overall = computed(() => {
-    const e = this.employee();
-    return e?.compliance ? overallCompliance(e.compliance, e.abilities.hse_view) : null;
+    const c = this.employee()?.compliance;
+    return c ? overallCompliance(c) : null;
   });
   protected readonly training = computed(() => this.withEmployee(trainingStatus));
   protected readonly health = computed(() => this.withEmployee(healthStatus));
@@ -172,8 +178,9 @@ export class EmployeeProfilePage {
     { initialValue: EMPTY_OPTIONS },
   );
   protected readonly canTransfer = computed(() => {
-    const e = this.employee();
-    return !!e && e.abilities.update && this.options().projects.some((p) => p.can_edit);
+    return (
+      this.can('employees.transfers.add') && this.options().projects.some((p) => p.can_transfer_to)
+    );
   });
   /** The header's ⋮ menu shows only when it has something in it. */
   protected readonly hasMoreActions = computed(() => {

@@ -66,15 +66,17 @@
       }
     </div>
 
-    @if (e.abilities.hse_view) {
+    @if (can('safety.inductions.view')) {
       <app-header-stat label="Induction">
         <app-compliance [status]="e.compliance?.induction_status" />
       </app-header-stat>
     }
-    <app-header-stat label="ID documents">
-      <app-compliance [status]="e.compliance?.id_status" />
-    </app-header-stat>
-    @if (e.abilities.hse_view) {
+    @if (can('employees.documents.view')) {
+      <app-header-stat label="ID documents">
+        <app-compliance [status]="e.compliance?.id_status" />
+      </app-header-stat>
+    }
+    @if (can('safety.certificates.view')) {
       <app-header-stat label="Certificates">
         <app-compliance [status]="e.compliance?.certificate_status" />
       </app-header-stat>
@@ -145,16 +147,20 @@
         </app-field-grid>
       </app-card>
 
-      <app-contacts-panel [employee]="e" (changed)="load()" />
+      @if (can('employees.contacts.view')) {
+        <app-contacts-panel [employee]="e" (changed)="load()" />
+      }
 
-      <app-assignments-panel
-        [employeeId]="e.id"
-        [version]="assignmentsVersion()"
-        [canTransfer]="canTransfer()"
-        (transfer)="transfer()"
-      />
+      @if (can('employees.transfers.view')) {
+        <app-assignments-panel
+          [employeeId]="e.id"
+          [version]="assignmentsVersion()"
+          [canTransfer]="canTransfer()"
+          (transfer)="transfer()"
+        />
+      }
 
-      @if (e.abilities.hse_view) {
+      @if (canTraining()) {
         <app-card
           id="training"
           title="Induction & training"
@@ -196,20 +202,23 @@
         </app-card>
       }
 
-      <app-card
-        id="documents"
-        title="ID documents"
-        collapsible
-        [open]="isOpen('documents')"
-        (toggled)="toggle('documents')"
-      >
-        @if (documents(); as s) {
-          <app-pill cardStatus [tone]="s.warn ? 'danger' : 'neutral'">{{ s.text }}</app-pill>
-        }
-        @if (isOpen('documents')) {
-          <app-documents-tab [employee]="e" (changed)="load()" />
-        }
-      </app-card>
+      <!-- Holds the photo too, so a user who may only change the photo gets it as "Photo". -->
+      @if (can('employees.documents.view') || e.abilities.update) {
+        <app-card
+          id="documents"
+          [title]="can('employees.documents.view') ? 'ID documents' : 'Photo'"
+          collapsible
+          [open]="isOpen('documents')"
+          (toggled)="toggle('documents')"
+        >
+          @if (documents(); as s) {
+            <app-pill cardStatus [tone]="s.warn ? 'danger' : 'neutral'">{{ s.text }}</app-pill>
+          }
+          @if (isOpen('documents')) {
+            <app-documents-tab [employee]="e" (changed)="load()" />
+          }
+        </app-card>
+      }
 
       <app-card
         id="history"
@@ -226,71 +235,81 @@
     </div>
 
     <aside class="side" aria-label="At a glance">
-      <app-card title="Compliance">
-        @if (overall(); as o) {
-          <app-pill cardActions [tone]="o.tone">{{ o.label }}</app-pill>
-        }
-        @if (e.compliance; as c) {
-          <ul class="status-list">
-            @if (e.abilities.hse_view) {
-              <li>
-                <span>
-                  Induction
-                  @if (c.next_refresher_due) {
-                    <span class="status-list__hint"
-                      >Refresher due {{ date(c.next_refresher_due) }}</span
-                    >
-                  }
-                </span>
-                <app-compliance [status]="c.induction_status" />
-              </li>
-              <li>
-                <span>
-                  Certificates
-                  @if (c.nearest_certificate_expiry) {
-                    <span class="status-list__hint"
-                      >Next expiry {{ date(c.nearest_certificate_expiry) }}</span
-                    >
-                  }
-                </span>
-                <app-compliance [status]="c.certificate_status" />
-              </li>
-            }
-            <li>
-              <span>
-                ID documents
-                @if (c.nearest_id_expiry) {
-                  <span class="status-list__hint">Next expiry {{ date(c.nearest_id_expiry) }}</span>
-                }
-              </span>
-              <app-compliance [status]="c.id_status" />
-            </li>
-          </ul>
-        } @else {
-          <p class="muted no-margin">Compliance is tracked for active employees only.</p>
-        }
-      </app-card>
+      @if (canCompliance()) {
+        <app-card title="Compliance">
+          @if (overall(); as o) {
+            <app-pill cardActions [tone]="o.tone">{{ o.label }}</app-pill>
+          }
+          @if (e.compliance; as c) {
+            <ul class="status-list">
+              @if (can('safety.inductions.view')) {
+                <li>
+                  <span>
+                    Induction
+                    @if (c.next_refresher_due) {
+                      <span class="status-list__hint"
+                        >Refresher due {{ date(c.next_refresher_due) }}</span
+                      >
+                    }
+                  </span>
+                  <app-compliance [status]="c.induction_status" />
+                </li>
+              }
+              @if (can('safety.certificates.view')) {
+                <li>
+                  <span>
+                    Certificates
+                    @if (c.nearest_certificate_expiry) {
+                      <span class="status-list__hint"
+                        >Next expiry {{ date(c.nearest_certificate_expiry) }}</span
+                      >
+                    }
+                  </span>
+                  <app-compliance [status]="c.certificate_status" />
+                </li>
+              }
+              @if (can('employees.documents.view')) {
+                <li>
+                  <span>
+                    ID documents
+                    @if (c.nearest_id_expiry) {
+                      <span class="status-list__hint"
+                        >Next expiry {{ date(c.nearest_id_expiry) }}</span
+                      >
+                    }
+                  </span>
+                  <app-compliance [status]="c.id_status" />
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="muted no-margin">Compliance is tracked for active employees only.</p>
+          }
+        </app-card>
+      }
 
       <app-card title="In an emergency" icon="favorite" iconTone="danger">
         <app-field-grid [cols]="1">
           <app-field label="Blood group" [value]="e.blood_group" />
-          <app-field label="Primary contact">
-            @if (e.primary_contact; as pc) {
-              <div class="contact-name">
-                {{ pc.contact_name }}
-                @if (pc.relationship) {
-                  <span class="muted">({{ pc.relationship }})</span>
-                }
-              </div>
-              <a class="phone" [href]="'tel:' + pc.phone">
-                <mat-icon aria-hidden="true">call</mat-icon>{{ pc.phone }}
-              </a>
-            } @else {
-              <span class="warn">
-                <mat-icon aria-hidden="true">warning</mat-icon>No emergency contact
-              </span>
-            }
-          </app-field>
+          @if (can('employees.contacts.view')) {
+            <app-field label="Primary contact">
+              @if (e.primary_contact; as pc) {
+                <div class="contact-name">
+                  {{ pc.contact_name }}
+                  @if (pc.relationship) {
+                    <span class="muted">({{ pc.relationship }})</span>
+                  }
+                </div>
+                <a class="phone" [href]="'tel:' + pc.phone">
+                  <mat-icon aria-hidden="true">call</mat-icon>{{ pc.phone }}
+                </a>
+              } @else {
+                <span class="warn">
+                  <mat-icon aria-hidden="true">warning</mat-icon>No emergency contact
+                </span>
+              }
+            </app-field>
+          }
         </app-field-grid>
       </app-card>
 

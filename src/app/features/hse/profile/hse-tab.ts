@@ -13,12 +13,12 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { RouterLink } from '@angular/router';
 
-import { AuthService } from '../../../core/auth/auth.service';
+import { Permission } from '../../../core/auth/auth.models';
 import { apiErrorMessage } from '../../../shared/http/api-error';
 import { Card } from '../../../shared/ui/card';
 import { Pill } from '../../../shared/ui/pill';
 import { displayDateTime } from '../../../shared/util/dates';
-import { Employee } from '../../employees/employees.models';
+import { Employee, allows } from '../../employees/employees.models';
 import { HseGateway } from '../hse.gateway';
 import { Incident } from '../hse.models';
 import { CertificatesSection } from './certificates.section';
@@ -99,7 +99,6 @@ import { ViolationsSection } from './violations.section';
 })
 export class EmployeeIncidents {
   private readonly gateway = inject(HseGateway);
-  private readonly auth = inject(AuthService);
 
   readonly employee = input.required<Employee>();
 
@@ -110,9 +109,7 @@ export class EmployeeIncidents {
   protected readonly isEmpty = computed(
     () => !this.loading() && !this.error() && this.rows().length === 0,
   );
-  protected readonly canReport = computed(() =>
-    this.auth.can('hse.edit', this.employee().project?.id ?? null),
-  );
+  protected readonly canReport = computed(() => allows(this.employee(), 'safety.incidents.add'));
 
   constructor() {
     const id = computed(() => this.employee().id);
@@ -136,9 +133,24 @@ export class EmployeeIncidents {
   }
 }
 
+/** Any of these gives at least one button in this part. */
+const CHANGES: readonly Permission[] = [
+  'safety.inductions.add',
+  'safety.inductions.edit',
+  'safety.inductions.delete',
+  'safety.certificates.add',
+  'safety.certificates.edit',
+  'safety.certificates.delete',
+  'safety.violations.add',
+  'safety.violations.edit',
+  'safety.violations.delete',
+  'safety.incidents.add',
+];
+
 /**
  * The profile's induction & training part: every list stacked on one page
  * (induction, certificates, violations, incidents), no sub-tabs. PPE has its own section.
+ * Each list shows with its own view permission.
  */
 @Component({
   selector: 'app-hse-tab',
@@ -151,14 +163,22 @@ export class EmployeeIncidents {
     ViolationsSection,
   ],
   template: `
-    @if (!employee().abilities.hse_edit) {
+    @if (readOnly()) {
       <p class="read-only"><mat-icon aria-hidden="true">visibility</mat-icon>Read only</p>
     }
     <div class="stack">
-      <app-inductions-section [employee]="employee()" (changed)="changed.emit()" />
-      <app-certificates-section [employee]="employee()" (changed)="changed.emit()" />
-      <app-violations-section [employee]="employee()" (changed)="changed.emit()" />
-      <app-employee-incidents [employee]="employee()" />
+      @if (can('safety.inductions.view')) {
+        <app-inductions-section [employee]="employee()" (changed)="changed.emit()" />
+      }
+      @if (can('safety.certificates.view')) {
+        <app-certificates-section [employee]="employee()" (changed)="changed.emit()" />
+      }
+      @if (can('safety.violations.view')) {
+        <app-violations-section [employee]="employee()" (changed)="changed.emit()" />
+      }
+      @if (can('safety.incidents.view')) {
+        <app-employee-incidents [employee]="employee()" />
+      }
     </div>
   `,
   styles: `
@@ -197,4 +217,10 @@ export class EmployeeIncidents {
 export class HseTab {
   readonly employee = input.required<Employee>();
   readonly changed = output();
+
+  protected readonly readOnly = computed(() => !this.can(...CHANGES));
+
+  protected can(...keys: Permission[]): boolean {
+    return allows(this.employee(), ...keys);
+  }
 }

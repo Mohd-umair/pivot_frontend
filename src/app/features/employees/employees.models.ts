@@ -1,3 +1,4 @@
+import { Permission } from '../../core/auth/auth.models';
 import { ContractType, EmployeeStatus } from '../../shared/employee/employee-status';
 import { StoredFileMeta } from '../../shared/files/files.models';
 import { HelmetTag } from '../qr/qr.models';
@@ -34,17 +35,19 @@ export interface ProjectRef {
   readonly name: string;
 }
 
+/** A part the user may not see on the worker's project is null. */
 export interface ComplianceSummary {
-  readonly induction_status: ComplianceStatus;
+  readonly induction_status: ComplianceStatus | null;
   readonly last_induction_on: string | null;
   readonly next_refresher_due: string | null;
+  /** Also null when the worker has no certificates. */
   readonly certificate_status: ComplianceStatus | null;
   readonly nearest_certificate_expiry: string | null;
-  readonly id_status: ComplianceStatus;
+  readonly id_status: ComplianceStatus | null;
   readonly nearest_id_expiry: string | null;
   readonly missing_hr: boolean;
-  readonly missing_hse: boolean;
-  readonly missing_medical: boolean;
+  readonly missing_hse: boolean | null;
+  readonly missing_medical: boolean | null;
 }
 
 export interface EmployeeRow {
@@ -80,15 +83,12 @@ export interface Employee extends EmployeeRow {
   readonly counts: { readonly documents: number | null; readonly contacts: number | null };
   readonly created_at: string | null;
   readonly updated_at: string | null;
+  /** Every permission the signed-in user holds on this worker's project; read it with `allows()`. */
+  readonly permissions: readonly Permission[];
   readonly abilities: {
     readonly update: boolean;
     readonly delete: boolean;
-    readonly view_sensitive: boolean;
-    /** See inductions, certificates, violations and incidents (hse.view; hse.edit includes it). */
-    readonly hse_view: boolean;
-    /** Record inductions, certificates and violations (hse.edit on the worker's project). */
-    readonly hse_edit: boolean;
-    /** See the PPE given to the worker (ppe.view or hse.view). */
+    /** See the PPE given to the worker (ppe.view or safety.worker-ppe.view). */
     readonly ppe_view: boolean;
     /** Give PPE to the worker (ppe.issue only). */
     readonly ppe_issue: boolean;
@@ -96,12 +96,12 @@ export interface Employee extends EmployeeRow {
     readonly qr_add: boolean;
     readonly qr_delete: boolean;
     readonly qr_print: boolean;
-    /** Screenings, diseases and health register (medical.view; every read is logged). */
-    readonly medical_view: boolean;
-    readonly medical_edit: boolean;
-    /** Fitness results only (medical.summary or medical.view). */
-    readonly medical_summary: boolean;
   };
+}
+
+/** True when the user holds any of these permissions on the worker's project. */
+export function allows(e: Pick<Employee, 'permissions'>, ...keys: Permission[]): boolean {
+  return keys.some((k) => e.permissions.includes(k));
 }
 
 export interface IdentityDocument {
@@ -116,7 +116,7 @@ export interface IdentityDocument {
   readonly has_file: boolean;
   /** The front side (or only copy) is on file. Older APIs leave it out. */
   readonly has_front_file?: boolean;
-  /** Scanned copy; opening it needs sensitive.view (logged). */
+  /** Scanned copy; opening it needs employees.documents.reveal (logged). */
   readonly file?: StoredFileMeta | null;
   /** Back side of a two-sided document (passport); `file` is then the front. Both are mandatory. */
   readonly has_back_file?: boolean;
@@ -164,7 +164,12 @@ export interface EmployeeOptions {
   readonly statuses: readonly EmployeeStatus[];
   readonly blood_groups: readonly string[];
   readonly document_types: readonly DocumentType[];
-  readonly projects: readonly (ProjectRef & { readonly can_edit: boolean })[];
+  readonly projects: readonly (ProjectRef & {
+    /** May add a new employee on this project. */
+    readonly can_add: boolean;
+    /** May move an employee to this project. */
+    readonly can_transfer_to: boolean;
+  })[];
   readonly positions: readonly { readonly id: string; readonly title: string }[];
   readonly departments: readonly { readonly id: string; readonly name: string }[];
   readonly nationalities: readonly { readonly code: string; readonly name: string }[];
@@ -219,7 +224,8 @@ export interface EmployeeQuery extends EmployeeFilters {
 export interface EmployeeSummary {
   readonly total: number;
   readonly active: number;
-  readonly id_missing: number;
+  /** null when the user may not see ID documents. */
+  readonly id_missing: number | null;
   /** null when the user may not see inductions. */
   readonly induction_missing: number | null;
   readonly induction_overdue: number | null;

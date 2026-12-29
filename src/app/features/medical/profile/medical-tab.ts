@@ -8,6 +8,7 @@ import {
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ComponentType } from '@angular/cdk/portal';
@@ -16,15 +17,16 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { forkJoin } from 'rxjs';
+import { forkJoin, of } from 'rxjs';
 
+import { Permission } from '../../../core/auth/auth.models';
 import { FileCell } from '../../../shared/files/file-cell';
 import { apiErrorMessage } from '../../../shared/http/api-error';
 import { Card } from '../../../shared/ui/card';
 import { confirmAction } from '../../../shared/ui/confirm.dialog';
 import { Pill } from '../../../shared/ui/pill';
 import { displayDate } from '../../../shared/util/dates';
-import { Employee } from '../../employees/employees.models';
+import { Employee, allows } from '../../employees/employees.models';
 import { MedicalGateway, MedicalKind } from '../medical.gateway';
 import {
   DISEASE_CATEGORY_LABELS,
@@ -35,14 +37,15 @@ import {
   SCREENING_TYPE_LABELS,
   Screening,
 } from '../medical.models';
+import { HEALTH_VIEW } from '../../employees/profile/profile-sections';
 import { ScreeningResultPill } from '../ui/screening-result';
 import { DiseaseDialog, HealthRegisterDialog, ScreeningDialog } from './medical-dialogs';
 
 /**
- * The Medical part of the profile. With medical.view: screenings, diseases
- * and the health register (each read is logged by the API). With only
- * medical.summary: the latest fitness result per screening type, nothing more.
- * Buttons follow `abilities.medical_edit`; the API checks it again.
+ * The health part of the profile: screenings, diseases and the health register,
+ * each with its own view permission (each read is logged by the API). With only
+ * medical.summary.view: the latest fitness result per screening type, nothing more.
+ * Each button follows its own permission; the API checks it again.
  */
 @Component({
   selector: 'app-medical-tab',
@@ -74,8 +77,9 @@ export class MedicalTab {
   protected readonly types = SCREENING_TYPES;
   protected readonly categories = DISEASE_CATEGORY_LABELS;
 
-  protected readonly full = computed(() => this.employee().abilities.medical_view);
-  protected readonly canEdit = computed(() => this.employee().abilities.medical_edit);
+  /** Sees any of the confidential records, not only the fitness results. */
+  protected readonly full = computed(() => this.can(...HEALTH_VIEW));
+  protected readonly readOnly = computed(() => !this.can(...CHANGES));
 
   protected readonly screenings = signal<readonly Screening[]>([]);
   protected readonly diseases = signal<readonly Disease[]>([]);
@@ -86,7 +90,7 @@ export class MedicalTab {
 
   /** Latest screening per type: from the full list, or the summary endpoint. */
   protected readonly latest = computed<MedicalSummary>(() => {
-    if (!this.full()) return this.summaryOnly() ?? EMPTY_SUMMARY;
+    if (!this.can('medical.screenings.view')) return this.summaryOnly() ?? EMPTY_SUMMARY;
     const out: Record<string, Screening | null> = {};
     for (const t of SCREENING_TYPES) {
       out[t] = this.screenings().find((s) => s.screening_type === t) ?? null; // newest first
@@ -97,25 +101,30 @@ export class MedicalTab {
   constructor() {
     // Reload only when the worker changes, not when the parent refreshes the same record.
     const employeeId = computed(() => this.employee().id);
-    effect(() => this.load(employeeId()));
+    effect(() => {
+      const id = employeeId();
+      untracked(() => this.load(id));
+    });
+  }
+
+  protected can(...keys: Permission[]): boolean {
+    return allows(this.employee(), ...keys);
   }
 
   protected load(id: string = this.employee().id): void {
     this.loading.set(true);
-    if (!this.full()) {
-      this.gateway.summary(id).subscribe({
-        next: (s) => this.done(() => this.summaryOnly.set(s)),
-        error: (err: unknown) => this.failed(err),
-      });
-      return;
-    }
+    // Only what the user may see: each read of a confidential record is logged.
+    const screenings = this.can('medical.screenings.view');
     forkJoin({
-      screenings: this.gateway.records(id, 'screenings'),
-      diseases: this.gateway.records(id, 'diseases'),
-      register: this.gateway.healthRegister(id),
+      summary:
+        !screenings && this.can('medical.summary.view') ? this.gateway.summary(id) : of(null),
+      screenings: screenings ? this.gateway.records(id, 'screenings') : of([]),
+      diseases: this.can('medical.diseases.view') ? this.gateway.records(id, 'diseases') : of([]),
+      register: this.can('medical.register.view') ? this.gateway.healthRegister(id) : of(null),
     }).subscribe({
       next: (r) =>
         this.done(() => {
+          this.summaryOnly.set(r.summary);
           this.screenings.set(r.screenings);
           this.diseases.set(r.diseases);
           this.register.set(r.register);
@@ -189,6 +198,17 @@ export class MedicalTab {
     this.loading.set(false);
   }
 }
+
+/** Any of these gives at least one button in this part. */
+const CHANGES: readonly Permission[] = [
+  'medical.screenings.add',
+  'medical.screenings.edit',
+  'medical.screenings.delete',
+  'medical.diseases.add',
+  'medical.diseases.edit',
+  'medical.diseases.delete',
+  'medical.register.edit',
+];
 
 const EMPTY_SUMMARY: MedicalSummary = {
   pre_employment: null,

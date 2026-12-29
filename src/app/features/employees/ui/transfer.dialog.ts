@@ -87,7 +87,7 @@ export interface TransferDialogResult {
               }
             </mat-select>
             @if (projects().length === 0) {
-              <mat-hint>You cannot edit HR records on any project.</mat-hint>
+              <mat-hint>You may not move employees to another project.</mat-hint>
             }
           </mat-form-field>
           <mat-form-field>
@@ -137,7 +137,7 @@ export class TransferDialog {
   protected readonly projects = computed<readonly ProjectRef[]>(() => {
     const list = this.currentProjects();
     const sameId = list.length === 1 ? (list[0]?.id ?? null) : null;
-    return this.data.options.projects.filter((p) => p.can_edit && p.id !== sameId);
+    return this.data.options.projects.filter((p) => p.can_transfer_to && p.id !== sameId);
   });
   /** The API takes a transfer up to a year ahead. */
   protected readonly latest = addMonthsNoOverflow(businessToday(), 12);

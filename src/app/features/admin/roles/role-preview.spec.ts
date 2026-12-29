@@ -31,8 +31,8 @@ const catalog: PermissionModule[] = [
     company_wide_only: false,
     features: [],
     permissions: [
-      p('employees.view', 'View employees', 'See records'),
-      p('hse.edit', 'Edit HSE', 'Inductions and helmet tags'),
+      p('employees.list.view', 'View employees', 'See records'),
+      p('safety.incidents.view', 'View incidents', 'Inductions and helmet tags'),
     ],
   },
   {
@@ -49,8 +49,18 @@ const nav: NavSection[] = [
   {
     title: 'Records',
     items: [
-      { label: 'Employees', icon: 'badge', route: '/employees', permissions: ['employees.view'] },
-      { label: 'Incidents', icon: 'report', route: '/incidents', permissions: ['hse.edit'] },
+      {
+        label: 'Employees',
+        icon: 'badge',
+        route: '/employees',
+        permissions: ['employees.list.view'],
+      },
+      {
+        label: 'Incidents',
+        icon: 'report',
+        route: '/incidents',
+        permissions: ['safety.incidents.view'],
+      },
     ],
   },
 ];
@@ -64,7 +74,7 @@ const set = (...p: Permission[]) => new Set<Permission>(p);
 
 describe('previewRole', () => {
   it('shows only menu items the permissions unlock, plus open items', () => {
-    const p = previewRole(set('employees.view'), catalog, nav, tabs);
+    const p = previewRole(set('employees.list.view'), catalog, nav, tabs);
     expect(p.menu.map((s) => s.items.map((i) => i.label))).toEqual([['Help'], ['Employees']]);
     expect(p.adminTabs).toEqual([]);
     expect(p.capabilities).toEqual([{ module: 'Employees', labels: ['View employees'] }]);
@@ -85,12 +95,12 @@ describe('previewRole', () => {
         company_wide_only: false,
         features: [],
         permissions: [
-          p('employees.view', 'View employees', ''),
-          p('import.run', 'Run import', '', { company_wide_only: true }),
+          p('employees.list.view', 'View employees', ''),
+          p('employees.list.import', 'Run import', '', { company_wide_only: true }),
         ],
       },
     ];
-    const both = previewRole(set('employees.view', 'import.run'), mixed, nav, tabs);
+    const both = previewRole(set('employees.list.view', 'employees.list.import'), mixed, nav, tabs);
     expect(both.companyWideOnly).toEqual(['Run import']);
   });
 });
@@ -115,7 +125,7 @@ describe('filterCatalog', () => {
 
   it('matches label, description or key, case-insensitively', () => {
     expect(filterCatalog(catalog, 'HELMET')[0]?.permissions.map((p) => p.key)).toEqual([
-      'hse.edit',
+      'safety.incidents.view',
     ]);
     expect(filterCatalog(catalog, 'users.man').map((m) => m.module)).toEqual(['admin']);
   });

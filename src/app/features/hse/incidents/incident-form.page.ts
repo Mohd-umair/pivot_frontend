@@ -90,7 +90,7 @@ function toDubaiLocal(iso: string): string {
 
 /**
  * Report, view or edit an incident. Several workers can be involved, each
- * with an injury and lost days. Users without hse.edit on the incident's
+ * with an injury and lost days. Users without safety.incidents.edit on the incident's
  * project see it read-only.
  */
 @Component({
@@ -159,7 +159,7 @@ export class IncidentFormPage {
     this.isNew() ? true : (this.incident()?.abilities.update ?? false),
   );
   protected readonly projects = computed(() =>
-    this.projectContext.projects().filter((p) => this.auth.can('hse.edit', p.id)),
+    this.projectContext.projects().filter((p) => this.auth.can('safety.incidents.add', p.id)),
   );
 
   protected readonly form = this.fb.group({

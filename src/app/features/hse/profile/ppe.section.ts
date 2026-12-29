@@ -340,7 +340,7 @@ export class PpeDialog extends HseRecordDialog<'ppe-issues'> {
       @if (isEmpty()) {
         <app-pill cardStatus>Nothing recorded yet</app-pill>
       }
-      @if (canEdit()) {
+      @if (canAdd()) {
         <button cardActions mat-stroked-button type="button" (click)="add()">
           <mat-icon>add</mat-icon>
           Issue PPE
@@ -403,6 +403,8 @@ export class PpeDialog extends HseRecordDialog<'ppe-issues'> {
                       >
                         <mat-icon>edit</mat-icon>
                       </button>
+                    }
+                    @if (canDelete()) {
                       <button
                         mat-icon-button
                         type="button"
@@ -428,9 +430,12 @@ export class PpeSection extends HseSection<'ppe-issues'> {
   protected readonly kind = 'ppe-issues';
   protected readonly editor = PpeDialog;
   protected readonly noun = 'PPE issue';
-  /** Only ppe.issue gives PPE; HSE users see the list without the buttons. */
-  protected override readonly canEdit = computed(() => this.employee().abilities.ppe_issue);
   protected readonly issueLabels = PPE_ISSUE_LABELS;
+
+  /** One permission (ppe.issue) for all three; others who see the list get no buttons. */
+  protected allowed(): boolean {
+    return this.employee().abilities.ppe_issue;
+  }
 
   protected lineLabel(l: PpeLine): string {
     const detail = l.variant?.label ?? l.size;

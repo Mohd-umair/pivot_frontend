@@ -222,7 +222,7 @@ export class IncidentsPage {
     return p ? projectLabel(p) : 'All projects you have access to';
   });
   protected readonly canReport = computed(() =>
-    this.projectContext.projects().some((p) => this.auth.can('hse.edit', p.id)),
+    this.projectContext.projects().some((p) => this.auth.can('safety.incidents.add', p.id)),
   );
 
   constructor() {

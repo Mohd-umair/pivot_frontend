@@ -18,7 +18,8 @@ import { Card } from '../../../shared/ui/card';
 import { Pill } from '../../../shared/ui/pill';
 import { EmployeeDetails } from '../../../shared/employee/employee-details';
 import { injectRefresherMonths, refresherPreview } from '../refresher-months';
-import { HseRecordDialog, HseSection, textOrNull } from './hse-base';
+import { allows } from '../../employees/employees.models';
+import { HseRecordDialog, HseSection, textOrNull, RecordAction } from './hse-base';
 import { FieldError } from '../../../shared/forms/field-error';
 import { DateInput } from '../../../shared/forms/date-input';
 
@@ -133,7 +134,7 @@ export class InductionDialog extends HseRecordDialog<'inductions'> {
       @if (isEmpty()) {
         <app-pill cardStatus>Nothing recorded yet</app-pill>
       }
-      @if (canEdit()) {
+      @if (canAdd()) {
         <button cardActions mat-stroked-button type="button" (click)="add()">
           <mat-icon>add</mat-icon>
           Record induction
@@ -190,6 +191,8 @@ export class InductionDialog extends HseRecordDialog<'inductions'> {
                       >
                         <mat-icon>edit</mat-icon>
                       </button>
+                    }
+                    @if (canDelete()) {
                       <button
                         mat-icon-button
                         type="button"
@@ -218,6 +221,10 @@ export class InductionsSection extends HseSection<'inductions'> {
   protected readonly labels = INDUCTION_TYPE_LABELS;
 
   protected readonly months = injectRefresherMonths();
+
+  protected allowed(action: RecordAction): boolean {
+    return allows(this.employee(), `safety.inductions.${action}`);
+  }
 
   protected describe(i: Induction): string {
     return `The ${this.labels[i.induction_type].toLowerCase()} induction of ${displayDate(i.conducted_on)}`;

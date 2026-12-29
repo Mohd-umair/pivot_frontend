@@ -112,6 +112,7 @@ export function documentGroup(fb: FormBuilder, docType: DocumentType): FormGroup
 export function documentCopies(
   form: EmployeeForm,
 ): { doc_type: DocumentType; file: File; side?: FileSide }[] {
+  if (form.controls.documents.disabled) return [];
   return form.controls.documents.controls.flatMap((g) => {
     const docType = g.controls['doc_type'].value as DocumentType;
     const front = g.controls['copy'].value as File | null;
@@ -174,14 +175,15 @@ export function newEmployeePayload(form: EmployeeForm): NewEmployee {
     employee_no: form.controls.personal.getRawValue().employee_no.trim(),
     project: a.project,
     start_date: orNull(a.start_date),
-    documents: documents.map((d): DocumentPayload => ({
+    // A disabled part is one the user may not add on this project.
+    documents: (form.controls.documents.disabled ? [] : documents).map((d): DocumentPayload => ({
       doc_type: d['doc_type'] as DocumentType,
       doc_number: d['doc_number'].trim(),
       provider: orNull(d['provider']),
       issue_date: orNull(d['issue_date']),
       expiry_date: orNull(d['expiry_date']),
     })),
-    contacts: contacts.map((c): ContactPayload => ({
+    contacts: (form.controls.contacts.disabled ? [] : contacts).map((c): ContactPayload => ({
       contact_name: cleanName(c['contact_name']),
       relationship: orNull(c['relationship']),
       phone: c['phone'].trim(),

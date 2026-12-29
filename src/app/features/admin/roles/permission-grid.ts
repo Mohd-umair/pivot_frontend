@@ -1,7 +1,7 @@
 import { Permission } from '../../../core/auth/auth.models';
 import { CatalogPermission, PermissionModule } from '../admin.models';
 
-/** Actions with their own column, in this order. Every other action goes under "Other". */
+/** Actions with their own column, in this order. Every other action goes on a line under the feature. */
 const COLUMN_ORDER = ['view', 'add', 'edit', 'delete', 'import', 'export'];
 
 export interface GridColumn {
@@ -21,7 +21,6 @@ export interface GridRow {
 export interface PermissionGrid {
   readonly columns: readonly GridColumn[];
   readonly rows: readonly GridRow[];
-  readonly hasOthers: boolean;
 }
 
 /** A page that will not work because the role lacks another permission. */
@@ -53,7 +52,7 @@ export function gridOf(module: PermissionModule): PermissionGrid | null {
     })
     .filter((r) => r.permissions.length > 0);
 
-  return { columns, rows, hasOthers: rows.some((r) => r.others.length > 0) };
+  return { columns, rows };
 }
 
 /**

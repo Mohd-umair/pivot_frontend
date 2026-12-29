@@ -11,7 +11,13 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import {
+  AbstractControl,
+  FormArray,
+  FormBuilder,
+  FormGroup,
+  ReactiveFormsModule,
+} from '@angular/forms';
 import { STEPPER_GLOBAL_OPTIONS } from '@angular/cdk/stepper';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -26,6 +32,8 @@ import { MatStepper, MatStepperModule } from '@angular/material/stepper';
 import { Router } from '@angular/router';
 import { Observable, catchError, concatMap, from, last, map, of, switchMap, toArray } from 'rxjs';
 
+import { Permission } from '../../../core/auth/auth.models';
+import { AuthService } from '../../../core/auth/auth.service';
 import { ProjectContextService } from '../../../core/project/project-context.service';
 import { FileUpload } from '../../../shared/files/file-upload';
 import { LightboxScope } from '../../../shared/ui/lightbox/lightbox-scope';
@@ -117,6 +125,8 @@ export class EmployeeFormPage implements HasUnsavedChanges {
 
   private readonly stepper = viewChild(MatStepper);
 
+  private readonly auth = inject(AuthService);
+
   // Inputs are not set yet at construction: build for create, switch in the effect below.
   protected readonly form = buildEmployeeForm(this.fb);
   protected readonly documents = this.form.controls.documents;
@@ -127,8 +137,26 @@ export class EmployeeFormPage implements HasUnsavedChanges {
     { initialValue: EMPTY_OPTIONS },
   );
   protected readonly editableProjects = computed(() =>
-    this.options().projects.filter((p) => p.can_edit),
+    this.options().projects.filter((p) => p.can_add),
   );
+
+  /** The steps show when the user may add these on any project they can add employees to. */
+  protected readonly documentsStep = computed(() => this.addsOnSome('employees.documents.add'));
+  protected readonly contactsStep = computed(() => this.addsOnSome('employees.contacts.add'));
+  private readonly project = toSignal(this.form.controls.assignment.controls.project.valueChanges, {
+    initialValue: '',
+  });
+  /** What is filled in above but cannot be saved on the chosen project; null when all of it can. */
+  protected readonly leftOut = computed(() => {
+    if (!this.project()) return null;
+    const parts = [
+      this.documentsStep() && !this.savesDocuments() ? 'ID documents' : null,
+      this.contactsStep() && !this.savesContacts() ? 'emergency contacts' : null,
+    ].filter(Boolean);
+    return parts.length ? parts.join(' and ') : null;
+  });
+  private readonly savesDocuments = computed(() => this.addsHere('employees.documents.add'));
+  private readonly savesContacts = computed(() => this.addsHere('employees.contacts.add'));
 
   protected readonly contractLabels = CONTRACT_LABELS;
   protected readonly statusLabels = STATUS_LABELS;
@@ -188,6 +216,17 @@ export class EmployeeFormPage implements HasUnsavedChanges {
       });
     });
 
+    // Documents and contacts are saved only where the user may add them; a disabled part does
+    // not block saving and is not sent.
+    effect(() => {
+      const [documents, contacts] = [this.savesDocuments(), this.savesContacts()];
+      untracked(() => {
+        if (this.mode() === 'edit') return;
+        setEnabled(this.documents, documents);
+        setEnabled(this.contacts, contacts);
+      });
+    });
+
     // Default project: the one picked in the top bar, if the user may add employees there.
     effect(() => {
       const projects = this.editableProjects();
@@ -200,6 +239,16 @@ export class EmployeeFormPage implements HasUnsavedChanges {
         if (pick) control.setValue(pick.id);
       });
     });
+  }
+
+  private addsOnSome(permission: Permission): boolean {
+    return this.editableProjects().some((p) => this.auth.can(permission, p.id));
+  }
+
+  /** On the chosen project; before one is chosen, on any the user can add to. */
+  private addsHere(permission: Permission): boolean {
+    const id = this.project();
+    return id ? this.auth.can(permission, id) : this.addsOnSome(permission);
   }
 
   hasUnsavedChanges(): boolean {
@@ -244,6 +293,7 @@ export class EmployeeFormPage implements HasUnsavedChanges {
 
   protected addDocument(type: DocumentType): void {
     this.documents.push(documentGroup(this.fb, type));
+    setEnabled(this.documents, this.savesDocuments());
     this.documents.markAsDirty();
     this.arrays.update((v) => v + 1);
   }
@@ -258,6 +308,7 @@ export class EmployeeFormPage implements HasUnsavedChanges {
 
   protected addContact(): void {
     this.contacts.push(contactGroup(this.fb, this.contacts.length === 0));
+    setEnabled(this.contacts, this.savesContacts());
     this.contacts.markAsDirty();
   }
 
@@ -361,16 +412,21 @@ export class EmployeeFormPage implements HasUnsavedChanges {
   private goToFirstInvalidStep(): void {
     const stepper = this.stepper();
     if (!stepper) return;
-    const groups =
-      this.mode() === 'edit'
-        ? [this.form.controls.personal, this.form.controls.assignment]
-        : [
-            this.form.controls.personal,
-            this.documents,
-            this.contacts,
-            this.form.controls.assignment,
-          ];
+    const create = this.mode() === 'create';
+    const groups = [
+      this.form.controls.personal,
+      ...(create && this.documentsStep() ? [this.documents] : []),
+      ...(create && this.contactsStep() ? [this.contacts] : []),
+      this.form.controls.assignment,
+    ];
     const index = groups.findIndex((g) => g.invalid);
     if (index >= 0) stepper.selectedIndex = index;
   }
+}
+
+/** Enables or disables a part only when that changes something. */
+function setEnabled(control: AbstractControl, enabled: boolean): void {
+  if (control.enabled === enabled) return;
+  if (enabled) control.enable();
+  else control.disable();
 }

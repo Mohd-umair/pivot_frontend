@@ -23,6 +23,8 @@ import { Employee } from '../../employees/employees.models';
 import { EmployeeRecordKinds, HseGateway, RecordKind } from '../hse.gateway';
 import { EMPTY_HSE_OPTIONS } from '../hse.models';
 
+export type RecordAction = 'add' | 'edit' | 'delete';
+
 export interface HseDialogData<K extends RecordKind> {
   readonly employeeId: string;
   readonly employee: EmployeeSummary;
@@ -32,8 +34,8 @@ export interface HseDialogData<K extends RecordKind> {
 /**
  * One HSE list on the profile (inductions, certificates, PPE, violations):
  * loads the worker's records, deletes after a confirmation and opens the
- * add/edit dialog. Buttons appear only with `abilities.hse_edit`, which the
- * API decides per project; the API checks it again on every write.
+ * add/edit dialog. Each button follows its own permission on the
+ * worker's project (`allowed`); the API checks it again on every write.
  */
 @Directive({
   // An empty list is one line: title, "Nothing recorded yet" pill and the Add button.
@@ -56,7 +58,11 @@ export abstract class HseSection<K extends RecordKind> {
   protected readonly rows = signal<readonly EmployeeRecordKinds[K]['row'][]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
-  protected readonly canEdit = computed(() => this.employee().abilities.hse_edit);
+  /** May the user do this to this kind of record, for this worker? */
+  protected abstract allowed(action: RecordAction): boolean;
+  protected readonly canAdd = computed(() => this.allowed('add'));
+  protected readonly canEdit = computed(() => this.allowed('edit'));
+  protected readonly canDelete = computed(() => this.allowed('delete'));
   /** Loaded and nothing recorded: the part shows one line with a "Nothing recorded yet" pill. */
   protected readonly isEmpty = computed(
     () => !this.loading() && !this.error() && this.rows().length === 0,
