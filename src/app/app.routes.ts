@@ -12,7 +12,7 @@ export const routes: Routes = [
     canActivate: [guestGuard],
     loadComponent: () => import('./features/auth/login.page').then((m) => m.LoginPage),
   },
-  // Helmet scan (public): a finder sees name/photo/project, qr.scan holders the emergency card.
+  // Helmet scan (public): a finder sees name/photo/project, qr.tags.scan holders the emergency card.
   {
     path: 's/:code',
     title: 'Helmet tag · Pivot',
@@ -24,7 +24,7 @@ export const routes: Routes = [
     title: 'Scan helmet · Induction Records',
     data: { help: 'scan' },
     // authGuard first: a signed-out user goes to login (and comes back), not to 'no access'.
-    canActivate: [authGuard, permissionGuard('qr.scan')],
+    canActivate: [authGuard, permissionGuard('qr.tags.scan')],
     loadComponent: () => import('./features/qr/scanner.page').then((m) => m.ScannerPage),
   },
   {
@@ -217,7 +217,7 @@ export const routes: Routes = [
         path: 'qr-stickers',
         title: 'QR & stickers · Induction Records',
         data: { help: 'qr' },
-        canMatch: [permissionGuard('qr.manage')],
+        canMatch: [permissionGuard('qr.tags.view')],
         loadComponent: () => import('./features/qr/qr-stickers.page').then((m) => m.QrStickersPage),
       },
       {

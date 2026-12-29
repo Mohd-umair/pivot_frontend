@@ -40,6 +40,8 @@ import { RolesGateway } from '../admin.gateways';
 import { CatalogPermission, DeletedRole, PermissionModule, Role } from '../admin.models';
 import { CloneRoleData, CloneRoleDialog } from './clone-role.dialog';
 import { DeletedRoleOffer, deletedRoleFrom } from './deleted-role-offer';
+import { missingNeeds, withIncluded, without } from './permission-grid';
+import { PermissionTable, PermissionToggle } from './permission-table';
 import { filterCatalog, previewRole } from './role-preview';
 import { RolePreviewData, RolePreviewDialog } from './role-preview.dialog';
 import { FieldError } from '../../../shared/forms/field-error';
@@ -84,6 +86,7 @@ const ROLE_COLOURS = [
     DeletedRoleOffer,
     EntityHeader,
     HelpButton,
+    PermissionTable,
     Pill,
   ],
   templateUrl: './role-editor.page.html',
@@ -132,6 +135,7 @@ export class RoleEditorPage {
   protected readonly totalPermissions = computed(() =>
     this.catalog().reduce((n, m) => n + m.permissions.length, 0),
   );
+  protected readonly missingNeeds = computed(() => missingNeeds(this.selected(), this.catalog()));
   protected readonly permissionsChanged = computed(() => {
     const a = this.selected();
     const b = this.original();
@@ -178,19 +182,27 @@ export class RoleEditorPage {
     return this.selected().has(key) || this.held().has(key);
   }
 
-  protected lockReason(p: CatalogPermission): string {
+  protected readonly lockReason = (p: CatalogPermission): string => {
     if (this.readOnly()) return '';
     return this.canToggle(p.key)
       ? ''
       : 'You can only grant permissions you hold on all projects yourself.';
-  }
+  };
 
-  protected toggle(key: Permission, on: boolean): void {
-    if (!this.canToggle(key)) return;
-    const next = new Set(this.selected());
-    if (on) next.add(key);
-    else next.delete(key);
-    this.selected.set(next);
+  /**
+   * Ticking brings what the permission includes (Add brings View); unticking
+   * takes away what cannot work without it. Same reading as the server's.
+   */
+  protected toggle({ keys, on }: PermissionToggle): void {
+    if (this.readOnly()) return;
+    this.selected.set(
+      on
+        ? withIncluded(
+            [...this.selected(), ...keys.filter((key) => this.canToggle(key))],
+            this.catalog(),
+          )
+        : without(this.selected(), keys, this.catalog()),
+    );
   }
 
   protected moduleState(m: PermissionModule): 'all' | 'some' | 'none' {
@@ -203,12 +215,7 @@ export class RoleEditorPage {
   }
 
   protected toggleModule(m: PermissionModule, on: boolean): void {
-    const next = new Set(this.selected());
-    for (const p of m.permissions) {
-      if (on && this.canToggle(p.key)) next.add(p.key);
-      if (!on && !this.readOnly()) next.delete(p.key);
-    }
-    this.selected.set(next);
+    this.toggle({ keys: m.permissions.map((p) => p.key), on });
   }
 
   protected moduleToggleDisabled(m: PermissionModule): boolean {
@@ -325,7 +332,7 @@ export class RoleEditorPage {
 
   private applyRole(role: Role | null): void {
     this.role.set(role);
-    const permissions = new Set<Permission>(role?.permissions ?? []);
+    const permissions = withIncluded(role?.permissions ?? [], this.catalog());
     this.selected.set(permissions);
     this.original.set(permissions);
     this.form.reset({

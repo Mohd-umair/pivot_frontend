@@ -27,7 +27,8 @@ Code: `src/app/core/help/` (models, gateway), `src/app/shared/ui/help/`
 ## Standing rules
 
 - Roles are dynamic data; the UI checks permissions only (`AuthService.can()`),
-  never role names.
+  never role names. The permission list `core/auth/permissions.generated.ts` is made by
+  `php artisan permissions:typescript` in the backend repo; do not edit it by hand.
 - One shared upload box (`<app-file-upload>`), one shared field error
   (`<mat-error appFieldError>`); do not add other variants.
 - Every date box (`type="date"` / `datetime-local`) in a form: add `DateInput`

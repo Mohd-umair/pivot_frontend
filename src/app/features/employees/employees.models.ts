@@ -92,8 +92,10 @@ export interface Employee extends EmployeeRow {
     readonly ppe_view: boolean;
     /** Give PPE to the worker (ppe.issue only). */
     readonly ppe_issue: boolean;
-    /** Issue, reissue or revoke the helmet QR tag (qr.manage on the worker's project). */
-    readonly qr_manage: boolean;
+    /** Helmet QR tag: issue or new code, revoke, print the sticker (qr.tags.* on the worker's project). */
+    readonly qr_add: boolean;
+    readonly qr_delete: boolean;
+    readonly qr_print: boolean;
     /** Screenings, diseases and health register (medical.view; every read is logged). */
     readonly medical_view: boolean;
     readonly medical_edit: boolean;

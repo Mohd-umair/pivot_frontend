@@ -17,8 +17,8 @@ export interface RolePreview {
   readonly menu: readonly { readonly title?: string; readonly items: readonly PreviewNavItem[] }[];
   readonly adminTabs: readonly string[];
   readonly capabilities: readonly PreviewCapability[];
-  /** Modules whose permissions only work when the role is granted on all projects. */
-  readonly companyWideOnlyModules: readonly string[];
+  /** Modules (or single permissions) that only work when the role is granted on all projects. */
+  readonly companyWideOnly: readonly string[];
 }
 
 /**
@@ -45,22 +45,29 @@ export function previewRole(
     .filter((s) => s.items.length > 0);
 
   const capabilities = catalog
-    .map((m) => ({
-      module: m.label,
-      labels: m.permissions.filter((p) => selected.has(p.key)).map((p) => p.label),
-      companyWideOnly: m.company_wide_only,
-    }))
-    .filter((m) => m.labels.length > 0);
+    .map((m) => ({ module: m, held: m.permissions.filter((p) => selected.has(p.key)) }))
+    .filter((m) => m.held.length > 0);
 
   return {
     menu,
     adminTabs: adminSections.filter((s) => selected.has(s.permission)).map((s) => s.label),
-    capabilities: capabilities.map(({ module, labels }) => ({ module, labels })),
-    companyWideOnlyModules: capabilities.filter((m) => m.companyWideOnly).map((m) => m.module),
+    capabilities: capabilities.map(({ module, held }) => ({
+      module: module.label,
+      labels: held.map((p) => p.label),
+    })),
+    companyWideOnly: capabilities.flatMap(({ module, held }) =>
+      module.company_wide_only
+        ? [module.label]
+        : held.filter((p) => p.company_wide_only).map((p) => p.label),
+    ),
   };
 }
 
-/** Case-insensitive match on label, description or key; empty query keeps everything. */
+/**
+ * Case-insensitive match on label, description or key; empty query keeps
+ * everything. A feature keeps its whole row, so the table never shows an
+ * action as missing just because it does not match.
+ */
 export function filterCatalog(
   catalog: readonly PermissionModule[],
   query: string,
@@ -70,10 +77,14 @@ export function filterCatalog(
   return catalog
     .map((m) => {
       if (m.label.toLowerCase().includes(q)) return m;
+      const hits = m.permissions.filter((p) =>
+        [p.label, p.description, p.key].some((t) => t.toLowerCase().includes(q)),
+      );
+      const features = new Set(hits.map((p) => p.feature).filter((f) => f !== null));
       return {
         ...m,
-        permissions: m.permissions.filter((p) =>
-          [p.label, p.description, p.key].some((t) => t.toLowerCase().includes(q)),
+        permissions: m.permissions.filter(
+          (p) => hits.includes(p) || (p.feature !== null && features.has(p.feature)),
         ),
       };
     })

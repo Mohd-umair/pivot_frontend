@@ -8,7 +8,7 @@
   />
   <span class="bar__title">Helmet tag</span>
   @if (auth.isAuthenticated()) {
-    @if (auth.canAny(['qr.scan'])) {
+    @if (auth.canAny(['qr.tags.scan'])) {
       <a mat-stroked-button class="bar__action" routerLink="/scan">
         <mat-icon aria-hidden="true">qr_code_scanner</mat-icon>
         Scan

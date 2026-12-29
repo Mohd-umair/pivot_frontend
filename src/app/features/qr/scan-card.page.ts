@@ -32,7 +32,7 @@ const STATUSES: readonly string[] = ['valid', 'due_soon', 'overdue', 'missing'];
 
 /**
  * /s/:code: what a phone opens after scanning a helmet. Public and mobile-first:
- * a finder sees name, photo and project; a signed-in user with qr.scan sees
+ * a finder sees name, photo and project; a signed-in user with qr.tags.scan sees
  * the emergency card with tap-to-call. Unknown or revoked codes say so clearly.
  */
 @Component({

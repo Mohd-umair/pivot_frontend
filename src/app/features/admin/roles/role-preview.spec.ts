@@ -3,24 +3,44 @@ import { describe, expect, it } from 'vitest';
 import { Permission } from '../../../core/auth/auth.models';
 import { NavSection } from '../../../layout/navigation';
 import { AdminSection } from '../admin.sections';
-import { PermissionModule } from '../admin.models';
+import { CatalogPermission, PermissionModule } from '../admin.models';
 import { filterCatalog, previewRole } from './role-preview';
+
+const p = (
+  key: Permission,
+  label: string,
+  description: string,
+  more: Partial<CatalogPermission> = {},
+): CatalogPermission => ({
+  key,
+  label,
+  description,
+  feature: null,
+  action: null,
+  action_label: null,
+  includes: [],
+  needs: [],
+  company_wide_only: false,
+  ...more,
+});
 
 const catalog: PermissionModule[] = [
   {
     module: 'employees',
     label: 'Employees',
     company_wide_only: false,
+    features: [],
     permissions: [
-      { key: 'employees.view', label: 'View employees', description: 'See records' },
-      { key: 'hse.edit', label: 'Edit HSE', description: 'Inductions and helmet tags' },
+      p('employees.view', 'View employees', 'See records'),
+      p('hse.edit', 'Edit HSE', 'Inductions and helmet tags'),
     ],
   },
   {
     module: 'admin',
     label: 'Administration',
     company_wide_only: true,
-    permissions: [{ key: 'users.manage', label: 'Manage users', description: 'Create users' }],
+    features: [],
+    permissions: [p('users.manage', 'Manage users', 'Create users')],
   },
 ];
 
@@ -48,17 +68,47 @@ describe('previewRole', () => {
     expect(p.menu.map((s) => s.items.map((i) => i.label))).toEqual([['Help'], ['Employees']]);
     expect(p.adminTabs).toEqual([]);
     expect(p.capabilities).toEqual([{ module: 'Employees', labels: ['View employees'] }]);
-    expect(p.companyWideOnlyModules).toEqual([]);
+    expect(p.companyWideOnly).toEqual([]);
   });
 
   it('lists admin tabs and flags company-wide-only modules', () => {
     const p = previewRole(set('users.manage'), catalog, nav, tabs);
     expect(p.adminTabs).toEqual(['Users']);
-    expect(p.companyWideOnlyModules).toEqual(['Administration']);
+    expect(p.companyWideOnly).toEqual(['Administration']);
+  });
+
+  it('flags a single all-projects permission inside another module', () => {
+    const mixed: PermissionModule[] = [
+      {
+        module: 'employees',
+        label: 'Employees',
+        company_wide_only: false,
+        features: [],
+        permissions: [
+          p('employees.view', 'View employees', ''),
+          p('import.run', 'Run import', '', { company_wide_only: true }),
+        ],
+      },
+    ];
+    const both = previewRole(set('employees.view', 'import.run'), mixed, nav, tabs);
+    expect(both.companyWideOnly).toEqual(['Run import']);
   });
 });
 
 describe('filterCatalog', () => {
+  it('keeps the whole feature when one of its actions matches', () => {
+    const tag = (key: Permission, action: string) =>
+      p(key, action, '', { feature: 'tags', action, action_label: action });
+    const qr: PermissionModule = {
+      module: 'qr',
+      label: 'QR',
+      company_wide_only: false,
+      features: [{ key: 'tags', label: 'Tags' }],
+      permissions: [tag('qr.tags.view', 'view'), tag('qr.tags.print', 'print')],
+    };
+    expect(filterCatalog([qr], 'print')[0]?.permissions).toHaveLength(2);
+  });
+
   it('keeps everything for an empty query', () => {
     expect(filterCatalog(catalog, '  ')).toBe(catalog);
   });

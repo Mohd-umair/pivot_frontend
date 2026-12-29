@@ -1,37 +1,6 @@
-/** Permission keys mirror backend config/permissions.php. */
-export type Permission =
-  | 'employees.view'
-  | 'hr.edit'
-  | 'sensitive.view'
-  | 'import.run'
-  | 'hse.view'
-  | 'hse.edit'
-  | 'qr.manage'
-  | 'qr.scan'
-  | 'medical.view'
-  | 'medical.edit'
-  | 'medical.summary'
-  | 'reports.export'
-  | 'users.manage'
-  | 'roles.manage'
-  | 'settings.manage'
-  | 'menu.manage'
-  | 'audit.view'
-  | 'erp.sync'
-  | 'attendance.view'
-  | 'attendance.devices'
-  | 'transfers.approve'
-  | 'manpower.view'
-  | 'manpower.manage'
-  | 'manpower.team'
-  | 'manpower.approve'
-  | 'manpower.correct'
-  | 'manpower.absent'
-  | 'manpower.month'
-  | 'ppe.view'
-  | 'ppe.issue'
-  | 'ppe.settings'
-  | 'ppe.allot';
+import { Permission } from './permissions.generated';
+
+export type { Permission };
 
 export interface ProjectPermissions {
   readonly id: string; // ULID
