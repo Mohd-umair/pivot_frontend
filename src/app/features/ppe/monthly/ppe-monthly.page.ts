@@ -18,6 +18,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 
+import { AuthService } from '../../../core/auth/auth.service';
 import { ProjectContextService } from '../../../core/project/project-context.service';
 import { saveBlob } from '../../../shared/files/file-viewer';
 import { apiErrorMessage } from '../../../shared/http/api-error';
@@ -51,7 +52,7 @@ export function monthChoices(today: Date, count = MONTHS_BACK): { value: string;
 }
 
 /**
- * Monthly PPE report (/ppe/monthly, ppe.view): what was given in a
+ * Monthly PPE report (/ppe/monthly, ppe.reports.view): what was given in a
  * month per item and colour / size, per reason and per project, and the
  * deductions (worker or subcontractor), like the sites' monthly issue sheets.
  * Download Excel gives all of it as one file.
@@ -75,15 +76,17 @@ export function monthChoices(today: Date, count = MONTHS_BACK): { value: string;
   ],
   template: `
     <app-page-header title="Monthly PPE report" [subtitle]="subtitle()">
-      <button
-        mat-flat-button
-        type="button"
-        [disabled]="downloading() || !summary()"
-        (click)="download()"
-      >
-        <mat-icon>download</mat-icon>
-        {{ downloading() ? 'Preparing…' : 'Download Excel' }}
-      </button>
+      @if (canExport()) {
+        <button
+          mat-flat-button
+          type="button"
+          [disabled]="downloading() || !summary()"
+          (click)="download()"
+        >
+          <mat-icon>download</mat-icon>
+          {{ downloading() ? 'Preparing…' : 'Download Excel' }}
+        </button>
+      }
     </app-page-header>
 
     <div class="register-filters">
@@ -384,8 +387,13 @@ export function monthChoices(today: Date, count = MONTHS_BACK): { value: string;
 })
 export class PpeMonthlyPage {
   private readonly gateway = inject(PpeGateway);
+  private readonly auth = inject(AuthService);
   private readonly snackBar = inject(MatSnackBar);
   protected readonly projectContext = inject(ProjectContextService);
+  /** The file holds the projects where the user may export: the picked one, or any. */
+  protected readonly canExport = computed(() =>
+    this.auth.can('ppe.reports.export', this.projectContext.selectedId()),
+  );
 
   protected readonly date = displayDate;
   protected readonly months = monthChoices(new Date());

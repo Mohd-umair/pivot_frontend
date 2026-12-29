@@ -33,10 +33,10 @@ import { PpeAllotment, PpeStockRow } from '../ppe.models';
 import { PpeAllotmentDialog, PpeAllotmentDialogData } from './ppe-allotment.dialog';
 
 /**
- * Project stock (/ppe/allotments, ppe.view): the PPE the central
+ * Project stock (/ppe/allotments, ppe.stock.view): the PPE the central
  * store sent to each project (allotments) and, for the project picked in the
- * top bar, what is left after giving it to workers. ppe.allot (central store)
- * records, changes and deletes allotments.
+ * top bar, what is left after giving it to workers. The central store
+ * records, changes and deletes allotments: ppe.stock.add / edit / delete, company-wide.
  */
 @Component({
   selector: 'app-ppe-allotments-page',
@@ -54,7 +54,7 @@ import { PpeAllotmentDialog, PpeAllotmentDialogData } from './ppe-allotment.dial
   ],
   template: `
     <app-page-header title="Project stock" [subtitle]="subtitle()">
-      @if (canAllot()) {
+      @if (canAdd()) {
         <button mat-flat-button type="button" (click)="edit(null)">
           <mat-icon>add</mat-icon>
           New allotment
@@ -145,7 +145,7 @@ import { PpeAllotmentDialog, PpeAllotmentDialogData } from './ppe-allotment.dial
                   <th scope="col">Reference</th>
                   <th scope="col">Items</th>
                   <th scope="col" class="num">Total</th>
-                  @if (canAllot()) {
+                  @if (canEdit() || canDelete()) {
                     <th scope="col" class="actions"><span class="sr-only">Actions</span></th>
                   }
                 </tr>
@@ -162,26 +162,30 @@ import { PpeAllotmentDialog, PpeAllotmentDialogData } from './ppe-allotment.dial
                     <td class="mono">{{ a.reference ?? '—' }}</td>
                     <td class="wrap">{{ summary(a) }}</td>
                     <td class="num">{{ a.total_qty | number }}</td>
-                    @if (canAllot()) {
+                    @if (canEdit() || canDelete()) {
                       <td class="actions">
-                        <button
-                          mat-icon-button
-                          type="button"
-                          (click)="edit(a)"
-                          aria-label="Edit allotment"
-                          matTooltip="Edit"
-                        >
-                          <mat-icon>edit</mat-icon>
-                        </button>
-                        <button
-                          mat-icon-button
-                          type="button"
-                          (click)="remove(a)"
-                          aria-label="Delete allotment"
-                          matTooltip="Delete"
-                        >
-                          <mat-icon>delete</mat-icon>
-                        </button>
+                        @if (canEdit()) {
+                          <button
+                            mat-icon-button
+                            type="button"
+                            (click)="edit(a)"
+                            aria-label="Edit allotment"
+                            matTooltip="Edit"
+                          >
+                            <mat-icon>edit</mat-icon>
+                          </button>
+                        }
+                        @if (canDelete()) {
+                          <button
+                            mat-icon-button
+                            type="button"
+                            (click)="remove(a)"
+                            aria-label="Delete allotment"
+                            matTooltip="Delete"
+                          >
+                            <mat-icon>delete</mat-icon>
+                          </button>
+                        }
                       </td>
                     }
                   </tr>
@@ -234,7 +238,9 @@ export class PpeAllotmentsPage {
   protected readonly date = displayDate;
   protected readonly project = this.projectContext.selected;
   /** Sending PPE is a central-store job: a company-wide grant only. */
-  protected readonly canAllot = computed(() => this.auth.canCompanyWide('ppe.allot'));
+  protected readonly canAdd = computed(() => this.auth.canCompanyWide('ppe.stock.add'));
+  protected readonly canEdit = computed(() => this.auth.canCompanyWide('ppe.stock.edit'));
+  protected readonly canDelete = computed(() => this.auth.canCompanyWide('ppe.stock.delete'));
 
   protected readonly page = signal(0);
   protected readonly perPage = signal(25);

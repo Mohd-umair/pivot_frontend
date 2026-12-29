@@ -14,6 +14,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 
 import { EmployeeDetails } from '../../../shared/employee/employee-details';
 import { businessToday, displayDate } from '../../../shared/util/dates';
+import { allows } from '../../employees/employees.models';
 import { PPE_ISSUE_LABELS, PpeIssue, PpeIssueType, PpeItemOption, PpeLine } from '../hse.models';
 import { Card } from '../../../shared/ui/card';
 import { Pill } from '../../../shared/ui/pill';
@@ -432,9 +433,8 @@ export class PpeSection extends HseSection<'ppe-issues'> {
   protected readonly noun = 'PPE issue';
   protected readonly issueLabels = PPE_ISSUE_LABELS;
 
-  /** One permission (ppe.issue) for all three; others who see the list get no buttons. */
-  protected allowed(): boolean {
-    return this.employee().abilities.ppe_issue;
+  protected allowed(action: 'add' | 'edit' | 'delete'): boolean {
+    return allows(this.employee(), `ppe.given.${action}`);
   }
 
   protected lineLabel(l: PpeLine): string {

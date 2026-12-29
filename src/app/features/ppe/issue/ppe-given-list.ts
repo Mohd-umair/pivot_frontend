@@ -15,6 +15,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { RouterLink } from '@angular/router';
 
+import { AuthService } from '../../../core/auth/auth.service';
 import { saveBlob } from '../../../shared/files/file-viewer';
 import { apiErrorMessage } from '../../../shared/http/api-error';
 import { Toast } from '../../../shared/ui/toast';
@@ -40,10 +41,12 @@ import { PpeBulkIssueResult, PpeRegisterLine } from '../ppe.models';
           <p class="panel__subtitle">{{ summary() }}</p>
         </div>
         <div class="actions">
-          <button mat-stroked-button type="button" [disabled]="exporting()" (click)="export()">
-            <mat-icon>download</mat-icon>
-            {{ exporting() ? 'Preparing…' : 'Export to Excel' }}
-          </button>
+          @if (canExport()) {
+            <button mat-stroked-button type="button" [disabled]="exporting()" (click)="export()">
+              <mat-icon>download</mat-icon>
+              {{ exporting() ? 'Preparing…' : 'Export to Excel' }}
+            </button>
+          }
           <button mat-flat-button type="button" (click)="again.emit()">
             <mat-icon>add</mat-icon>
             Issue more PPE
@@ -172,6 +175,9 @@ import { PpeBulkIssueResult, PpeRegisterLine } from '../ppe.models';
 export class PpeGivenList {
   private readonly ppe = inject(PpeGateway);
   private readonly toast = inject(Toast);
+  private readonly auth = inject(AuthService);
+
+  protected readonly canExport = computed(() => this.auth.can('ppe.given.export'));
 
   readonly result = input.required<PpeBulkIssueResult>();
   /** Issue more PPE was clicked. */

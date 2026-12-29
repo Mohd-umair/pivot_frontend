@@ -93,7 +93,7 @@ export class DashboardPage {
   });
   protected readonly screenings = computed(() => screeningGroups(this.alerts()));
   protected readonly ppe = computed(() =>
-    ppeGroups(this.alerts(), (projectId) => this.auth.can('ppe.issue', projectId)),
+    ppeGroups(this.alerts(), (projectId) => this.auth.can('ppe.given.add', projectId)),
   );
   /** Anything for the wide column; without it the cards sit in one narrow column. */
   protected readonly hasMain = computed(

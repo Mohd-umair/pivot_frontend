@@ -14,7 +14,7 @@ import { apiErrorMessage } from '../../../shared/http/api-error';
 import { PageHeader } from '../../../shared/ui/page-header';
 import { Toast } from '../../../shared/ui/toast';
 import { EmployeesGateway } from '../../employees/employees.gateway';
-import { Employee } from '../../employees/employees.models';
+import { Employee, allows } from '../../employees/employees.models';
 import { PpeSection } from '../../hse/profile/ppe.section';
 import { PpeGateway } from '../ppe.gateway';
 import { PpeBulkIssueResult, PpeHeldCount, PpeWorkerItem } from '../ppe.models';
@@ -34,7 +34,7 @@ export function savedText(
 }
 
 /**
- * Issue PPE (/ppe/issue, ppe.issue): a wizard with three steps,
+ * Issue PPE (/ppe/issue, ppe.given.add): a wizard with three steps,
  * 1 tick one or many workers, 2 tick the items to give, 3 reason and Save. The
  * wizard is PpeGiveForm; this page keeps the ticked workers and loads what they
  * already have. With exactly one worker ticked, their PPE history is below
@@ -123,7 +123,7 @@ export class PpeIssuePage {
       if (!id) return;
       const sub = this.employees.get(id).subscribe({
         next: (e) => {
-          if (!e.abilities.ppe_issue) {
+          if (!allows(e, 'ppe.given.add')) {
             this.selected.set(new Set());
             this.step.set(STEP.worker);
             this.error.set(`You cannot give PPE to ${e.full_name}.`);

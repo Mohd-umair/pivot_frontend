@@ -265,9 +265,9 @@ export class SubcontractorPpeDialog {
   protected readonly maxLines = MAX_LINES;
 
   private readonly allProjects = inject(ProjectContextService).projects;
-  /** Projects where the user may give PPE. */
+  /** Projects where the user may give PPE to subcontractors. */
   protected readonly projects = computed(() =>
-    this.allProjects().filter((p) => this.auth.can('ppe.issue', p.id)),
+    this.allProjects().filter((p) => this.auth.can('ppe.subcontractors.add', p.id)),
   );
   private readonly options = toSignal(
     inject(HseGateway)

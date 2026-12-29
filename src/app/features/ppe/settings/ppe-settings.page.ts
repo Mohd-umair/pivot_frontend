@@ -18,6 +18,7 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Observable, filter } from 'rxjs';
 
+import { AuthService } from '../../../core/auth/auth.service';
 import { apiErrorMessage } from '../../../shared/http/api-error';
 import { Card } from '../../../shared/ui/card';
 import { confirmAction } from '../../../shared/ui/confirm.dialog';
@@ -66,7 +67,7 @@ export function searchVariants(item: PpeItem, query: string): readonly PpeItemVa
 }
 
 /**
- * PPE settings (/ppe/settings, needs ppe.settings company-wide): every PPE item
+ * PPE settings (/ppe/settings, needs ppe.items.view company-wide): every PPE item
  * with its validity, and its variants (colour, size, labour/staff) with ERP codes.
  * One card per item; click a card to open it. The search box filters the cards.
  */
@@ -90,14 +91,18 @@ export function searchVariants(item: PpeItem, query: string): readonly PpeItemVa
       title="PPE items"
       subtitle="What can be given to workers, how long each item lasts, and its ERP item codes."
     >
-      <button mat-stroked-button type="button" (click)="importExcel()">
-        <mat-icon>upload_file</mat-icon>
-        Import
-      </button>
-      <button mat-flat-button type="button" (click)="editItem()">
-        <mat-icon>add</mat-icon>
-        New item
-      </button>
+      @if (canImport()) {
+        <button mat-stroked-button type="button" (click)="importExcel()">
+          <mat-icon>upload_file</mat-icon>
+          Import
+        </button>
+      }
+      @if (canAdd()) {
+        <button mat-flat-button type="button" (click)="editItem()">
+          <mat-icon>add</mat-icon>
+          New item
+        </button>
+      }
     </app-page-header>
 
     <div class="register-filters">
@@ -127,7 +132,9 @@ export function searchVariants(item: PpeItem, query: string): readonly PpeItemVa
       </div>
     }
     @if (!loading() && items().length === 0 && !error()) {
-      <p class="empty">No PPE items yet. Click New item to add the first one.</p>
+      <p class="empty">
+        No PPE items yet.{{ canAdd() ? ' Click New item to add the first one.' : '' }}
+      </p>
     }
     @if (items().length > 0 && shown().length === 0) {
       <p class="empty" role="status">No PPE items match your search.</p>
@@ -165,36 +172,47 @@ export function searchVariants(item: PpeItem, query: string): readonly PpeItemVa
               <span class="item-actions">
                 <mat-slide-toggle
                   [checked]="item.is_active"
+                  [disabled]="!canEdit()"
                   (change)="setItemActive(item, $event.checked)"
                   >Active</mat-slide-toggle
                 >
-                <button mat-stroked-button type="button" (click)="editItem(item)">
-                  <mat-icon>edit</mat-icon>
-                  Edit
-                </button>
-                <button mat-stroked-button type="button" (click)="editVariant(item)">
-                  <mat-icon>add</mat-icon>
-                  Add variant
-                </button>
-                <button
-                  mat-icon-button
-                  type="button"
-                  [matMenuTriggerFor]="itemMenu"
-                  [attr.aria-label]="'More actions for ' + item.name"
-                >
-                  <mat-icon>more_vert</mat-icon>
-                </button>
-                <mat-menu #itemMenu="matMenu" xPosition="before">
-                  <button mat-menu-item type="button" (click)="removeItem(item)">
-                    <mat-icon>delete</mat-icon>
-                    Delete
+                @if (canEdit()) {
+                  <button mat-stroked-button type="button" (click)="editItem(item)">
+                    <mat-icon>edit</mat-icon>
+                    Edit
                   </button>
-                </mat-menu>
+                }
+                @if (canAdd()) {
+                  <button mat-stroked-button type="button" (click)="editVariant(item)">
+                    <mat-icon>add</mat-icon>
+                    Add variant
+                  </button>
+                }
+                @if (canDelete()) {
+                  <button
+                    mat-icon-button
+                    type="button"
+                    [matMenuTriggerFor]="itemMenu"
+                    [attr.aria-label]="'More actions for ' + item.name"
+                  >
+                    <mat-icon>more_vert</mat-icon>
+                  </button>
+                  <mat-menu #itemMenu="matMenu" xPosition="before">
+                    <button mat-menu-item type="button" (click)="removeItem(item)">
+                      <mat-icon>delete</mat-icon>
+                      Delete
+                    </button>
+                  </mat-menu>
+                }
               </span>
             </div>
 
             @if (item.variants.length === 0) {
-              <p class="empty">No variants. Click Add variant for colours, sizes or ERP codes.</p>
+              <p class="empty">
+                No variants.{{
+                  canAdd() ? ' Click Add variant for colours, sizes or ERP codes.' : ''
+                }}
+              </p>
             } @else {
               <div class="table-wrap">
                 <table class="data-table">
@@ -224,29 +242,40 @@ export function searchVariants(item: PpeItem, query: string): readonly PpeItemVa
                         <td>
                           <mat-slide-toggle
                             [checked]="v.is_active"
+                            [disabled]="!canEdit()"
                             (change)="setVariantActive(item, v, $event.checked)"
                             [attr.aria-label]="'Active: ' + v.label"
                           />
                         </td>
                         <td class="actions">
-                          <button
-                            mat-icon-button
-                            type="button"
-                            [matMenuTriggerFor]="variantMenu"
-                            [attr.aria-label]="'Actions for ' + v.label"
-                          >
-                            <mat-icon>more_vert</mat-icon>
-                          </button>
-                          <mat-menu #variantMenu="matMenu" xPosition="before">
-                            <button mat-menu-item type="button" (click)="editVariant(item, v)">
-                              <mat-icon>edit</mat-icon>
-                              Edit
+                          @if (canEdit() || canDelete()) {
+                            <button
+                              mat-icon-button
+                              type="button"
+                              [matMenuTriggerFor]="variantMenu"
+                              [attr.aria-label]="'Actions for ' + v.label"
+                            >
+                              <mat-icon>more_vert</mat-icon>
                             </button>
-                            <button mat-menu-item type="button" (click)="removeVariant(item, v)">
-                              <mat-icon>delete</mat-icon>
-                              Delete
-                            </button>
-                          </mat-menu>
+                            <mat-menu #variantMenu="matMenu" xPosition="before">
+                              @if (canEdit()) {
+                                <button mat-menu-item type="button" (click)="editVariant(item, v)">
+                                  <mat-icon>edit</mat-icon>
+                                  Edit
+                                </button>
+                              }
+                              @if (canDelete()) {
+                                <button
+                                  mat-menu-item
+                                  type="button"
+                                  (click)="removeVariant(item, v)"
+                                >
+                                  <mat-icon>delete</mat-icon>
+                                  Delete
+                                </button>
+                              }
+                            </mat-menu>
+                          }
                         </td>
                       </tr>
                     }
@@ -289,6 +318,12 @@ export class PpeSettingsPage {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly auth = inject(AuthService);
+
+  protected readonly canAdd = computed(() => this.auth.canCompanyWide('ppe.items.add'));
+  protected readonly canEdit = computed(() => this.auth.canCompanyWide('ppe.items.edit'));
+  protected readonly canDelete = computed(() => this.auth.canCompanyWide('ppe.items.delete'));
+  protected readonly canImport = computed(() => this.auth.canCompanyWide('ppe.items.import'));
 
   protected readonly items = signal<readonly PpeItem[]>([]);
   protected readonly loading = signal(true);
