@@ -17,6 +17,8 @@ const p = (key: Permission, more: Partial<CatalogPermission> = {}): CatalogPermi
     includes: [],
     needs: [],
     company_wide_only: false,
+    sensitive: false,
+    when_off: null,
     ...more,
   };
 };
@@ -26,7 +28,8 @@ const qr: PermissionModule = {
   module: 'qr',
   label: 'Helmet QR',
   company_wide_only: false,
-  features: [{ key: 'tags', label: 'Helmet tags' }],
+  sensitive: null,
+  features: [{ key: 'tags', label: 'Helmet tags', description: '' }],
   permissions: [
     p('qr.tags.scan'),
     p('qr.tags.delete', { includes: [VIEW], needs }),
@@ -39,7 +42,8 @@ const admin: PermissionModule = {
   module: 'admin',
   label: 'Administration',
   company_wide_only: false,
-  features: [{ key: 'users', label: 'Users' }],
+  sensitive: null,
+  features: [{ key: 'users', label: 'Users', description: '' }],
   permissions: [p('admin.users.view', { label: 'View users' })],
 };
 const catalog = [admin, qr];
@@ -48,12 +52,22 @@ const set = (...keys: Permission[]) => new Set<Permission>(keys);
 describe('gridOf', () => {
   it('puts features in rows and the usual actions in fixed columns', () => {
     const grid = gridOf(qr);
-    expect(grid.columns.map((c) => c.action)).toEqual(['view', 'add', 'delete']);
+    expect(grid.columns.map((c) => c.label)).toEqual([
+      'View',
+      'Add',
+      'Edit',
+      'Delete',
+      'Import',
+      'Export',
+    ]);
     expect(grid.rows[0]?.label).toBe('Helmet tags');
-    expect(grid.rows[0]?.cells.map((c) => c?.key)).toEqual([
+    expect(grid.rows[0]?.cells.map((c) => c?.key ?? null)).toEqual([
       'qr.tags.view',
       'qr.tags.add',
+      null,
       'qr.tags.delete',
+      null,
+      null,
     ]);
   });
 
@@ -64,10 +78,17 @@ describe('gridOf', () => {
   it('leaves the cell empty when a feature has no such action', () => {
     const grid = gridOf({
       ...qr,
-      features: [...qr.features, { key: 'log', label: 'Log' }],
+      features: [...qr.features, { key: 'log', label: 'Log', description: '' }],
       permissions: [...qr.permissions, p('qr.tags.view', { feature: 'log' })],
     });
-    expect(grid.rows[1]?.cells.map((c) => c?.action ?? null)).toEqual(['view', null, null]);
+    expect(grid.rows[1]?.cells.map((c) => c?.action ?? null)).toEqual([
+      'view',
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
   });
 });
 

@@ -12,6 +12,8 @@ export interface GridColumn {
 export interface GridRow {
   readonly feature: string;
   readonly label: string;
+  /** The grey line under the name. */
+  readonly description: string;
   /** One per column; null = the feature has no such action. */
   readonly cells: readonly (CatalogPermission | null)[];
   readonly others: readonly CatalogPermission[];
@@ -33,16 +35,18 @@ export interface MissingNeed {
 
 /** Features as rows, actions as columns. */
 export function gridOf(module: PermissionModule): PermissionGrid {
-  const columns = COLUMN_ORDER.flatMap((action) => {
-    const first = module.permissions.find((p) => p.action === action);
-    return first ? [{ action, label: first.action_label }] : [];
-  });
+  // Every column in every module, so the boxes line up from card to card.
+  const columns = COLUMN_ORDER.map((action) => ({
+    action,
+    label: action[0].toUpperCase() + action.slice(1),
+  }));
   const rows = module.features
     .map((f) => {
       const permissions = module.permissions.filter((p) => p.feature === f.key);
       return {
         feature: f.key,
         label: f.label,
+        description: f.description,
         cells: columns.map((c) => permissions.find((p) => p.action === c.action) ?? null),
         others: permissions.filter((p) => !COLUMN_ORDER.includes(p.action)),
         permissions,

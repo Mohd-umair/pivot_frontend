@@ -21,6 +21,8 @@ const p = (
   includes: [],
   needs: [],
   company_wide_only: false,
+  sensitive: false,
+  when_off: null,
   ...more,
 });
 
@@ -29,6 +31,7 @@ const catalog: PermissionModule[] = [
     module: 'employees',
     label: 'Employees',
     company_wide_only: false,
+    sensitive: null,
     features: [],
     permissions: [
       p('employees.list.view', 'View employees', 'See records'),
@@ -39,6 +42,7 @@ const catalog: PermissionModule[] = [
     module: 'admin',
     label: 'Administration',
     company_wide_only: true,
+    sensitive: null,
     features: [],
     permissions: [p('admin.users.view', 'View users', 'Create users')],
   },
@@ -93,6 +97,7 @@ describe('previewRole', () => {
         module: 'employees',
         label: 'Employees',
         company_wide_only: false,
+        sensitive: null,
         features: [],
         permissions: [
           p('employees.list.view', 'View employees', ''),
@@ -112,7 +117,8 @@ describe('filterCatalog', () => {
       module: 'qr',
       label: 'QR',
       company_wide_only: false,
-      features: [{ key: 'tags', label: 'Tags' }],
+      sensitive: null,
+      features: [{ key: 'tags', label: 'Tags', description: '' }],
       permissions: [tag('qr.tags.view', 'view'), tag('qr.tags.print', 'print')],
     };
     expect(filterCatalog([qr], 'print')[0]?.permissions).toHaveLength(2);

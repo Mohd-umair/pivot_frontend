@@ -11,6 +11,8 @@ export interface Role {
   readonly is_active: boolean;
   readonly permissions?: readonly Permission[];
   readonly assignments_count?: number;
+  /** People holding the role (one user on two projects counts once). */
+  readonly users_count?: number;
 }
 
 /** A deleted role whose name was typed again (sent with the 422). */
@@ -28,6 +30,25 @@ export interface RolePayload {
   readonly colour: string;
   readonly is_active: boolean;
   readonly permissions: readonly Permission[];
+  /** Why the role changes; kept with the change in the audit log. */
+  readonly reason?: string | null;
+}
+
+/** One entry of a role's Change history. */
+export interface RoleHistoryEntry {
+  readonly at: string | null;
+  /** created, updated, deleted, restored or permissions_changed. */
+  readonly event: string | null;
+  readonly by: string | null;
+  /** Permission labels, e.g. "Safety: Inductions: Add". */
+  readonly granted: readonly string[];
+  readonly revoked: readonly string[];
+  readonly changes: readonly {
+    readonly field: string;
+    readonly old: unknown;
+    readonly new: unknown;
+  }[];
+  readonly reason: string | null;
 }
 
 export interface CatalogPermission {
@@ -43,6 +64,17 @@ export interface CatalogPermission {
   /** The page does not work without these; the editor only warns. */
   readonly needs: readonly Permission[];
   readonly company_wide_only: boolean;
+  /** Marked "Sensitive" in the role editor; changes no access. */
+  readonly sensitive: boolean;
+  /** What the editor says while a sensitive permission is not ticked. */
+  readonly when_off: string | null;
+}
+
+export interface CatalogFeature {
+  readonly key: string;
+  readonly label: string;
+  /** The grey line under the name. */
+  readonly description: string;
 }
 
 export interface PermissionModule {
@@ -51,7 +83,9 @@ export interface PermissionModule {
   /** Admin permissions only count when the role is granted on ALL projects. */
   readonly company_wide_only: boolean;
   /** Rows of the permission table. */
-  readonly features: readonly { readonly key: string; readonly label: string }[];
+  readonly features: readonly CatalogFeature[];
+  /** A few words on why the whole module is sensitive, or null. */
+  readonly sensitive: string | null;
   readonly permissions: readonly CatalogPermission[];
 }
 

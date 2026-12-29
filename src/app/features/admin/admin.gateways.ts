@@ -15,6 +15,7 @@ import {
   PermissionModule,
   Role,
   RoleAssignment,
+  RoleHistoryEntry,
   RolePayload,
   UserProfile,
   UserQuery,
@@ -32,6 +33,8 @@ export abstract class RolesGateway {
   abstract remove(id: string): Observable<void>;
   /** Brings a deleted role back with the permissions it had. */
   abstract restore(id: string): Observable<Role>;
+  /** Who changed the role, when and why. Newest first. */
+  abstract history(id: string): Observable<readonly RoleHistoryEntry[]>;
 }
 
 export abstract class UsersGateway {
@@ -93,6 +96,12 @@ export class HttpRolesGateway extends RolesGateway {
 
   restore(id: string): Observable<Role> {
     return this.http.post<Envelope<Role>>(`${this.path(id)}/restore`, {}).pipe(map((r) => r.data));
+  }
+
+  history(id: string): Observable<readonly RoleHistoryEntry[]> {
+    return this.http
+      .get<Envelope<RoleHistoryEntry[]>>(`${this.path(id)}/history`)
+      .pipe(map((r) => r.data));
   }
 
   private path(id: string): string {
