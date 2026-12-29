@@ -19,6 +19,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { EMPTY, Subscription, catchError, concatMap, filter, from, of } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
@@ -26,7 +27,7 @@ import { HasPermissionDirective } from '../../core/auth/has-permission.directive
 import { ProjectContextService } from '../../core/project/project-context.service';
 import { Project } from '../../core/project/project.models';
 import { apiErrorMessage } from '../../shared/http/api-error';
-import { PageHeader } from '../../shared/ui/page-header';
+import { HelpButton } from '../../shared/ui/help/help-button';
 import { matchesSearch } from '../../shared/ui/select-search.directive';
 import { Toast } from '../../shared/ui/toast';
 import { projectLabel } from '../../shared/util/project-label';
@@ -53,6 +54,7 @@ const SIDE_SPACE = 64;
   imports: [
     ChartNodeBox,
     HasPermissionDirective,
+    HelpButton,
     MatAutocompleteModule,
     MatButtonModule,
     MatCheckboxModule,
@@ -60,7 +62,7 @@ const SIDE_SPACE = 64;
     MatIconModule,
     MatInputModule,
     MatProgressBarModule,
-    PageHeader,
+    MatTooltipModule,
     PersonPhoto,
   ],
   providers: [ChartView],
@@ -95,10 +97,8 @@ export class OrgChartPage {
   protected readonly search = signal('');
   protected readonly selected = signal<ReadonlySet<string>>(new Set());
 
-  protected readonly subtitle = computed(() => {
-    const p = this.context.selected();
-    return `Who works under whom${p ? ` · ${projectLabel(p)}` : ''}`;
-  });
+  /** The list of people without a place; hidden, the chart gets its width. */
+  protected readonly listOpen = signal(true);
   protected readonly canEdit = computed(() => {
     const id = this.projectId();
     return !!id && this.auth.can('org-chart.chart.edit', id);
