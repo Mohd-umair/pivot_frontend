@@ -35,9 +35,9 @@ import { SubcontractorPpeIssue } from '../ppe.models';
 import { SubcontractorPpeDialog, SubcontractorPpeDialogData } from './subcontractor-ppe.dialog';
 
 /**
- * Subcontractor PPE (/ppe/subcontractors, ppe.view): PPE given to
- * subcontractor workers, who are not in the employee list. ppe.issue on a
- * project gives, changes and deletes it there. It counts in the
+ * Subcontractor PPE (/ppe/subcontractors, ppe.subcontractors.view): PPE given to
+ * subcontractor workers, who are not in the employee list. Giving, changing and
+ * deleting: ppe.subcontractors.add / edit / delete on the project. It counts in the
  * project's stock and the PPE register, with no expiry alerts.
  */
 @Component({
@@ -140,7 +140,7 @@ import { SubcontractorPpeDialog, SubcontractorPpeDialogData } from './subcontrac
                     }
                   </td>
                   <td class="actions">
-                    @if (canEdit(r)) {
+                    @if (may('edit', r)) {
                       <button
                         mat-icon-button
                         type="button"
@@ -150,6 +150,8 @@ import { SubcontractorPpeDialog, SubcontractorPpeDialogData } from './subcontrac
                       >
                         <mat-icon>edit</mat-icon>
                       </button>
+                    }
+                    @if (may('delete', r)) {
                       <button
                         mat-icon-button
                         type="button"
@@ -208,7 +210,7 @@ export class SubcontractorPpePage {
   private readonly projectContext = inject(ProjectContextService);
 
   protected readonly date = displayDate;
-  protected readonly canGive = computed(() => this.auth.can('ppe.issue'));
+  protected readonly canGive = computed(() => this.auth.can('ppe.subcontractors.add'));
 
   protected readonly searchText = signal('');
   private readonly search = toSignal(
@@ -261,9 +263,8 @@ export class SubcontractorPpePage {
     });
   }
 
-  protected canEdit(r: SubcontractorPpeIssue): boolean {
-    const project = r.project?.id ?? null;
-    return this.auth.can('ppe.issue', project);
+  protected may(action: 'edit' | 'delete', r: SubcontractorPpeIssue): boolean {
+    return this.auth.can(`ppe.subcontractors.${action}`, r.project?.id ?? null);
   }
 
   protected summary(r: SubcontractorPpeIssue): string {

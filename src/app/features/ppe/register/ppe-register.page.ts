@@ -45,7 +45,7 @@ import {
 import { PpeRegisterImportDialog, PpeRegisterImportDialogData } from './ppe-register-import.dialog';
 
 /**
- * PPE register (/ppe/register, ppe.view): every PPE item given,
+ * PPE register (/ppe/register, ppe.given.view): every PPE item given,
  * newest first, like the site's paper "Site PPE Register Summary". Filters:
  * the top-bar project, worker search, item, reason, dates and deductions.
  * Download Excel gives the same rows in the form's layout (PR-029-01-F02).
@@ -78,15 +78,17 @@ import { PpeRegisterImportDialog, PpeRegisterImportDialogData } from './ppe-regi
           Import old registers
         </button>
       }
-      <button
-        mat-flat-button
-        type="button"
-        [disabled]="downloading() || totals()?.lines === 0"
-        (click)="download()"
-      >
-        <mat-icon>download</mat-icon>
-        {{ downloading() ? 'Preparing…' : 'Download Excel' }}
-      </button>
+      @if (canExport()) {
+        <button
+          mat-flat-button
+          type="button"
+          [disabled]="downloading() || totals()?.lines === 0"
+          (click)="download()"
+        >
+          <mat-icon>download</mat-icon>
+          {{ downloading() ? 'Preparing…' : 'Download Excel' }}
+        </button>
+      }
     </app-page-header>
 
     <app-count-cards [cards]="cards()" />
@@ -302,6 +304,10 @@ export class PpeRegisterPage {
   private readonly dialog = inject(MatDialog);
   private readonly auth = inject(AuthService);
   protected readonly projectContext = inject(ProjectContextService);
+  /** The file holds the projects where the user may export: the picked one, or any. */
+  protected readonly canExport = computed(() =>
+    this.auth.can('ppe.given.export', this.projectContext.selectedId()),
+  );
 
   protected readonly date = displayDate;
   protected readonly today = businessToday();
@@ -343,11 +349,11 @@ export class PpeRegisterPage {
   /** Bumped after an import, so the list loads again. */
   private readonly reload = signal(0);
 
-  /** Projects where the user may give PPE: an old register can be imported for them. */
+  /** Projects an old register can be imported for. */
   protected readonly importProjects = computed(() =>
     this.projectContext
       .projects()
-      .filter((p) => this.auth.can('ppe.issue', p.id))
+      .filter((p) => this.auth.can('ppe.given.import', p.id))
       .map((p) => ({ id: p.id, label: projectLabel(p) })),
   );
 

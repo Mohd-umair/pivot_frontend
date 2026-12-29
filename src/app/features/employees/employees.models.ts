@@ -88,10 +88,8 @@ export interface Employee extends EmployeeRow {
   readonly abilities: {
     readonly update: boolean;
     readonly delete: boolean;
-    /** See the PPE given to the worker (ppe.view or safety.worker-ppe.view). */
+    /** See the PPE given to the worker (ppe.given.view or safety.worker-ppe.view). */
     readonly ppe_view: boolean;
-    /** Give PPE to the worker (ppe.issue only). */
-    readonly ppe_issue: boolean;
     /** Helmet QR tag: issue or new code, revoke, print the sticker (qr.tags.* on the worker's project). */
     readonly qr_add: boolean;
     readonly qr_delete: boolean;

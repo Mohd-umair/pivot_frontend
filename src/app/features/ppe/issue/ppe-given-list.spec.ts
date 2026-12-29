@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { AuthService } from '../../../core/auth/auth.service';
 import { PpeGateway } from '../ppe.gateway';
 import { PpeBulkIssueResult, PpeRegisterLine } from '../ppe.models';
 import { PpeGivenList, givenItemText } from './ppe-given-list';
@@ -26,12 +27,15 @@ const line = (no: string, extra: Partial<PpeRegisterLine> = {}) =>
 describe('PPE just issued', () => {
   const downloadGiven = vi.fn();
   const open = vi.fn();
+  const can = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
+    can.mockReturnValue(true);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
+        { provide: AuthService, useValue: { can } },
         { provide: PpeGateway, useValue: { downloadGiven } },
         { provide: MatSnackBar, useValue: { open } },
       ],
@@ -90,6 +94,13 @@ describe('PPE just issued', () => {
     downloadGiven.mockReturnValue(of({ blob: new Blob(), fileName: 'ppe-issued.xlsx' }));
     button('Export to Excel').click();
     expect(open.mock.calls[1][0]).toBe('Downloaded ppe-issued.xlsx');
+  });
+
+  it('hides Export to Excel without the export permission', async () => {
+    can.mockImplementation((p: string) => p !== 'ppe.given.export');
+    const { button } = await show(result);
+    expect(button('Export to Excel')).toBeUndefined();
+    expect(button('Issue more PPE')).toBeDefined();
   });
 
   it('names the item with its colour and code', () => {

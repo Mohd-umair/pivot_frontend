@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -9,6 +16,7 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Observable, filter } from 'rxjs';
 
+import { AuthService } from '../../../core/auth/auth.service';
 import { apiErrorMessage } from '../../../shared/http/api-error';
 import { Card } from '../../../shared/ui/card';
 import { confirmAction } from '../../../shared/ui/confirm.dialog';
@@ -38,10 +46,12 @@ import { PpeKitDialog } from './ppe-kit.dialog';
       title="Standard kits"
       subtitle="Ready-made lists of PPE. Choosing a kit when giving PPE fills in all its items."
     >
-      <button mat-flat-button type="button" (click)="edit()">
-        <mat-icon>add</mat-icon>
-        New kit
-      </button>
+      @if (canAdd()) {
+        <button mat-flat-button type="button" (click)="edit()">
+          <mat-icon>add</mat-icon>
+          New kit
+        </button>
+      }
     </app-page-header>
 
     <div style="min-height: 4px">
@@ -58,7 +68,9 @@ import { PpeKitDialog } from './ppe-kit.dialog';
 
     <app-card title="Kits" flush>
       @if (!loading() && kits().length === 0 && !error()) {
-        <p class="empty">No kits yet. Click New kit to add the first one.</p>
+        <p class="empty">
+          No kits yet.{{ canAdd() ? ' Click New kit to add the first one.' : '' }}
+        </p>
       } @else {
         <div class="table-wrap">
           <table class="data-table">
@@ -87,29 +99,36 @@ import { PpeKitDialog } from './ppe-kit.dialog';
                   <td>
                     <mat-slide-toggle
                       [checked]="k.is_active"
+                      [disabled]="!canEdit()"
                       (change)="setActive(k, $event.checked)"
                       [attr.aria-label]="'Active: ' + k.name"
                     />
                   </td>
                   <td class="actions">
-                    <button
-                      mat-icon-button
-                      type="button"
-                      [matMenuTriggerFor]="menu"
-                      [attr.aria-label]="'Actions for ' + k.name"
-                    >
-                      <mat-icon>more_vert</mat-icon>
-                    </button>
-                    <mat-menu #menu="matMenu" xPosition="before">
-                      <button mat-menu-item type="button" (click)="edit(k)">
-                        <mat-icon>edit</mat-icon>
-                        Edit
+                    @if (canEdit() || canDelete()) {
+                      <button
+                        mat-icon-button
+                        type="button"
+                        [matMenuTriggerFor]="menu"
+                        [attr.aria-label]="'Actions for ' + k.name"
+                      >
+                        <mat-icon>more_vert</mat-icon>
                       </button>
-                      <button mat-menu-item type="button" (click)="remove(k)">
-                        <mat-icon>delete</mat-icon>
-                        Delete
-                      </button>
-                    </mat-menu>
+                      <mat-menu #menu="matMenu" xPosition="before">
+                        @if (canEdit()) {
+                          <button mat-menu-item type="button" (click)="edit(k)">
+                            <mat-icon>edit</mat-icon>
+                            Edit
+                          </button>
+                        }
+                        @if (canDelete()) {
+                          <button mat-menu-item type="button" (click)="remove(k)">
+                            <mat-icon>delete</mat-icon>
+                            Delete
+                          </button>
+                        }
+                      </mat-menu>
+                    }
                   </td>
                 </tr>
               }
@@ -143,6 +162,11 @@ export class PpeKitsPage {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly auth = inject(AuthService);
+
+  protected readonly canAdd = computed(() => this.auth.canCompanyWide('ppe.kits.add'));
+  protected readonly canEdit = computed(() => this.auth.canCompanyWide('ppe.kits.edit'));
+  protected readonly canDelete = computed(() => this.auth.canCompanyWide('ppe.kits.delete'));
 
   protected readonly kits = signal<readonly PpeKit[]>([]);
   protected readonly loading = signal(true);

@@ -33,7 +33,6 @@ const NONE = {
   update: false,
   delete: false,
   ppe_view: false,
-  ppe_issue: false,
   qr_add: false,
   qr_delete: false,
   qr_print: false,

@@ -244,7 +244,7 @@ export const routes: Routes = [
             path: 'issue',
             title: 'Issue PPE · Induction Records',
             data: { help: 'ppe.issue' },
-            canMatch: [permissionGuard('ppe.issue')],
+            canMatch: [permissionGuard('ppe.given.add')],
             loadComponent: () =>
               import('./features/ppe/issue/ppe-issue.page').then((m) => m.PpeIssuePage),
           },
@@ -252,7 +252,7 @@ export const routes: Routes = [
             path: 'expiring',
             title: 'Expiring PPE · Induction Records',
             data: { help: 'ppe.expiring' },
-            canMatch: [permissionGuard('ppe.view')],
+            canMatch: [permissionGuard('ppe.reports.view')],
             loadComponent: () =>
               import('./features/ppe/expiring/ppe-expiring.page').then((m) => m.PpeExpiringPage),
           },
@@ -260,7 +260,7 @@ export const routes: Routes = [
             path: 'subcontractors',
             title: 'Subcontractor PPE · Induction Records',
             data: { help: 'ppe.subcontractors' },
-            canMatch: [permissionGuard('ppe.view')],
+            canMatch: [permissionGuard('ppe.subcontractors.view')],
             loadComponent: () =>
               import('./features/ppe/subcontractors/subcontractor-ppe.page').then(
                 (m) => m.SubcontractorPpePage,
@@ -270,7 +270,7 @@ export const routes: Routes = [
             path: 'allotments',
             title: 'Project stock · Induction Records',
             data: { help: 'ppe.allotments' },
-            canMatch: [permissionGuard('ppe.view')],
+            canMatch: [permissionGuard('ppe.stock.view')],
             loadComponent: () =>
               import('./features/ppe/allotments/ppe-allotments.page').then(
                 (m) => m.PpeAllotmentsPage,
@@ -280,7 +280,7 @@ export const routes: Routes = [
             path: 'register',
             title: 'PPE register · Induction Records',
             data: { help: 'ppe.register' },
-            canMatch: [permissionGuard('ppe.view')],
+            canMatch: [permissionGuard('ppe.given.view')],
             loadComponent: () =>
               import('./features/ppe/register/ppe-register.page').then((m) => m.PpeRegisterPage),
           },
@@ -288,7 +288,7 @@ export const routes: Routes = [
             path: 'monthly',
             title: 'Monthly PPE report · Induction Records',
             data: { help: 'ppe.monthly' },
-            canMatch: [permissionGuard('ppe.view')],
+            canMatch: [permissionGuard('ppe.reports.view')],
             loadComponent: () =>
               import('./features/ppe/monthly/ppe-monthly.page').then((m) => m.PpeMonthlyPage),
           },
@@ -296,7 +296,7 @@ export const routes: Routes = [
             path: 'settings',
             title: 'PPE items · Induction Records',
             data: { help: 'ppe.settings' },
-            canMatch: [companyWideGuard('ppe.settings')],
+            canMatch: [companyWideGuard('ppe.items.view')],
             loadComponent: () =>
               import('./features/ppe/settings/ppe-settings.page').then((m) => m.PpeSettingsPage),
           },
@@ -304,7 +304,7 @@ export const routes: Routes = [
             path: 'reasons',
             title: 'PPE reasons · Induction Records',
             data: { help: 'ppe.reasons' },
-            canMatch: [companyWideGuard('ppe.settings')],
+            canMatch: [companyWideGuard('ppe.reasons.view')],
             loadComponent: () =>
               import('./features/ppe/reasons/ppe-reasons.page').then((m) => m.PpeReasonsPage),
           },
@@ -312,7 +312,7 @@ export const routes: Routes = [
             path: 'kits',
             title: 'Standard kits · Induction Records',
             data: { help: 'ppe.kits' },
-            canMatch: [companyWideGuard('ppe.settings')],
+            canMatch: [companyWideGuard('ppe.kits.view')],
             loadComponent: () =>
               import('./features/ppe/kits/ppe-kits.page').then((m) => m.PpeKitsPage),
           },

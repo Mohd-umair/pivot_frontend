@@ -38,7 +38,7 @@ import { PpeExpiringLine, PpeExpiringQuery, PpeExpiringTotals } from '../ppe.mod
 const DAY_CHOICES = [7, 15, 30, 60, 90] as const;
 
 /**
- * Expiring PPE (/ppe/expiring, ppe.view): PPE workers hold that
+ * Expiring PPE (/ppe/expiring, ppe.reports.view): PPE workers hold that
  * has expired or expires soon, the latest given first, by the worker's current
  * project. The same rows as the daily PPE alert, all of them, with filters,
  * Excel, and Give PPE (opens Issue PPE with the worker chosen).
@@ -62,15 +62,17 @@ const DAY_CHOICES = [7, 15, 30, 60, 90] as const;
   ],
   template: `
     <app-page-header title="Expiring PPE" [subtitle]="subtitle()">
-      <button
-        mat-flat-button
-        type="button"
-        [disabled]="downloading() || total() === 0"
-        (click)="download()"
-      >
-        <mat-icon>download</mat-icon>
-        {{ downloading() ? 'Preparing…' : 'Download Excel' }}
-      </button>
+      @if (canExport()) {
+        <button
+          mat-flat-button
+          type="button"
+          [disabled]="downloading() || total() === 0"
+          (click)="download()"
+        >
+          <mat-icon>download</mat-icon>
+          {{ downloading() ? 'Preparing…' : 'Download Excel' }}
+        </button>
+      }
     </app-page-header>
 
     <app-count-cards [cards]="cards()" />
@@ -250,6 +252,10 @@ export class PpeExpiringPage {
   private readonly auth = inject(AuthService);
   private readonly snackBar = inject(MatSnackBar);
   protected readonly projectContext = inject(ProjectContextService);
+  /** The file holds the projects where the user may export: the picked one, or any. */
+  protected readonly canExport = computed(() =>
+    this.auth.can('ppe.reports.export', this.projectContext.selectedId()),
+  );
 
   protected readonly date = displayDate;
   protected readonly options = toSignal(
@@ -359,9 +365,9 @@ export class PpeExpiringPage {
     return `Due in ${l.days_left} ${l.days_left === 1 ? 'day' : 'days'}`;
   }
 
-  /** Give PPE on the worker's project: ppe.issue. */
+  /** Give PPE on the worker's project: ppe.given.add. */
   protected canGive(l: PpeExpiringLine): boolean {
-    return this.auth.can('ppe.issue', l.project?.id ?? null);
+    return this.auth.can('ppe.given.add', l.project?.id ?? null);
   }
 
   protected onPage(e: PageEvent): void {
