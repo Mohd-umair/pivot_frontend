@@ -47,13 +47,19 @@ export interface PunchDevicePayload {
 export interface WorkDayRow {
   readonly id: string;
   readonly punch_no: string;
-  /** null: the punch number is not in the employee list. */
+  /** null: not an employee (a supplier worker, or not known). */
   readonly employee: {
     readonly id: string;
     readonly full_name: string;
     readonly position: string | null;
     readonly contract_type: string;
     readonly can_open: boolean;
+  } | null;
+  /** Set when the punch number is a worker of a labour supplier. */
+  readonly supplier_worker: {
+    readonly name: string;
+    readonly supplier: string;
+    readonly trade: string | null;
   } | null;
   /** Where they worked; null when a shared gate does not tell. */
   readonly project: Project | null;
@@ -67,10 +73,14 @@ export interface WorkDayRow {
   readonly punches: number;
   readonly in_device: string | null;
   readonly out_device: string | null;
-  /** The time that was missing on the machines and came from the timekeeper's ERP record. */
+  /** The time that comes from the timekeeper's ERP record. */
   readonly from_erp: 'in' | 'out' | null;
-  /** The ERP out (and the hours with it) when it is over an hour from the last punch. Only shown. */
-  readonly erp_out_differs: { readonly out_at: string; readonly minutes: number } | null;
+  /** The out that does not count, when the last punch and the ERP out are over an hour apart. */
+  readonly other_out: {
+    readonly from: 'punch' | 'erp';
+    readonly out_at: string;
+    readonly minutes: number;
+  } | null;
   /** The shift is over and in or out is still missing. */
   readonly incomplete: boolean;
   /** Incomplete, but the ERP record can still arrive. */
@@ -80,7 +90,7 @@ export interface WorkDayRow {
 export interface DailyAttendanceQuery {
   readonly date: string;
   readonly project: string | null;
-  readonly who: 'labour' | 'staff' | 'unknown' | null;
+  readonly who: 'labour' | 'staff' | 'supplier' | 'unknown' | null;
   readonly show: 'incomplete' | 'erp' | 'out_differs' | 'night' | null;
   readonly search: string;
 }
@@ -92,6 +102,7 @@ export interface DailyAttendancePage {
     readonly present: number;
     readonly labour: number;
     readonly staff: number;
+    readonly supplier: number;
     readonly unknown: number;
     readonly night: number;
     readonly incomplete: number;

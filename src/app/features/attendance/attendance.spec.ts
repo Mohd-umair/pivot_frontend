@@ -6,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
 import { APP_CONFIG } from '../../core/config/app-config';
+import { AuthService } from '../../core/auth/auth.service';
 import { ProjectContextService } from '../../core/project/project-context.service';
 import { Project } from '../../core/project/project.models';
 import { AttendanceGateway, HttpAttendanceGateway } from './attendance.gateway';
@@ -179,6 +180,7 @@ describe('DailyAttendancePage', () => {
     id: 'w1',
     punch_no: '100200',
     employee: null,
+    supplier_worker: null,
     project,
     own_project: null,
     work_date: '2026-12-22',
@@ -190,22 +192,34 @@ describe('DailyAttendancePage', () => {
     in_device: 'Gate',
     out_device: 'Gate',
     from_erp: null,
-    erp_out_differs: null,
+    other_out: null,
     incomplete: false,
     waiting_for_erp: false,
   };
 
-  it('shows a different ERP out under the punch, with both hours', async () => {
+  it('shows the last punch under a different ERP out, with both hours', async () => {
     const answer: DailyAnswer = {
       data: [
-        { ...row, erp_out_differs: { out_at: '2026-12-22T13:30:00+00:00', minutes: 690 } },
+        {
+          ...row,
+          out_at: '2026-12-22T13:30:00+00:00',
+          minutes: 690,
+          from_erp: 'out',
+          other_out: { from: 'punch', out_at: '2026-12-22T10:00:00+00:00', minutes: 480 },
+        },
         { ...row, id: 'w2' },
+        {
+          ...row,
+          id: 'w3',
+          supplier_worker: { name: 'Ravi', supplier: 'Al Noor', trade: 'Mason' },
+        },
       ],
-      meta: { total: 2 },
+      meta: { total: 3 },
       totals: {
-        present: 2,
+        present: 3,
         labour: 0,
         staff: 0,
+        supplier: 1,
         unknown: 2,
         night: 0,
         incomplete: 0,
@@ -222,6 +236,7 @@ describe('DailyAttendancePage', () => {
           useValue: { selected: () => null, selectedId: () => null },
         },
         { provide: AttendanceGateway, useValue: { daily: () => of(answer) } },
+        { provide: AuthService, useValue: { can: (p: string) => p === 'manpower.manage' } },
       ],
     });
     const fixture = TestBed.createComponent(DailyAttendancePage);
@@ -229,8 +244,12 @@ describe('DailyAttendancePage', () => {
     const rows = [...(fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr')].map((r) =>
       r.textContent.replace(/\s+/g, ' '),
     );
-    expect(rows[0]).toContain('14:00 ERP: 17:30');
-    expect(rows[0]).toContain('8 h 0 min ERP: 11 h 30 min');
-    expect(rows[1]).not.toContain('ERP');
+    expect(rows[0]).toContain('17:30 From ERP Last punch: 14:00');
+    expect(rows[0]).toContain('11 h 30 min By punch: 8 h 0 min');
+    expect(rows[1]).not.toContain('punch');
+    expect(rows[1]).toContain('Not in the employee list100200Add supplier worker');
+    expect(rows[2]).toContain('Supplier: Al Noor');
+    expect(rows[2]).toContain('Mason');
+    expect(rows[2]).not.toContain('Add supplier worker');
   });
 });

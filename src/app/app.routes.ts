@@ -60,6 +60,21 @@ export const routes: Routes = [
           import('./features/attendance/daily-attendance.page').then((m) => m.DailyAttendancePage),
       },
       {
+        path: 'manpower/supplier-workers',
+        title: 'Supplier workers · Induction Records',
+        data: { help: 'manpower.supplier-workers' },
+        canMatch: [permissionGuard('manpower.manage')],
+        loadComponent: () =>
+          import('./features/manpower/supplier-workers.page').then((m) => m.SupplierWorkersPage),
+      },
+      {
+        path: 'manpower/zones',
+        title: 'Project zones · Induction Records',
+        data: { help: 'manpower.zones' },
+        canMatch: [permissionGuard('manpower.manage')],
+        loadComponent: () => import('./features/manpower/zones.page').then((m) => m.ZonesPage),
+      },
+      {
         path: 'attendance/other-site',
         title: 'At another site · Induction Records',
         data: { help: 'attendance.other-site' },
