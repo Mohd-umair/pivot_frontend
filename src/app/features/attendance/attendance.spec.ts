@@ -237,7 +237,10 @@ describe('DailyAttendancePage', () => {
           useValue: { selected: () => null, selectedId: () => null },
         },
         { provide: AttendanceGateway, useValue: { daily: () => of(answer) } },
-        { provide: AuthService, useValue: { can: (p: string) => p === 'manpower.manage' } },
+        {
+          provide: AuthService,
+          useValue: { can: (p: string) => p === 'manpower.supplier-workers.add' },
+        },
       ],
     });
     const fixture = TestBed.createComponent(DailyAttendancePage);

@@ -6,7 +6,7 @@ import { ApiUrl } from '../../../core/http/api-url';
 import { DownloadedFile, fileNameFrom, withJsonBody } from '../../reports/reports.gateway';
 import { ErpSyncError, ErpSyncPage, ErpSyncRun } from './erp-sync.models';
 
-/** Admin > ERP sync API (backend: can:erp.sync). */
+/** Admin > ERP sync API. */
 export abstract class ErpSyncGateway {
   abstract runs(page: number, perPage: number): Observable<ErpSyncPage<ErpSyncRun>>;
   abstract run(id: string): Observable<ErpSyncRun>;

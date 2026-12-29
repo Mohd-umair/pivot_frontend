@@ -3,6 +3,7 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { of, throwError } from 'rxjs';
+import { signedInWith } from '../../../core/auth/auth.testing';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ProjectContextService } from '../../../core/project/project-context.service';
@@ -107,6 +108,7 @@ describe('projects page', () => {
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
+        signedInWith(),
         { provide: ProjectsAdminGateway, useValue: { list } },
         { provide: ProjectContextService, useValue: { load } },
         { provide: MatDialog, useValue: { open: () => ({ afterClosed: () => of(row({})) }) } },

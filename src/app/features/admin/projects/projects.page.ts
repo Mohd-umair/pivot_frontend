@@ -18,6 +18,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { filter } from 'rxjs';
 
+import { HasPermissionDirective } from '../../../core/auth/has-permission.directive';
 import { ProjectContextService } from '../../../core/project/project-context.service';
 import { Project } from '../../../core/project/project.models';
 import { apiErrorMessage } from '../../../shared/http/api-error';
@@ -45,6 +46,7 @@ const STATUS_TONE: Readonly<Record<Project['status'], Tone>> = {
   selector: 'app-projects-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    HasPermissionDirective,
     CountCards,
     DecimalPipe,
     FormsModule,

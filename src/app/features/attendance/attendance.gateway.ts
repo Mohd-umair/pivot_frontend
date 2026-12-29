@@ -18,7 +18,7 @@ import {
   TransferRequestRow,
 } from './attendance.models';
 
-/** Daily attendance (manpower.view), punch devices (attendance.devices), workers at another site (attendance.view), transfer requests (transfers.approve). */
+/** Daily attendance, punch devices, workers at another site and transfer requests. */
 export abstract class AttendanceGateway {
   abstract devices(): Observable<PunchDevicesAnswer>;
   abstract updateDevice(id: string, payload: PunchDevicePayload): Observable<PunchDevice>;

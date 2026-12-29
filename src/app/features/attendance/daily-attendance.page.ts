@@ -397,7 +397,7 @@ export class DailyAttendancePage {
   }
 
   protected canAdd(r: WorkDayRow): boolean {
-    return this.auth.can('manpower.manage', r.project?.id);
+    return this.auth.can('manpower.supplier-workers.add', r.project?.id);
   }
 
   protected nextDay(r: WorkDayRow): boolean {

@@ -15,9 +15,9 @@ const p = (
   key,
   label,
   description,
-  feature: null,
-  action: null,
-  action_label: null,
+  feature: key.split('.')[1],
+  action: key.split('.')[2],
+  action_label: key.split('.')[2],
   includes: [],
   needs: [],
   company_wide_only: false,
@@ -40,7 +40,7 @@ const catalog: PermissionModule[] = [
     label: 'Administration',
     company_wide_only: true,
     features: [],
-    permissions: [p('users.manage', 'Manage users', 'Create users')],
+    permissions: [p('admin.users.view', 'View users', 'Create users')],
   },
 ];
 
@@ -66,8 +66,8 @@ const nav: NavSection[] = [
 ];
 
 const tabs: AdminSection[] = [
-  { path: 'users', label: 'Users', permission: 'users.manage' },
-  { path: 'roles', label: 'Roles', permission: 'roles.manage' },
+  { path: 'users', label: 'Users', permissions: ['admin.users.view'] },
+  { path: 'roles', label: 'Roles', permissions: ['admin.roles.view'] },
 ];
 
 const set = (...p: Permission[]) => new Set<Permission>(p);
@@ -82,7 +82,7 @@ describe('previewRole', () => {
   });
 
   it('lists admin tabs and flags company-wide-only modules', () => {
-    const p = previewRole(set('users.manage'), catalog, nav, tabs);
+    const p = previewRole(set('admin.users.view'), catalog, nav, tabs);
     expect(p.adminTabs).toEqual(['Users']);
     expect(p.companyWideOnly).toEqual(['Administration']);
   });
@@ -107,8 +107,7 @@ describe('previewRole', () => {
 
 describe('filterCatalog', () => {
   it('keeps the whole feature when one of its actions matches', () => {
-    const tag = (key: Permission, action: string) =>
-      p(key, action, '', { feature: 'tags', action, action_label: action });
+    const tag = (key: Permission, action: string) => p(key, action, '');
     const qr: PermissionModule = {
       module: 'qr',
       label: 'QR',
@@ -127,7 +126,7 @@ describe('filterCatalog', () => {
     expect(filterCatalog(catalog, 'HELMET')[0]?.permissions.map((p) => p.key)).toEqual([
       'safety.incidents.view',
     ]);
-    expect(filterCatalog(catalog, 'users.man').map((m) => m.module)).toEqual(['admin']);
+    expect(filterCatalog(catalog, 'admin.us').map((m) => m.module)).toEqual(['admin']);
   });
 
   it('keeps a whole module when its name matches', () => {

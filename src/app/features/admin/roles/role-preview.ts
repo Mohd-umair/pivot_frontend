@@ -50,7 +50,7 @@ export function previewRole(
 
   return {
     menu,
-    adminTabs: adminSections.filter((s) => selected.has(s.permission)).map((s) => s.label),
+    adminTabs: adminSections.filter((s) => visible(s.permissions)).map((s) => s.label),
     capabilities: capabilities.map(({ module, held }) => ({
       module: module.label,
       labels: held.map((p) => p.label),
@@ -80,12 +80,10 @@ export function filterCatalog(
       const hits = m.permissions.filter((p) =>
         [p.label, p.description, p.key].some((t) => t.toLowerCase().includes(q)),
       );
-      const features = new Set(hits.map((p) => p.feature).filter((f) => f !== null));
+      const features = new Set(hits.map((p) => p.feature));
       return {
         ...m,
-        permissions: m.permissions.filter(
-          (p) => hits.includes(p) || (p.feature !== null && features.has(p.feature)),
-        ),
+        permissions: m.permissions.filter((p) => features.has(p.feature)),
       };
     })
     .filter((m) => m.permissions.length > 0);

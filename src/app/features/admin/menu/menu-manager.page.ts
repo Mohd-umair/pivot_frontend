@@ -30,6 +30,8 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { filter, forkJoin, startWith } from 'rxjs';
 
+import { HasPermissionDirective } from '../../../core/auth/has-permission.directive';
+import { AuthService } from '../../../core/auth/auth.service';
 import { MenuItemType } from '../../../core/menu/menu.models';
 import { MenuService } from '../../../core/menu/menu.service';
 import { applyServerErrors } from '../../../shared/forms/server-errors';
@@ -67,6 +69,7 @@ const listId = (parentId: number | null) =>
   selector: 'app-menu-manager-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    HasPermissionDirective,
     FieldError,
     CdkDrag,
     CdkDragHandle,
@@ -90,6 +93,7 @@ const listId = (parentId: number | null) =>
 })
 export class MenuManagerPage {
   private readonly gateway = inject(MenuAdminGateway);
+  private readonly auth = inject(AuthService);
   private readonly sidebar = inject(MenuService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
@@ -103,6 +107,9 @@ export class MenuManagerPage {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly formError = signal<string | null>(null);
+
+  /** Change and move items; adding, restoring and deleting are permissions of their own. */
+  protected readonly canEdit = computed(() => this.auth.can('admin.menu.edit'));
 
   /** Selected item id, or 'new' while adding one. */
   protected readonly selectedId = signal<number | 'new' | null>(null);
@@ -304,6 +311,8 @@ export class MenuManagerPage {
       permission_key: node.permission_key,
       is_active: node.is_active,
     });
+    if (this.canEdit()) this.form.enable();
+    else this.form.disable();
   }
 
   protected addSection(): void {
@@ -332,6 +341,7 @@ export class MenuManagerPage {
       permission_key: null,
       is_active: true,
     });
+    this.form.enable();
   }
 
   protected cancel(): void {
@@ -341,7 +351,7 @@ export class MenuManagerPage {
   }
 
   protected save(): void {
-    if (this.busy()) return;
+    if (this.busy() || this.form.disabled) return;
     this.form.markAllAsTouched();
     const v = this.form.getRawValue();
     if (v.type === 'link' && v.target === 'route' && !v.route)

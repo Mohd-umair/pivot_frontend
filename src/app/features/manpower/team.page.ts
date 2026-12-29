@@ -21,6 +21,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute } from '@angular/router';
 import { filter, fromEvent, switchMap } from 'rxjs';
 
+import { AuthService } from '../../core/auth/auth.service';
 import { ProjectContextService } from '../../core/project/project-context.service';
 import { apiErrorMessage } from '../../shared/http/api-error';
 import { confirmAction } from '../../shared/ui/confirm.dialog';
@@ -45,7 +46,7 @@ import {
 const STEP = 50;
 
 /**
- * My team (/manpower/team, manpower.team): a foreman picks, on the phone, who
+ * My team (/manpower/team, manpower.team.view): a foreman picks, on the phone, who
  * works with them today, with zone and category, for a day or a period.
  */
 @Component({
@@ -183,7 +184,7 @@ const STEP = 50;
             <li class="person">
               <mat-checkbox
                 [checked]="chosen().has(p.punch_no)"
-                [disabled]="!d.can_change"
+                [disabled]="!canEdit()"
                 (change)="toggle(p.punch_no)"
               >
                 <span class="person__name">{{ p.name }}</span>
@@ -205,7 +206,7 @@ const STEP = 50;
             <li class="person">
               <mat-checkbox
                 [checked]="chosen().has(p.punch_no)"
-                [disabled]="!d.can_change || p.foreman !== null"
+                [disabled]="!canEdit() || p.foreman !== null"
                 (change)="toggle(p.punch_no)"
               >
                 <span class="person__name">{{ p.name }}</span>
@@ -366,6 +367,7 @@ const STEP = 50;
 })
 export class TeamPage {
   private readonly gateway = inject(TeamGateway);
+  private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
   private readonly toast = inject(Toast);
   private readonly context = inject(ProjectContextService);
@@ -405,15 +407,24 @@ export class TeamPage {
   protected readonly shown = computed(() =>
     this.list() === 'team' ? this.team().length : this.others().length,
   );
+  protected readonly canEdit = computed(
+    () => !!this.day()?.can_change && this.auth.can('manpower.team.edit', this.project()),
+  );
   protected readonly canSend = computed(() => {
     const day = this.day();
-    return !!day?.can_change && day.team.length > 0 && this.chosen().size === 0 && !this.loading();
+    return (
+      !!day?.can_change &&
+      this.auth.can('manpower.team.send', this.project()) &&
+      day.team.length > 0 &&
+      this.chosen().size === 0 &&
+      !this.loading()
+    );
   });
   protected readonly emptyText = computed(() => {
     if (this.search().trim()) return 'Nobody matches.';
-    return this.list() === 'team'
-      ? 'Nobody in your team on this day yet. Open Workers on site and choose your workers.'
-      : 'No other worker has punched here on this day yet.';
+    if (this.list() === 'others') return 'No other worker has punched here on this day yet.';
+    const nobody = 'Nobody in your team on this day yet.';
+    return this.canEdit() ? `${nobody} Open Workers on site and choose your workers.` : nobody;
   });
 
   constructor() {

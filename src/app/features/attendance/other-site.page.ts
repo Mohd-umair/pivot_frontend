@@ -21,6 +21,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 
+import { HasPermissionDirective } from '../../core/auth/has-permission.directive';
 import { AuthService } from '../../core/auth/auth.service';
 import { ProjectContextService } from '../../core/project/project-context.service';
 import { Project } from '../../core/project/project.models';
@@ -37,13 +38,14 @@ import { OtherSitePage as Answer, OtherSiteQuery, OtherSiteRow } from './attenda
 const DAY_CHOICES = [1, 2, 3, 5, 7] as const;
 
 /**
- * At another site (/attendance/other-site, attendance.view): workers whose
+ * At another site (/attendance/other-site, attendance.other-site.view): workers whose
  * latest punches are at another site than their current project. View only.
  */
 @Component({
   selector: 'app-other-site-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    HasPermissionDirective,
     DecimalPipe,
     RouterLink,
     MatButtonModule,
@@ -60,6 +62,7 @@ const DAY_CHOICES = [1, 2, 3, 5, 7] as const;
   template: `
     <app-page-header title="At another site" [subtitle]="subtitle()">
       <button
+        *appHasPermission="'attendance.other-site.export'"
         mat-flat-button
         type="button"
         [disabled]="downloading() || total() === 0"
@@ -285,8 +288,10 @@ export class OtherSitePage {
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly downloading = signal(false);
-  protected readonly canApprove = computed(() => this.auth.can('transfers.approve'));
-  protected readonly canSetDevices = computed(() => this.auth.can('attendance.devices'));
+  protected readonly canApprove = computed(() =>
+    this.auth.can('attendance.transfer-requests.view'),
+  );
+  protected readonly canSetDevices = computed(() => this.auth.can('attendance.devices.view'));
 
   private readonly query = computed<OtherSiteQuery>(() => ({
     project: this.projectContext.selectedId(),

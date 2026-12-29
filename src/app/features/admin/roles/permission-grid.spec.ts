@@ -6,12 +6,12 @@ import { gridOf, missingNeeds, withIncluded, without } from './permission-grid';
 
 const VIEW = 'qr.tags.view';
 const p = (key: Permission, more: Partial<CatalogPermission> = {}): CatalogPermission => {
-  const action = key.split('.')[2] ?? null;
+  const [, feature, action] = key.split('.');
   return {
     key,
     label: key,
     description: '',
-    feature: action ? 'tags' : null,
+    feature,
     action,
     action_label: action,
     includes: [],
@@ -21,7 +21,7 @@ const p = (key: Permission, more: Partial<CatalogPermission> = {}): CatalogPermi
   };
 };
 
-const needs: Permission[] = ['users.manage'];
+const needs: Permission[] = ['admin.users.view'];
 const qr: PermissionModule = {
   module: 'qr',
   label: 'Helmet QR',
@@ -35,22 +35,22 @@ const qr: PermissionModule = {
     p('qr.tags.view', { needs }),
   ],
 };
-const old: PermissionModule = {
+const admin: PermissionModule = {
   module: 'admin',
   label: 'Administration',
   company_wide_only: false,
-  features: [],
-  permissions: [p('users.manage', { label: 'Manage users' }), p('roles.manage')],
+  features: [{ key: 'users', label: 'Users' }],
+  permissions: [p('admin.users.view', { label: 'View users' })],
 };
-const catalog = [old, qr];
+const catalog = [admin, qr];
 const set = (...keys: Permission[]) => new Set<Permission>(keys);
 
 describe('gridOf', () => {
   it('puts features in rows and the usual actions in fixed columns', () => {
     const grid = gridOf(qr);
-    expect(grid?.columns.map((c) => c.action)).toEqual(['view', 'add', 'delete']);
-    expect(grid?.rows[0]?.label).toBe('Helmet tags');
-    expect(grid?.rows[0]?.cells.map((c) => c?.key)).toEqual([
+    expect(grid.columns.map((c) => c.action)).toEqual(['view', 'add', 'delete']);
+    expect(grid.rows[0]?.label).toBe('Helmet tags');
+    expect(grid.rows[0]?.cells.map((c) => c?.key)).toEqual([
       'qr.tags.view',
       'qr.tags.add',
       'qr.tags.delete',
@@ -58,10 +58,7 @@ describe('gridOf', () => {
   });
 
   it('puts every other action on its own line, so a new one needs no code here', () => {
-    expect(gridOf(qr)?.rows[0]?.others.map((c) => c.key)).toEqual([
-      'qr.tags.scan',
-      'qr.tags.print',
-    ]);
+    expect(gridOf(qr).rows[0]?.others.map((c) => c.key)).toEqual(['qr.tags.scan', 'qr.tags.print']);
   });
 
   it('leaves the cell empty when a feature has no such action', () => {
@@ -70,11 +67,7 @@ describe('gridOf', () => {
       features: [...qr.features, { key: 'log', label: 'Log' }],
       permissions: [...qr.permissions, p('qr.tags.view', { feature: 'log' })],
     });
-    expect(grid?.rows[1]?.cells.map((c) => c?.action ?? null)).toEqual(['view', null, null]);
-  });
-
-  it('is null for a module that still has the old list', () => {
-    expect(gridOf(old)).toBeNull();
+    expect(grid.rows[1]?.cells.map((c) => c?.action ?? null)).toEqual(['view', null, null]);
   });
 });
 
@@ -89,11 +82,11 @@ describe('ticking', () => {
 
   it('removes what cannot work without View when View is unticked', () => {
     const left = without(
-      set('users.manage', 'qr.tags.view', 'qr.tags.add', 'qr.tags.print', 'qr.tags.scan'),
+      set('admin.users.view', 'qr.tags.view', 'qr.tags.add', 'qr.tags.print', 'qr.tags.scan'),
       ['qr.tags.view'],
       catalog,
     );
-    expect([...left]).toEqual(['users.manage', 'qr.tags.scan']);
+    expect([...left]).toEqual(['admin.users.view', 'qr.tags.scan']);
   });
 
   it('keeps View when only an action is unticked', () => {
@@ -106,12 +99,12 @@ describe('ticking', () => {
 describe('missingNeeds', () => {
   it('names the permission a page also needs, once per page', () => {
     expect(missingNeeds(set('qr.tags.view', 'qr.tags.add'), catalog)).toEqual([
-      { key: 'users.manage', label: 'Manage users', neededBy: ['Helmet tags'] },
+      { key: 'admin.users.view', label: 'View users', neededBy: ['Helmet tags'] },
     ]);
   });
 
   it('is empty when the role has it, or when nothing ticked needs it', () => {
-    expect(missingNeeds(set('qr.tags.view', 'users.manage'), catalog)).toEqual([]);
+    expect(missingNeeds(set('qr.tags.view', 'admin.users.view'), catalog)).toEqual([]);
     expect(missingNeeds(set('qr.tags.scan'), catalog)).toEqual([]);
   });
 });

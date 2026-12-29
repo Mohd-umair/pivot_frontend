@@ -20,6 +20,8 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Observable, filter, switchMap } from 'rxjs';
+import { HasPermissionDirective } from '../../../core/auth/has-permission.directive';
+import { AuthService } from '../../../core/auth/auth.service';
 import { businessToday, displayDate } from '../../../shared/util/dates';
 import { projectLabel } from '../../../shared/util/project-label';
 
@@ -57,6 +59,7 @@ interface AssignmentState {
   selector: 'app-user-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    HasPermissionDirective,
     FieldError,
     DatePipe,
     ReactiveFormsModule,
@@ -83,6 +86,7 @@ export class UserDetailPage {
   readonly id = input.required<string>();
 
   private readonly gateway = inject(UsersGateway);
+  private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
@@ -100,6 +104,11 @@ export class UserDetailPage {
     email: ['', [Validators.required, Validators.email, Validators.maxLength(190)]],
     designation: ['', [Validators.maxLength(255)]],
   });
+
+  protected readonly canEdit = computed(() => this.auth.can('admin.users.edit'));
+  protected readonly canUnlock = computed(() => this.auth.can('admin.users.unlock'));
+  protected readonly canReset = computed(() => this.auth.can('admin.users.reset-password'));
+  protected readonly canSetStatus = computed(() => this.auth.can('admin.users.status'));
 
   protected readonly isSelf = computed(() => this.user()?.is_self ?? false);
 
@@ -146,7 +155,7 @@ export class UserDetailPage {
 
   protected saveProfile(): void {
     const u = this.user();
-    if (!u || this.profile.invalid || this.busy()) {
+    if (!u || !this.canEdit() || this.profile.invalid || this.busy()) {
       this.profile.markAllAsTouched();
       return;
     }
@@ -324,6 +333,7 @@ export class UserDetailPage {
 
   protected resetProfile(u: AdminUser): void {
     this.profile.reset({ name: u.name, email: u.email, designation: u.designation ?? '' });
+    if (!this.canEdit()) this.profile.disable();
   }
 
   private toast(message: string): void {

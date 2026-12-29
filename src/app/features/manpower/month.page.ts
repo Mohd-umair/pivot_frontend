@@ -18,6 +18,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { finalize } from 'rxjs';
 
+import { HasPermissionDirective } from '../../core/auth/has-permission.directive';
 import { ProjectContextService } from '../../core/project/project-context.service';
 import { saveBlob } from '../../shared/files/file-viewer';
 import { apiErrorMessage } from '../../shared/http/api-error';
@@ -38,6 +39,7 @@ import { chosenProject } from './review.models';
   selector: 'app-month-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    HasPermissionDirective,
     CountCards,
     NgTemplateOutlet,
     MatButtonModule,
@@ -54,6 +56,7 @@ import { chosenProject } from './review.models';
       subtitle="All labour of a month, confirmed before the final report"
     >
       <button
+        *appHasPermission="'manpower.month.export'; project: project()"
         mat-stroked-button
         type="button"
         [disabled]="!record()?.confirmation || downloading()"
@@ -153,19 +156,25 @@ import { chosenProject } from './review.models';
             </p>
           }
         </div>
-        @if (canConfirm()) {
-          @if (r.confirmation) {
-            <button mat-stroked-button type="button" (click)="reopen()">Open again</button>
-          } @else if (r.over && all(r).people > 0) {
-            <button
-              mat-flat-button
-              type="button"
-              [disabled]="r.open.differences > 0"
-              (click)="confirm(r)"
-            >
-              Confirm month
-            </button>
-          }
+        @if (r.confirmation) {
+          <button
+            *appHasPermission="'manpower.month.reopen'; project: project()"
+            mat-stroked-button
+            type="button"
+            (click)="reopen()"
+          >
+            Open again
+          </button>
+        } @else if (r.over && all(r).people > 0) {
+          <button
+            *appHasPermission="'manpower.month.confirm'; project: project()"
+            mat-flat-button
+            type="button"
+            [disabled]="r.open.differences > 0"
+            (click)="confirm(r)"
+          >
+            Confirm month
+          </button>
         }
       </section>
 
@@ -338,9 +347,6 @@ export class MonthPage {
   protected readonly picked = signal<string | null>(null);
   protected readonly project = computed(() =>
     chosenProject(this.projects(), this.picked(), this.context.selectedId()),
-  );
-  protected readonly canConfirm = computed(() =>
-    (this.options()?.confirm ?? []).includes(this.project() ?? ''),
   );
 
   protected readonly record = signal<MonthRecord | null>(null);

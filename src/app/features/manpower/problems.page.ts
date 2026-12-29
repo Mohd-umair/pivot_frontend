@@ -19,6 +19,8 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { filter, switchMap } from 'rxjs';
 
+import { HasPermissionDirective } from '../../core/auth/has-permission.directive';
+import { AuthService } from '../../core/auth/auth.service';
 import { Project } from '../../core/project/project.models';
 import { ProjectContextService } from '../../core/project/project-context.service';
 import { DateInput } from '../../shared/forms/date-input';
@@ -52,11 +54,12 @@ const PARTS: readonly { kind: ProblemKind; title: string; actions: readonly Corr
 /** Rows shown at first per part, and added by "Show more". */
 const STEP = 50;
 
-/** Attendance issues (/manpower/problems, manpower.correct): only what the timekeeper must look at. */
+/** Attendance issues (/manpower/problems, manpower.issues.view): only what the timekeeper must look at. */
 @Component({
   selector: 'app-attendance-problems-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    HasPermissionDirective,
     DateInput,
     FieldError,
     ReactiveFormsModule,
@@ -173,7 +176,7 @@ const STEP = 50;
                       </td>
                       <td class="actions">
                         @for (k of part.actions; track k) {
-                          @if (k !== 'times' || !p.elsewhere) {
+                          @if (canSettle() && (k !== 'times' || !p.elsewhere)) {
                             <button mat-stroked-button type="button" (click)="settle(p, k)">
                               {{ names[k] }}
                             </button>
@@ -229,7 +232,14 @@ const STEP = 50;
                       <div class="muted small">{{ dateTime(c.at) }}</div>
                     </td>
                     <td class="actions">
-                      <button mat-button type="button" (click)="takeBack(c)">Take back</button>
+                      <button
+                        *appHasPermission="'manpower.issues.delete'; project: project()"
+                        mat-button
+                        type="button"
+                        (click)="takeBack(c)"
+                      >
+                        Take back
+                      </button>
                     </td>
                   </tr>
                 }
@@ -267,6 +277,7 @@ const STEP = 50;
 })
 export class AttendanceProblemsPage {
   private readonly gateway = inject(ReviewGateway);
+  private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
   private readonly toast = inject(Toast);
   private readonly context = inject(ProjectContextService);
@@ -286,6 +297,9 @@ export class AttendanceProblemsPage {
   protected readonly picked = signal<string | null>(null);
   protected readonly project = computed(() =>
     chosenProject(this.projects(), this.picked(), this.context.selectedId()),
+  );
+  protected readonly canSettle = computed(() =>
+    this.auth.can('manpower.issues.add', this.project()),
   );
   protected readonly search = signal('');
   protected readonly limit = signal(STEP);

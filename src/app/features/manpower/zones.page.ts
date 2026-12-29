@@ -13,6 +13,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { catchError, filter, of, switchMap } from 'rxjs';
 
+import { HasPermissionDirective } from '../../core/auth/has-permission.directive';
+import { AuthService } from '../../core/auth/auth.service';
 import { ProjectContextService } from '../../core/project/project-context.service';
 import { apiErrorMessage } from '../../shared/http/api-error';
 import { confirmAction } from '../../shared/ui/confirm.dialog';
@@ -25,14 +27,27 @@ import { ManpowerGateway } from './manpower.gateway';
 import { EMPTY_MANPOWER_OPTIONS, Zone } from './manpower.models';
 import { ZoneDialog, ZoneDialogData } from './zone.dialog';
 
-/** Project zones (/manpower/zones, manpower.manage). All zones are loaded once; the top bar's project filters them here. */
+/** Project zones (/manpower/zones, manpower.zones.view). All zones are loaded once; the top bar's project filters them here. */
 @Component({
   selector: 'app-zones-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatButtonModule, MatIconModule, MatProgressBarModule, CountCards, PageHeader, Pill],
+  imports: [
+    HasPermissionDirective,
+    MatButtonModule,
+    MatIconModule,
+    MatProgressBarModule,
+    CountCards,
+    PageHeader,
+    Pill,
+  ],
   template: `
     <app-page-header title="Project zones" [subtitle]="subtitle()">
-      <button mat-flat-button type="button" (click)="edit()">
+      <button
+        *appHasPermission="'manpower.zones.add'"
+        mat-flat-button
+        type="button"
+        (click)="edit()"
+      >
         <mat-icon>add</mat-icon>
         Add zone
       </button>
@@ -51,7 +66,7 @@ import { ZoneDialog, ZoneDialogData } from './zone.dialog';
       @if (loading()) {
         <mat-progress-bar mode="indeterminate" aria-label="Loading zones" />
       } @else if (rows().length === 0) {
-        <p class="empty">No zones yet. Click Add zone to add the first one.</p>
+        <p class="empty">{{ emptyText() }}</p>
       }
       @if (rows().length > 0) {
         <div class="table-wrap">
@@ -79,6 +94,7 @@ import { ZoneDialog, ZoneDialogData } from './zone.dialog';
                   </td>
                   <td class="actions">
                     <button
+                      *appHasPermission="'manpower.zones.edit'; project: z.project.id"
                       mat-icon-button
                       type="button"
                       (click)="edit(z)"
@@ -87,6 +103,7 @@ import { ZoneDialog, ZoneDialogData } from './zone.dialog';
                       <mat-icon>edit</mat-icon>
                     </button>
                     <button
+                      *appHasPermission="'manpower.zones.delete'; project: z.project.id"
                       mat-icon-button
                       type="button"
                       (click)="remove(z)"
@@ -107,6 +124,7 @@ import { ZoneDialog, ZoneDialogData } from './zone.dialog';
 })
 export class ZonesPage {
   private readonly gateway = inject(ManpowerGateway);
+  private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
   private readonly toast = inject(Toast);
   private readonly context = inject(ProjectContextService);
@@ -145,14 +163,22 @@ export class ZonesPage {
     return `The parts of a site where people work · ${p ? projectLabel(p) : 'all your projects'}`;
   });
 
+  protected readonly emptyText = computed(() =>
+    this.auth.can('manpower.zones.add')
+      ? 'No zones yet. Click Add zone to add the first one.'
+      : 'No zones yet.',
+  );
+
   constructor() {
     this.load();
   }
 
   protected edit(zone: Zone | null = null): void {
+    const permission = zone ? 'manpower.zones.edit' : 'manpower.zones.add';
+    const projects = this.options().projects.filter((p) => this.auth.can(permission, p.id));
     this.dialog
       .open<ZoneDialog, ZoneDialogData, Zone>(ZoneDialog, {
-        data: { zone, projects: this.options().projects, project: this.context.selectedId() },
+        data: { zone, projects, project: this.context.selectedId() },
       })
       .afterClosed()
       .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))

@@ -4,6 +4,7 @@ import { map } from 'rxjs';
 
 import { authGuard, companyWideGuard, guestGuard, permissionGuard } from './core/auth/auth.guards';
 import { AuthService } from './core/auth/auth.service';
+import { ADMIN_PERMISSIONS, firstPage } from './layout/navigation';
 
 export const routes: Routes = [
   {
@@ -35,21 +36,10 @@ export const routes: Routes = [
       {
         path: '',
         pathMatch: 'full',
-        // A foreman, engineer or timekeeper without a dashboard starts on their own page. Signed out:
-        // login first, and the choice is made after it.
+        // Signed out: login first, and the choice is made after it.
         redirectTo: () => {
           const auth = inject(AuthService);
-          return auth.ensureSession().pipe(
-            map((ok) => {
-              if (!ok) return '/login';
-              if (auth.can('dashboard.overview.view')) return '/dashboard';
-              if (auth.can('manpower.team')) return '/manpower/team';
-              if (auth.can('manpower.approve')) return '/manpower/approvals';
-              if (auth.can('manpower.correct')) return '/manpower/problems';
-              if (auth.can('manpower.view')) return '/manpower/report';
-              return auth.can('employees.list.view') ? '/employees' : '/dashboard';
-            }),
-          );
+          return auth.ensureSession().pipe(map((ok) => (ok ? firstPage(auth) : '/login')));
         },
       },
       {
@@ -77,7 +67,7 @@ export const routes: Routes = [
         path: 'attendance/daily',
         title: 'Daily attendance · Induction Records',
         data: { help: 'attendance.daily' },
-        canMatch: [permissionGuard('manpower.view')],
+        canMatch: [permissionGuard('attendance.daily.view')],
         loadComponent: () =>
           import('./features/attendance/daily-attendance.page').then((m) => m.DailyAttendancePage),
       },
@@ -85,7 +75,7 @@ export const routes: Routes = [
         path: 'manpower/supplier-workers',
         title: 'Supplier workers · Induction Records',
         data: { help: 'manpower.supplier-workers' },
-        canMatch: [permissionGuard('manpower.manage')],
+        canMatch: [permissionGuard('manpower.supplier-workers.view')],
         loadComponent: () =>
           import('./features/manpower/supplier-workers.page').then((m) => m.SupplierWorkersPage),
       },
@@ -93,21 +83,21 @@ export const routes: Routes = [
         path: 'manpower/zones',
         title: 'Project zones · Induction Records',
         data: { help: 'manpower.zones' },
-        canMatch: [permissionGuard('manpower.manage')],
+        canMatch: [permissionGuard('manpower.zones.view')],
         loadComponent: () => import('./features/manpower/zones.page').then((m) => m.ZonesPage),
       },
       {
         path: 'manpower/team',
         title: 'My team · Induction Records',
         data: { help: 'manpower.team' },
-        canMatch: [permissionGuard('manpower.team')],
+        canMatch: [permissionGuard('manpower.team.view')],
         loadComponent: () => import('./features/manpower/team.page').then((m) => m.TeamPage),
       },
       {
         path: 'manpower/approvals',
         title: 'Team approvals · Induction Records',
         data: { help: 'manpower.approvals' },
-        canMatch: [permissionGuard('manpower.approve')],
+        canMatch: [permissionGuard('manpower.approvals.view')],
         loadComponent: () =>
           import('./features/manpower/approvals.page').then((m) => m.TeamApprovalsPage),
       },
@@ -115,7 +105,7 @@ export const routes: Routes = [
         path: 'manpower/problems',
         title: 'Attendance issues · Induction Records',
         data: { help: 'manpower.problems' },
-        canMatch: [permissionGuard('manpower.correct')],
+        canMatch: [permissionGuard('manpower.issues.view')],
         loadComponent: () =>
           import('./features/manpower/problems.page').then((m) => m.AttendanceProblemsPage),
       },
@@ -123,7 +113,7 @@ export const routes: Routes = [
         path: 'manpower/report',
         title: 'Daily manpower report · Induction Records',
         data: { help: 'manpower.report' },
-        canMatch: [permissionGuard('manpower.view')],
+        canMatch: [permissionGuard('manpower.report.view')],
         loadComponent: () =>
           import('./features/manpower/report.page').then((m) => m.ManpowerReportPage),
       },
@@ -131,7 +121,7 @@ export const routes: Routes = [
         path: 'manpower/timesheets',
         title: 'Supplier timesheets · Induction Records',
         data: { help: 'manpower.timesheets' },
-        canMatch: [permissionGuard('manpower.view')],
+        canMatch: [permissionGuard('manpower.timesheets.view')],
         loadComponent: () =>
           import('./features/manpower/timesheets.page').then((m) => m.SupplierTimesheetsPage),
       },
@@ -139,14 +129,14 @@ export const routes: Routes = [
         path: 'manpower/month',
         title: 'Monthly record · Induction Records',
         data: { help: 'manpower.month' },
-        canMatch: [permissionGuard('manpower.view')],
+        canMatch: [permissionGuard('manpower.month.view')],
         loadComponent: () => import('./features/manpower/month.page').then((m) => m.MonthPage),
       },
       {
         path: 'attendance/other-site',
         title: 'At another site · Induction Records',
         data: { help: 'attendance.other-site' },
-        canMatch: [companyWideGuard('attendance.view')],
+        canMatch: [companyWideGuard('attendance.other-site.view')],
         loadComponent: () =>
           import('./features/attendance/other-site.page').then((m) => m.OtherSitePage),
       },
@@ -154,7 +144,7 @@ export const routes: Routes = [
         path: 'attendance/transfers',
         title: 'Transfer requests · Induction Records',
         data: { help: 'attendance.transfers' },
-        canMatch: [permissionGuard('transfers.approve')],
+        canMatch: [permissionGuard('attendance.transfer-requests.view')],
         loadComponent: () =>
           import('./features/attendance/transfer-requests.page').then(
             (m) => m.TransferRequestsPage,
@@ -320,17 +310,7 @@ export const routes: Routes = [
       },
       {
         path: 'admin',
-        canMatch: [
-          permissionGuard(
-            'users.manage',
-            'roles.manage',
-            'settings.manage',
-            'menu.manage',
-            'audit.view',
-            'erp.sync',
-            'attendance.devices',
-          ),
-        ],
+        canMatch: [permissionGuard(...ADMIN_PERMISSIONS)],
         loadChildren: () => import('./features/admin/admin.routes').then((m) => m.ADMIN_ROUTES),
       },
       {

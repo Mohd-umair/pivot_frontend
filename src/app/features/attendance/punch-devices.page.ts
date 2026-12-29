@@ -19,6 +19,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { timer } from 'rxjs';
 
+import { HasPermissionDirective } from '../../core/auth/has-permission.directive';
 import { Project } from '../../core/project/project.models';
 import { apiErrorMessage } from '../../shared/http/api-error';
 import { confirmAction } from '../../shared/ui/confirm.dialog';
@@ -54,6 +55,7 @@ const STATE: Record<DeviceState, { label: string; tone: Tone }> = {
   selector: 'app-punch-devices-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    HasPermissionDirective,
     DecimalPipe,
     MatButtonModule,
     MatFormFieldModule,
@@ -71,6 +73,7 @@ const STATE: Record<DeviceState, { label: string; tone: Tone }> = {
       subtitle="The project each device stands on, so a punch says at which site a worker was."
     >
       <button
+        *appHasPermission="'attendance.devices.edit'"
         mat-stroked-button
         type="button"
         [disabled]="saving() || suggestions() === 0"
@@ -78,7 +81,13 @@ const STATE: Record<DeviceState, { label: string; tone: Tone }> = {
       >
         <mat-icon aria-hidden="true">auto_fix_high</mat-icon> Use suggestions
       </button>
-      <button mat-flat-button type="button" [disabled]="saving() || running()" (click)="update()">
+      <button
+        *appHasPermission="'attendance.devices.sync'"
+        mat-flat-button
+        type="button"
+        [disabled]="saving() || running()"
+        (click)="update()"
+      >
         <mat-icon aria-hidden="true">sync</mat-icon> Update now
       </button>
     </app-page-header>
@@ -193,6 +202,7 @@ const STATE: Record<DeviceState, { label: string; tone: Tone }> = {
                   <td class="nowrap">{{ when(d.last_punch_at) || '—' }}</td>
                   <td class="actions">
                     <button
+                      *appHasPermission="'attendance.devices.edit'"
                       mat-stroked-button
                       type="button"
                       [attr.aria-label]="'Edit ' + (d.name ?? d.serial)"

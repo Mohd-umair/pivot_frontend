@@ -4,7 +4,8 @@ import { MenuNode, hasRoute } from '../../core/menu/menu.models';
 export interface AdminSection {
   readonly path: string;
   readonly label: string;
-  readonly permission: Permission;
+  /** The tab opens with any of these. */
+  readonly permissions: readonly Permission[];
   /** Highlight the tab only on its own page (not on child pages such as settings/menu). */
   readonly exact?: boolean;
   /** Show the tab only while the sidebar has a link to the page (an admin can hide it there). */
@@ -13,17 +14,22 @@ export interface AdminSection {
 
 /** Tabs of the admin area, in display order. Data, not markup (Open/Closed). */
 export const ADMIN_SECTIONS: readonly AdminSection[] = [
-  { path: 'users', label: 'Users', permission: 'users.manage' },
-  { path: 'roles', label: 'Roles & permissions', permission: 'roles.manage' },
-  { path: 'projects', label: 'Projects', permission: 'settings.manage' },
-  { path: 'settings', label: 'Settings', permission: 'settings.manage', exact: true },
-  { path: 'settings/menu', label: 'Menu', permission: 'menu.manage' },
-  { path: 'audit', label: 'Audit log', permission: 'audit.view' },
-  { path: 'erp-sync', label: 'ERP sync', permission: 'erp.sync' },
+  { path: 'users', label: 'Users', permissions: ['admin.users.view'] },
+  { path: 'roles', label: 'Roles & permissions', permissions: ['admin.roles.view'] },
+  { path: 'projects', label: 'Projects', permissions: ['admin.projects.view'] },
+  {
+    path: 'settings',
+    label: 'Settings',
+    permissions: ['admin.settings.view', 'admin.alert-rules.view'],
+    exact: true,
+  },
+  { path: 'settings/menu', label: 'Menu', permissions: ['admin.menu.view'] },
+  { path: 'audit', label: 'Audit log', permissions: ['admin.audit.view'] },
+  { path: 'erp-sync', label: 'ERP sync', permissions: ['admin.erp.view'] },
   {
     path: 'punch-devices',
     label: 'Punch devices',
-    permission: 'attendance.devices',
+    permissions: ['attendance.devices.view'],
     followsMenu: true,
   },
 ];

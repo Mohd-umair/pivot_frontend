@@ -85,7 +85,6 @@ app-breadcrumb {
 .modules {
   display: grid;
   gap: 12px;
-  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
 }
 .module {
   min-width: 0;
@@ -93,9 +92,6 @@ app-breadcrumb {
   padding: 8px 12px 12px;
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: 8px;
-}
-.module--wide {
-  grid-column: 1 / -1;
 }
 .need {
   display: block;
@@ -128,28 +124,6 @@ app-breadcrumb {
   width: 16px;
   height: 16px;
   font-size: 16px;
-}
-.perm-list {
-  list-style: none;
-  margin: 0;
-  padding: 0 0 0 16px;
-}
-.perm {
-  display: grid;
-  padding: 4px 0;
-}
-.perm__label {
-  font-weight: 500;
-}
-.perm__desc {
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--mat-sys-on-surface-variant);
-}
-.perm__key {
-  font-size: 11px;
-  color: var(--mat-sys-on-surface-variant);
-  opacity: 0.8;
 }
 
 /* --- save bar --- */

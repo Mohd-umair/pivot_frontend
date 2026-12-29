@@ -19,6 +19,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Subject, Subscription, debounceTime, filter, timer } from 'rxjs';
 
+import { HasPermissionDirective } from '../../../core/auth/has-permission.directive';
 import { saveBlob } from '../../../shared/files/file-viewer';
 import { apiErrorMessage } from '../../../shared/http/api-error';
 import { confirmAction } from '../../../shared/ui/confirm.dialog';
@@ -45,7 +46,7 @@ const TRIGGER: Record<ErpSyncRun['trigger'], string> = {
 };
 
 /**
- * Admin > ERP sync (erp.sync): every sync of employees from the company ERP,
+ * Admin > ERP sync (admin.erp.view): every sync of employees from the company ERP,
  * what it changed, and the employees it could not save. "Sync now" queues a
  * run; the list refreshes by itself until it finishes.
  */
@@ -53,6 +54,7 @@ const TRIGGER: Record<ErpSyncRun['trigger'], string> = {
   selector: 'app-erp-sync-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    HasPermissionDirective,
     DecimalPipe,
     MatButtonModule,
     MatFormFieldModule,
@@ -69,10 +71,22 @@ const TRIGGER: Record<ErpSyncRun['trigger'], string> = {
       title="ERP sync"
       subtitle="Employees come from the company ERP. New workers are added, changes and transfers are copied, leavers are marked as left."
     >
-      <button mat-stroked-button type="button" [disabled]="busy()" (click)="start(true)">
+      <button
+        *appHasPermission="'admin.erp.sync'"
+        mat-stroked-button
+        type="button"
+        [disabled]="busy()"
+        (click)="start(true)"
+      >
         <mat-icon aria-hidden="true">science</mat-icon> Try without saving
       </button>
-      <button mat-flat-button type="button" [disabled]="busy()" (click)="start(false)">
+      <button
+        *appHasPermission="'admin.erp.sync'"
+        mat-flat-button
+        type="button"
+        [disabled]="busy()"
+        (click)="start(false)"
+      >
         <mat-icon aria-hidden="true">sync</mat-icon> Sync now
       </button>
     </app-page-header>
@@ -82,7 +96,7 @@ const TRIGGER: Record<ErpSyncRun['trigger'], string> = {
       @if (meta()?.scheduled) {
         Runs by itself every {{ meta()?.every_minutes }} minutes.
       } @else {
-        Automatic sync is off on this server. Use Sync now.
+        Automatic sync is off on this server.
       }
       @if (meta()?.last_success_at; as at) {
         Last successful sync: {{ when(at) }}.
@@ -201,6 +215,7 @@ const TRIGGER: Record<ErpSyncRun['trigger'], string> = {
             />
           </mat-form-field>
           <button
+            *appHasPermission="'admin.erp.export'"
             mat-stroked-button
             type="button"
             [disabled]="exporting() || problemsTotal() === 0"

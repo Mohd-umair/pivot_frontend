@@ -1,5 +1,5 @@
 <app-page-header title="Users" subtitle="Who can sign in, and what they can do on which projects">
-  <button mat-flat-button type="button" (click)="addUser()">
+  <button *appHasPermission="'admin.users.add'" mat-flat-button type="button" (click)="addUser()">
     <mat-icon fontSet="material-symbols-rounded">person_add</mat-icon>
     Add user
   </button>

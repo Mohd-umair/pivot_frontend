@@ -88,7 +88,5 @@ export interface Supplier {
 
 export interface TimesheetOptions {
   readonly projects: readonly Project[];
-  /** Ids of the projects where the user may upload and settle. */
-  readonly change: readonly string[];
   readonly suppliers: readonly Supplier[];
 }

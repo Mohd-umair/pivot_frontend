@@ -22,6 +22,7 @@ import { SelectSearch } from '../../../shared/ui/select-search.directive';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, debounceTime, distinctUntilChanged, of } from 'rxjs';
 
+import { HasPermissionDirective } from '../../../core/auth/has-permission.directive';
 import { apiErrorMessage } from '../../../shared/http/api-error';
 import { CountCard, CountCards } from '../../../shared/ui/count-cards';
 import { PageHeader } from '../../../shared/ui/page-header';
@@ -42,6 +43,7 @@ const MAX_CHIPS = 3;
   selector: 'app-users-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    HasPermissionDirective,
     ProjectLabelPipe,
     FormsModule,
     DatePipe,
