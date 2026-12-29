@@ -89,6 +89,12 @@ export const NAVIGATION: readonly NavSection[] = [
         route: '/manpower/problems',
         permissions: ['manpower.correct'],
       },
+      {
+        label: 'Manpower report',
+        icon: 'summarize',
+        route: '/manpower/report',
+        permissions: ['manpower.view'],
+      },
     ],
   },
   {

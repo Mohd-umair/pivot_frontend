@@ -45,7 +45,8 @@ export const routes: Routes = [
               if (auth.can('employees.view')) return '/dashboard';
               if (auth.can('manpower.team')) return '/manpower/team';
               if (auth.can('manpower.approve')) return '/manpower/approvals';
-              return auth.can('manpower.correct') ? '/manpower/problems' : '/dashboard';
+              if (auth.can('manpower.correct')) return '/manpower/problems';
+              return auth.can('manpower.view') ? '/manpower/report' : '/dashboard';
             }),
           );
         },
@@ -116,6 +117,14 @@ export const routes: Routes = [
         canMatch: [permissionGuard('manpower.correct')],
         loadComponent: () =>
           import('./features/manpower/problems.page').then((m) => m.AttendanceProblemsPage),
+      },
+      {
+        path: 'manpower/report',
+        title: 'Daily manpower report · Induction Records',
+        data: { help: 'manpower.report' },
+        canMatch: [permissionGuard('manpower.view')],
+        loadComponent: () =>
+          import('./features/manpower/report.page').then((m) => m.ManpowerReportPage),
       },
       {
         path: 'attendance/other-site',
