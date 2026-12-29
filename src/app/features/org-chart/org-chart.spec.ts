@@ -1,0 +1,345 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { Type, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { ActivatedRoute, provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
+
+import { Permission } from '../../core/auth/auth.models';
+import { signedInWith } from '../../core/auth/auth.testing';
+import { ProjectContextService } from '../../core/project/project-context.service';
+import { ChartImportDialog } from './chart-import.dialog';
+import { ChartSetupPage } from './chart-setup.page';
+import { ChartNode, buildTree, countPeople, managersOf, teamOf } from './chart-tree';
+import { OrgChartGateway } from './org-chart.gateway';
+import { ChartMember, OrgChart, WaitingPerson } from './org-chart.models';
+import { OrgChartPage } from './org-chart.page';
+import { PlaceDialog, PlaceDialogData } from './place.dialog';
+
+const project = {
+  id: 'p1',
+  code: 'P900',
+  name: 'Towers',
+  status: 'active',
+  is_head_office: false,
+  group: 'project',
+} as const;
+
+function member(id: string, reports_to: string | null, over: Partial<ChartMember> = {}) {
+  return {
+    id,
+    person: {
+      id: `e-${id}`,
+      employee_no: id,
+      full_name: `Person ${id}`,
+      contract_type: 'STAFF',
+      position: { title: 'Foreman' },
+      status: 'active',
+      project,
+      has_photo: true,
+    },
+    reports_to,
+    tower: null,
+    section: null,
+    shift: 'day',
+    is_shared: false,
+    ...over,
+  } as ChartMember;
+}
+
+const away = member('hand', 'foreman', { tower: 't1' });
+/** Manager > engineer (tower 1) > foreman > hand on leave; and an office and a night team. */
+const chart: OrgChart = {
+  project,
+  towers: [
+    { id: 't1', name: 'Tower 1', sort_order: 1, is_active: true },
+    { id: 't2', name: 'Tower 2', sort_order: 2, is_active: false },
+  ],
+  sections: [{ id: 's1', name: 'Engineering', sort_order: 1, colour: 'teal' }],
+  members: [
+    { ...away, person: { ...away.person, status: 'on_leave' } },
+    member('foreman', 'engineer', { tower: 't1' }),
+    member('engineer', 'manager', { tower: 't1' }),
+    member('manager', null),
+    member('office', 'manager', { section: 's1' }),
+    member('night', 'manager', { shift: 'night' }),
+  ],
+  waiting: [
+    {
+      person: { ...member('new', null).person },
+      team: 0,
+      was_under: null,
+      tower: null,
+      section: null,
+      shift: 'day',
+    },
+  ] as WaitingPerson[],
+};
+
+const ids = (nodes: readonly ChartNode[]): unknown[] =>
+  nodes.map((n) => (n.children.length ? [n.member.id, ids(n.children)] : n.member.id));
+
+describe('the tree of a chart', () => {
+  it('puts everybody under their manager and splits a team into blocks', () => {
+    const [top] = buildTree(chart, null);
+
+    expect(ids([top])).toEqual([
+      ['manager', [['engineer', [['foreman', ['hand']]]], 'night', 'office']],
+    ]);
+    expect(top.below).toBe(5);
+    expect(top.column).toBe(false);
+    expect(top.parts.map((p) => [p.title, p.tone, p.people])).toEqual([
+      ['Engineering', 'teal', 1],
+      ['Tower 1', 'tower', 3],
+      ['Night shift', 'night', 1],
+    ]);
+    // From the engineer down it is a list, without a new block for the same tower.
+    expect(top.children[0].column).toBe(true);
+    expect(top.children[0].parts.map((p) => p.title)).toEqual([null]);
+  });
+
+  it('shows one tower with the managers above it', () => {
+    expect(ids(buildTree(chart, 't1'))).toEqual([
+      ['manager', [['engineer', [['foreman', ['hand']]]]]],
+    ]);
+    expect(buildTree(chart, 't2')).toEqual([]);
+  });
+
+  it('puts people without a team into one column', () => {
+    const wide = {
+      ...chart,
+      members: [...chart.members, member('a', 'manager'), member('b', 'manager')],
+    };
+    expect(buildTree(wide, null)[0].parts[0].columns.map((c) => c.length)).toEqual([2]);
+  });
+
+  it('counts people and leave, and finds managers and teams', () => {
+    expect(countPeople(chart.members).get(null)).toEqual({ people: 6, onLeave: 1 });
+    expect(countPeople(chart.members).get('t1')).toEqual({ people: 3, onLeave: 1 });
+    expect(managersOf(chart.members, 'hand').map((m) => m.id)).toEqual([
+      'foreman',
+      'engineer',
+      'manager',
+    ]);
+    expect([...teamOf(chart.members, 'engineer')].sort()).toEqual(['engineer', 'foreman', 'hand']);
+  });
+});
+
+function setup(
+  gateway: object,
+  options: { data?: unknown; can?: readonly Permission[] | 'all'; project?: string | null } = {},
+) {
+  const close = vi.fn();
+  const selectedId = signal(options.project === undefined ? 'p1' : options.project);
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      { provide: ActivatedRoute, useValue: { snapshot: { data: {} } } },
+      signedInWith(options.can),
+      { provide: MAT_DIALOG_DATA, useValue: options.data },
+      { provide: MatDialogRef, useValue: { close } },
+      { provide: OrgChartGateway, useValue: { projects: () => of([project]), ...gateway } },
+      {
+        provide: ProjectContextService,
+        useValue: {
+          selectedId,
+          selected: () => (selectedId() ? project : null),
+          select: (id: string) => selectedId.set(id),
+        },
+      },
+    ],
+  });
+  return { close };
+}
+
+async function show<T>(component: Type<T>) {
+  const fixture = TestBed.createComponent(component);
+  await fixture.whenStable();
+  const el = fixture.nativeElement as HTMLElement;
+  const button = (text: string) =>
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.includes(text));
+  return { fixture, el, button };
+}
+
+describe('OrgChartPage', () => {
+  const gateway = {
+    chart: () => of(chart),
+    photos: (_: string, people: readonly string[]) =>
+      of(Object.fromEntries(people.slice(0, 1).map((id) => [id, 'data:image/png;base64,AA==']))),
+  };
+
+  it('draws a box for everybody, grey on leave, with photo or initials', async () => {
+    setup(gateway);
+    const { el } = await show(OrgChartPage);
+
+    expect(el.querySelectorAll('app-chart-node')).toHaveLength(6);
+    const grey = el.querySelectorAll('.box.away');
+    expect(grey).toHaveLength(1);
+    expect(grey[0].textContent).toContain('On leave');
+    expect(el.querySelectorAll('.drawing img')).toHaveLength(1);
+    expect(el.querySelector('.towers')?.textContent).toContain('1 on leave');
+    expect(el.querySelector('.towers')?.textContent).not.toContain('Tower 2'); // empty and not in use
+    expect(el.querySelector('.waiting')?.textContent).toContain('Not placed yet (1)');
+  });
+
+  it('shows one tower, and closes a team', async () => {
+    setup(gateway);
+    const { el, button, fixture } = await show(OrgChartPage);
+
+    button('Tower 1')?.click();
+    await fixture.whenStable();
+    expect(el.querySelectorAll('app-chart-node')).toHaveLength(4);
+
+    el.querySelector<HTMLElement>('#chart-box-engineer .fold')?.click();
+    await fixture.whenStable();
+    expect(el.querySelectorAll('app-chart-node')).toHaveLength(2);
+  });
+
+  it('gives those who may only look no list and no upload', async () => {
+    setup(gateway, { can: ['org-chart.chart.view'] });
+    const { el, button } = await show(OrgChartPage);
+
+    expect(el.querySelector('.waiting')).toBeNull();
+    expect(button('Upload Excel')).toBeUndefined();
+  });
+
+  it('asks for a project first', async () => {
+    const load = vi.fn(() => of(chart));
+    setup({ ...gateway, chart: load }, { project: null });
+    const { el, button, fixture } = await show(OrgChartPage);
+    expect(load).not.toHaveBeenCalled();
+
+    button('P900 · Towers')?.click();
+    await fixture.whenStable();
+    expect(load).toHaveBeenCalledWith('p1');
+    expect(el.querySelectorAll('app-chart-node')).toHaveLength(6);
+  });
+});
+
+describe('PlaceDialog', () => {
+  const data = (over: Partial<PlaceDialogData> = {}): PlaceDialogData => ({
+    chart,
+    people: [chart.waiting[0].person],
+    member: null,
+    canEdit: true,
+    ...over,
+  });
+  interface Inside {
+    setManager(id: string): void;
+    managers: readonly ChartMember[];
+  }
+
+  it('gives a new person the tower of their manager', async () => {
+    const place = vi.fn(() => of(undefined));
+    const { close } = setup({ place }, { data: data() });
+    const { fixture, button } = await show(PlaceDialog);
+    expect(button('Save')?.disabled).toBe(true);
+
+    (fixture.componentInstance as unknown as Inside).setManager('foreman');
+    await fixture.whenStable();
+    button('Save')?.click();
+
+    expect(place).toHaveBeenCalledWith({
+      project: 'p1',
+      people: ['e-new'],
+      reports_to: 'e-foreman',
+      tower: 't1',
+      section: null,
+      shift: 'day',
+      with_team: false,
+    });
+    expect(close).toHaveBeenCalledWith('saved');
+  });
+
+  it('never offers the own team as manager, and shows what the server says', async () => {
+    const error = new HttpErrorResponse({
+      status: 422,
+      error: { errors: { reports_to: ['Choose somebody else.'] } },
+    });
+    const m = chart.members[2];
+    setup(
+      { place: () => throwError(() => error) },
+      { data: data({ people: [m.person], member: m }) },
+    );
+    const { fixture, el, button } = await show(PlaceDialog);
+    const offered = (fixture.componentInstance as unknown as Inside).managers.map((x) => x.id);
+    expect(offered).toEqual(['manager', 'night', 'office']);
+    expect(el.textContent).toContain('Also for everybody under them (2)');
+
+    button('Save')?.click();
+    await fixture.whenStable();
+    expect(el.querySelector('[role=alert]')?.textContent).toContain('Choose somebody else.');
+  });
+
+  it('only shows the place to those who may not change it', async () => {
+    const m = chart.members[1];
+    setup({}, { data: data({ people: [m.person], member: m, canEdit: false }), can: [] });
+    const { el, button } = await show(PlaceDialog);
+
+    expect(el.textContent).toContain('Person engineer');
+    expect(button('Save')).toBeUndefined();
+    expect(button('Take off the chart')).toBeUndefined();
+    expect(el.textContent).not.toContain('Open profile');
+  });
+});
+
+describe('ChartImportDialog', () => {
+  it('checks the file before it saves it', async () => {
+    URL.createObjectURL = () => 'blob:test';
+    URL.revokeObjectURL = () => undefined;
+    const result = {
+      saved: false,
+      new: 2,
+      changed: 0,
+      same: 0,
+      empty: 1,
+      problems: [{ row: 4, message: 'There is no employee 9.' }],
+      problem_count: 1,
+    };
+    const send = vi.fn(() => of(result));
+    const { close } = setup({ import: send }, { data: project });
+    const { fixture, el, button } = await show(ChartImportDialog);
+    const file = new File(['x'], 'chart.xlsx');
+    (fixture.componentInstance as unknown as { setFile(f: File): void }).setFile(file);
+    await fixture.whenStable();
+
+    button('Check file')?.click();
+    await fixture.whenStable();
+    expect(send).toHaveBeenLastCalledWith('p1', file, false);
+    expect(el.textContent).toContain('Row 4: There is no employee 9.');
+    expect(close).not.toHaveBeenCalled();
+
+    button('Save chart')?.click();
+    expect(send).toHaveBeenLastCalledWith('p1', file, true);
+    expect(close).toHaveBeenCalled();
+  });
+});
+
+describe('ChartSetupPage', () => {
+  const lists = {
+    towers: [{ ...chart.towers[0], people: 3 }],
+    sections: [{ ...chart.sections[0], people: 1 }],
+  };
+  const designations = vi.fn(() =>
+    of([{ id: 'd1', title: 'Mason', show_on_chart: null, people: 9, shown: 0 }]),
+  );
+
+  it('lists towers and sections, and designations only for those who may see them', async () => {
+    setup({ setup: () => of(lists), designations }, { can: ['org-chart.towers.view'] });
+    const { el, button } = await show(ChartSetupPage);
+
+    expect(el.textContent).toContain('Tower 1');
+    expect(el.textContent).toContain('Engineering');
+    expect(button('Add tower')).toBeUndefined();
+    expect(designations).not.toHaveBeenCalled();
+  });
+
+  it('shows the rule of every designation', async () => {
+    setup({ setup: () => of(lists), designations });
+    const { el, button } = await show(ChartSetupPage);
+
+    expect(button('Add section')).toBeDefined();
+    expect(el.textContent).toContain('Mason');
+    expect(el.textContent).toContain('Automatic');
+  });
+});

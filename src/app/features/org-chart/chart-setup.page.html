@@ -1,0 +1,219 @@
+<app-page-header title="Chart setup" [subtitle]="subtitle()" />
+
+@if (error(); as message) {
+  <div class="error-banner" role="alert">
+    <mat-icon aria-hidden="true">error</mat-icon>
+    {{ message }}
+  </div>
+}
+@if (!projectId()) {
+  <div class="info-banner">
+    <mat-icon aria-hidden="true">info</mat-icon>
+    Choose a project at the top of the app to see its towers and sections.
+  </div>
+}
+@if (loading() && !setup()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading towers" />
+}
+
+@if (setup(); as s) {
+  <app-card title="Towers" flush>
+    <button
+      *appHasPermission="'org-chart.towers.add'; project: projectId()"
+      cardActions
+      mat-flat-button
+      type="button"
+      (click)="edit('towers')"
+    >
+      <mat-icon>add</mat-icon>
+      Add tower
+    </button>
+    @if (s.towers.length > 0) {
+      <div class="table-wrap">
+        <table class="data-table">
+          <caption class="sr-only">
+            Towers
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Tower</th>
+              <th scope="col" class="num">People</th>
+              <th scope="col">Status</th>
+              <th scope="col" class="actions"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (t of s.towers; track t.id) {
+              <tr>
+                <td>{{ t.name }}</td>
+                <td class="num">{{ t.people }}</td>
+                <td>
+                  <app-pill [tone]="t.is_active ? 'success' : 'neutral'" dot>{{
+                    t.is_active ? 'In use' : 'Not in use'
+                  }}</app-pill>
+                </td>
+                <td class="actions">
+                  <button
+                    *appHasPermission="'org-chart.towers.edit'; project: projectId()"
+                    mat-icon-button
+                    type="button"
+                    (click)="edit('towers', t)"
+                    [attr.aria-label]="'Edit ' + t.name"
+                  >
+                    <mat-icon>edit</mat-icon>
+                  </button>
+                  <button
+                    *appHasPermission="'org-chart.towers.delete'; project: projectId()"
+                    mat-icon-button
+                    type="button"
+                    (click)="remove('towers', t)"
+                    [attr.aria-label]="'Delete ' + t.name"
+                  >
+                    <mat-icon>delete</mat-icon>
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="empty">No towers. A project of villas needs none.</p>
+    }
+  </app-card>
+
+  <app-card title="Sections" flush>
+    <button
+      *appHasPermission="'org-chart.towers.add'; project: projectId()"
+      cardActions
+      mat-flat-button
+      type="button"
+      (click)="edit('sections')"
+    >
+      <mat-icon>add</mat-icon>
+      Add section
+    </button>
+    @if (s.sections.length > 0) {
+      <div class="table-wrap">
+        <table class="data-table">
+          <caption class="sr-only">
+            Sections
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Section</th>
+              <th scope="col" class="num">People</th>
+              <th scope="col">Colour</th>
+              <th scope="col" class="actions"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (x of s.sections; track x.id) {
+              <tr>
+                <td>{{ x.name }}</td>
+                <td class="num">{{ x.people }}</td>
+                <td>
+                  <span class="swatch" [attr.data-tone]="x.colour" aria-hidden="true"></span
+                  >{{ colour(x) }}
+                </td>
+                <td class="actions">
+                  <button
+                    *appHasPermission="'org-chart.towers.edit'; project: projectId()"
+                    mat-icon-button
+                    type="button"
+                    (click)="edit('sections', x)"
+                    [attr.aria-label]="'Edit ' + x.name"
+                  >
+                    <mat-icon>edit</mat-icon>
+                  </button>
+                  <button
+                    *appHasPermission="'org-chart.towers.delete'; project: projectId()"
+                    mat-icon-button
+                    type="button"
+                    (click)="remove('sections', x)"
+                    [attr.aria-label]="'Delete ' + x.name"
+                  >
+                    <mat-icon>delete</mat-icon>
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="empty">No sections. Add one for each coloured block, for example Engineering.</p>
+    }
+  </app-card>
+}
+
+@if (seesDesignations) {
+  <app-card
+    title="Designations on the chart"
+    subtitle="For the charts of all projects. Automatic shows staff, foremen and charge hands, but no labour."
+    flush
+  >
+    <div class="toolbar">
+      <mat-form-field class="toolbar__search" subscriptSizing="dynamic">
+        <mat-label>Search a designation</mat-label>
+        <mat-icon matPrefix aria-hidden="true">search</mat-icon>
+        <input
+          matInput
+          type="search"
+          autocomplete="off"
+          [value]="search()"
+          (input)="search.set($any($event.target).value)"
+        />
+      </mat-form-field>
+    </div>
+    @if (designations() === null) {
+      <mat-progress-bar mode="indeterminate" aria-label="Loading designations" />
+    } @else {
+      <div class="table-wrap">
+        <table class="data-table">
+          <caption class="sr-only">
+            Designations on the chart
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Designation</th>
+              <th scope="col" class="num">People</th>
+              <th scope="col" class="num">On the chart</th>
+              <th scope="col">Show</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (d of rows(); track d.id) {
+              <tr>
+                <td>{{ d.title }}</td>
+                <td class="num">{{ d.people }}</td>
+                <td class="num">{{ d.shown }}</td>
+                <td>
+                  <mat-form-field class="show" subscriptSizing="dynamic">
+                    <mat-select
+                      [value]="showValue(d.show_on_chart)"
+                      [disabled]="!editsDesignations"
+                      (valueChange)="show(d, $event)"
+                      [aria-label]="'Show ' + d.title"
+                    >
+                      <mat-option value="auto">Automatic</mat-option>
+                      <mat-option value="always">Always</mat-option>
+                      <mat-option value="never">Never</mat-option>
+                    </mat-select>
+                  </mat-form-field>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="4" class="empty">No designation with this name.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (more() > 0) {
+        <p class="empty">And {{ more() }} more. Type in the search box to find one.</p>
+      }
+    }
+  </app-card>
+}

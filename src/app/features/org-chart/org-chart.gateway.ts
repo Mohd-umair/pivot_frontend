@@ -1,0 +1,133 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable, map } from 'rxjs';
+
+import { ApiUrl } from '../../core/http/api-url';
+import { Project } from '../../core/project/project.models';
+import {
+  ChartImport,
+  ChartPerson,
+  ChartSetup,
+  Designation,
+  OrgChart,
+  PartPayload,
+  PlacePayload,
+} from './org-chart.models';
+
+export type PartKind = 'towers' | 'sections';
+
+/** The organisation chart of a project, and its towers and sections. */
+export abstract class OrgChartGateway {
+  /** The projects whose chart the user may open. */
+  abstract projects(): Observable<readonly Project[]>;
+  abstract chart(project: string): Observable<OrgChart>;
+  /** Small photos by employee id; at most PHOTOS_AT_ONCE people in one call. */
+  abstract photos(
+    project: string,
+    people: readonly string[],
+  ): Observable<Readonly<Record<string, string>>>;
+  /** People of other projects who can be added to this chart too. */
+  abstract findPeople(project: string, search: string): Observable<readonly ChartPerson[]>;
+  abstract place(payload: PlacePayload): Observable<void>;
+  abstract remove(member: string): Observable<void>;
+  /** The people of the project with their managers, as the upload reads them. */
+  abstract list(project: string): Observable<Blob>;
+  /** save = false only checks the file. */
+  abstract import(project: string, file: File, save: boolean): Observable<ChartImport>;
+  abstract setup(project: string): Observable<ChartSetup>;
+  /** Adds one when id is null. */
+  abstract savePart(kind: PartKind, id: string | null, payload: PartPayload): Observable<void>;
+  abstract deletePart(kind: PartKind, id: string): Observable<void>;
+  abstract designations(): Observable<readonly Designation[]>;
+  abstract showDesignation(id: string, show: boolean | null): Observable<void>;
+}
+
+export const PHOTOS_AT_ONCE = 40;
+
+interface Envelope<T> {
+  readonly data: T;
+}
+
+@Injectable()
+export class HttpOrgChartGateway extends OrgChartGateway {
+  private readonly http = inject(HttpClient);
+  private readonly url = inject(ApiUrl);
+
+  projects(): Observable<readonly Project[]> {
+    return this.get('projects');
+  }
+
+  chart(project: string): Observable<OrgChart> {
+    return this.get('', new HttpParams().set('project', project));
+  }
+
+  photos(project: string, people: readonly string[]): Observable<Readonly<Record<string, string>>> {
+    let params = new HttpParams().set('project', project);
+    for (const id of people) params = params.append('people[]', id);
+    return this.get('photos', params);
+  }
+
+  findPeople(project: string, search: string): Observable<readonly ChartPerson[]> {
+    return this.get('people', new HttpParams().set('project', project).set('search', search));
+  }
+
+  place(payload: PlacePayload): Observable<void> {
+    return this.http.post<unknown>(this.to('members'), payload).pipe(map(() => undefined));
+  }
+
+  remove(member: string): Observable<void> {
+    return this.http.delete<unknown>(this.one('members', member)).pipe(map(() => undefined));
+  }
+
+  list(project: string): Observable<Blob> {
+    return this.http.get(this.to('list.xlsx'), {
+      params: new HttpParams().set('project', project),
+      responseType: 'blob',
+    });
+  }
+
+  import(project: string, file: File, save: boolean): Observable<ChartImport> {
+    const body = new FormData();
+    body.set('project', project);
+    body.set('file', file);
+    body.set('save', save ? '1' : '0');
+    return this.http.post<Envelope<ChartImport>>(this.to('import'), body).pipe(map((r) => r.data));
+  }
+
+  setup(project: string): Observable<ChartSetup> {
+    return this.get('setup', new HttpParams().set('project', project));
+  }
+
+  savePart(kind: PartKind, id: string | null, payload: PartPayload): Observable<void> {
+    const request = id
+      ? this.http.put<unknown>(this.one(kind, id), payload)
+      : this.http.post<unknown>(this.to(kind), payload);
+    return request.pipe(map(() => undefined));
+  }
+
+  deletePart(kind: PartKind, id: string): Observable<void> {
+    return this.http.delete<unknown>(this.one(kind, id)).pipe(map(() => undefined));
+  }
+
+  designations(): Observable<readonly Designation[]> {
+    return this.get('designations');
+  }
+
+  showDesignation(id: string, show: boolean | null): Observable<void> {
+    return this.http
+      .put<unknown>(this.one('designations', id), { show_on_chart: show })
+      .pipe(map(() => undefined));
+  }
+
+  private get<T>(path: string, params?: HttpParams): Observable<T> {
+    return this.http.get<Envelope<T>>(this.to(path), { params }).pipe(map((r) => r.data));
+  }
+
+  private one(list: string, id: string): string {
+    return this.to(`${list}/${encodeURIComponent(id)}`);
+  }
+
+  private to(path: string): string {
+    return this.url.to(path ? `org-chart/${path}` : 'org-chart');
+  }
+}

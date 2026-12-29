@@ -1,0 +1,360 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
+import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatDialog } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { EMPTY, Subscription, catchError, concatMap, filter, from, of } from 'rxjs';
+
+import { AuthService } from '../../core/auth/auth.service';
+import { HasPermissionDirective } from '../../core/auth/has-permission.directive';
+import { ProjectContextService } from '../../core/project/project-context.service';
+import { Project } from '../../core/project/project.models';
+import { apiErrorMessage } from '../../shared/http/api-error';
+import { PageHeader } from '../../shared/ui/page-header';
+import { matchesSearch } from '../../shared/ui/select-search.directive';
+import { Toast } from '../../shared/ui/toast';
+import { projectLabel } from '../../shared/util/project-label';
+import { ChartImportDialog } from './chart-import.dialog';
+import { ChartNodeBox } from './chart-node';
+import { buildTree, countPeople, managersOf } from './chart-tree';
+import { ChartView, boxId } from './chart-view';
+import { FindPersonDialog } from './find-person.dialog';
+import { OrgChartGateway, PHOTOS_AT_ONCE } from './org-chart.gateway';
+import { ChartImport, ChartMember, ChartPerson, OrgChart, WaitingPerson } from './org-chart.models';
+import { PersonPhoto } from './person-photo';
+import { PlaceDialog, PlaceDialogData, PlaceResult } from './place.dialog';
+
+const MIN_ZOOM = 0.3;
+const MAX_ZOOM = 1.5;
+/** A new drawing starts no smaller than this, so that the names can be read. */
+const READABLE = 0.6;
+const SIDE_SPACE = 64;
+
+/** The organisation chart of the project picked in the top bar (/org-chart, org-chart.chart.view). */
+@Component({
+  selector: 'app-org-chart-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    ChartNodeBox,
+    HasPermissionDirective,
+    MatAutocompleteModule,
+    MatButtonModule,
+    MatCheckboxModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+    MatProgressBarModule,
+    PageHeader,
+    PersonPhoto,
+  ],
+  providers: [ChartView],
+  templateUrl: './org-chart.page.html',
+  styleUrl: './org-chart.page.scss',
+})
+export class OrgChartPage {
+  private readonly gateway = inject(OrgChartGateway);
+  private readonly auth = inject(AuthService);
+  private readonly dialog = inject(MatDialog);
+  private readonly toast = inject(Toast);
+  private readonly context = inject(ProjectContextService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  protected readonly view = inject(ChartView);
+
+  protected readonly label = projectLabel;
+  protected readonly projectId = this.context.selectedId;
+  protected readonly projects = toSignal(
+    this.gateway.projects().pipe(catchError(() => of<readonly Project[]>([]))),
+  );
+
+  protected readonly chart = signal<OrgChart | null>(null);
+  protected readonly loading = signal(false);
+  protected readonly error = signal<string | null>(null);
+  private request?: Subscription;
+  private photoRequest?: Subscription;
+
+  protected readonly tower = signal<string | null>(null);
+  protected readonly zoom = signal(1);
+  protected readonly percent = computed(() => Math.round(this.zoom() * 100));
+  protected readonly search = signal('');
+  protected readonly selected = signal<ReadonlySet<string>>(new Set());
+
+  protected readonly subtitle = computed(() => {
+    const p = this.context.selected();
+    return `Who works under whom${p ? ` · ${projectLabel(p)}` : ''}`;
+  });
+  protected readonly canEdit = computed(() => {
+    const id = this.projectId();
+    return !!id && this.auth.can('org-chart.chart.edit', id);
+  });
+
+  protected readonly tree = computed(() => {
+    const chart = this.chart();
+    return chart ? buildTree(chart, this.tower()) : [];
+  });
+  private readonly counts = computed(() => countPeople(this.chart()?.members ?? []));
+  /** The buttons above the chart: the whole project, then each tower with people or still in use. */
+  protected readonly towers = computed(() => {
+    const none = { people: 0, onLeave: 0 };
+    const towers = (this.chart()?.towers ?? [])
+      .map((t) => ({ ...t, ...(this.counts().get(t.id) ?? none) }))
+      .filter((t) => t.is_active || t.people > 0);
+    const all = { id: null, name: towers.length > 0 ? 'All towers' : 'Whole project' };
+    return [{ ...all, ...(this.counts().get(null) ?? none) }, ...towers];
+  });
+  protected readonly matches = computed(() => {
+    const text = this.search().trim();
+    if (text.length < 2) return [];
+    return (this.chart()?.members ?? [])
+      .filter((m) => matchesSearch(`${m.person.full_name} ${m.person.employee_no}`, text))
+      .slice(0, 20);
+  });
+  protected readonly waiting = computed(() => this.chart()?.waiting ?? []);
+
+  private readonly canvas = viewChild<ElementRef<HTMLElement>>('canvas');
+  private readonly drawing = viewChild<ElementRef<HTMLElement>>('drawing');
+
+  constructor() {
+    toObservable(this.projectId)
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => {
+        this.chart.set(null);
+        this.tower.set(null);
+        this.search.set('');
+        this.selected.set(new Set());
+        this.view.closed.set(new Set());
+        this.view.photos.set({});
+        this.load(true);
+      });
+    this.view.clicked.pipe(takeUntilDestroyed()).subscribe((m) => this.openMember(m));
+    this.destroyRef.onDestroy(() => {
+      this.request?.unsubscribe();
+      this.photoRequest?.unsubscribe();
+    });
+  }
+
+  protected pickProject(id: string): void {
+    this.context.select(id);
+  }
+
+  protected pickTower(id: string | null): void {
+    this.tower.set(id);
+    this.afterDrawing(() => this.fit(READABLE));
+  }
+
+  // --- moving around ---
+
+  protected zoomBy(step: number): void {
+    this.setZoom(this.zoom() + step);
+  }
+
+  /** The whole width on the screen, but not smaller than `smallest`: then the user scrolls. */
+  protected fit(smallest = MIN_ZOOM): void {
+    const canvas = this.canvas()?.nativeElement;
+    const drawing = this.drawing()?.nativeElement;
+    if (!canvas || !drawing) return;
+    // The drawing is never narrower than the canvas, so measure the boxes in it.
+    const edges = Array.from(drawing.children, (c) => c.getBoundingClientRect());
+    const width =
+      (Math.max(...edges.map((e) => e.right)) - Math.min(...edges.map((e) => e.left))) /
+        this.zoom() +
+      SIDE_SPACE;
+    this.setZoom(width > 0 ? Math.max(smallest, Math.min(1, canvas.clientWidth / width)) : 1);
+    this.afterDrawing(() => {
+      canvas.scrollLeft = (canvas.scrollWidth - canvas.clientWidth) / 2;
+      canvas.scrollTop = 0;
+    });
+  }
+
+  private setZoom(value: number): void {
+    this.zoom.set(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.floor(value * 100) / 100)));
+  }
+
+  /** Pull the empty space to move the chart. Touch screens scroll by themselves. */
+  protected pull(start: PointerEvent): void {
+    const canvas = this.canvas()?.nativeElement;
+    if (!canvas || start.pointerType !== 'mouse' || start.button !== 0) return;
+    if ((start.target as Element).closest('button')) return;
+    const from = { x: canvas.scrollLeft + start.clientX, y: canvas.scrollTop + start.clientY };
+    const move = (e: PointerEvent) => {
+      canvas.scrollLeft = from.x - e.clientX;
+      canvas.scrollTop = from.y - e.clientY;
+    };
+    const stop = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+      canvas.classList.remove('pulled');
+    };
+    canvas.classList.add('pulled');
+    start.preventDefault(); // no text gets selected on the way
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
+  }
+
+  protected closeAll(): void {
+    const withTeam = new Set(this.chart()?.members.map((m) => m.reports_to));
+    withTeam.delete(null);
+    for (const root of this.tree()) withTeam.delete(root.member.id);
+    this.view.closed.set(withTeam as Set<string>);
+    this.afterDrawing(() => this.fit(READABLE));
+  }
+
+  protected openAll(): void {
+    this.view.closed.set(new Set());
+    this.afterDrawing(() => this.fit(READABLE));
+  }
+
+  /** Opens the parts around the person, scrolls to the box and marks it. */
+  protected show(member: ChartMember): void {
+    const chart = this.chart();
+    if (!chart) return;
+    this.search.set('');
+    if (this.tower() && this.tower() !== member.tower) this.tower.set(null);
+    const above = managersOf(chart.members, member.id).map((m) => m.id);
+    this.view.closed.update((ids) => new Set([...ids].filter((id) => !above.includes(id))));
+    if (this.zoom() < 0.8) this.zoom.set(0.8);
+    this.view.found.set(member.id);
+    this.afterDrawing(() =>
+      document
+        .getElementById(boxId(member.id))
+        ?.scrollIntoView({ block: 'center', inline: 'center' }),
+    );
+  }
+
+  // --- changing the chart ---
+
+  protected openMember(member: ChartMember): void {
+    this.openPlace({ people: [member.person], member });
+  }
+
+  protected toggle(id: string): void {
+    this.selected.update((ids) => {
+      const next = new Set(ids);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
+
+  protected placeOne(waiting: WaitingPerson): void {
+    this.openPlace({
+      people: [waiting.person],
+      member: null,
+      ...(waiting.was_under ? { before: waiting } : {}),
+    });
+  }
+
+  protected placeSelected(): void {
+    const chosen = this.waiting().filter((w) => this.selected().has(w.person.id));
+    if (chosen.length === 1) this.placeOne(chosen[0]);
+    else if (chosen.length > 1)
+      this.openPlace({ people: chosen.map((w) => w.person), member: null });
+  }
+
+  protected addFromElsewhere(): void {
+    this.dialog
+      .open<FindPersonDialog, string, ChartPerson>(FindPersonDialog, { data: this.projectId() })
+      .afterClosed()
+      .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
+      .subscribe((person) => this.openPlace({ people: [person], member: null }));
+  }
+
+  protected upload(): void {
+    const chart = this.chart();
+    if (!chart) return;
+    this.dialog
+      .open<ChartImportDialog, Project, ChartImport>(ChartImportDialog, { data: chart.project })
+      .afterClosed()
+      .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
+      .subscribe((r) => {
+        this.toast.success(`Chart saved: ${r.new} new, ${r.changed} changed.`);
+        this.load(true);
+      });
+  }
+
+  private openPlace(what: Pick<PlaceDialogData, 'people' | 'member' | 'before'>): void {
+    const chart = this.chart();
+    if (!chart) return;
+    const names =
+      what.people.length === 1 ? what.people[0].full_name : `${what.people.length} people`;
+    this.dialog
+      .open<PlaceDialog, PlaceDialogData, PlaceResult>(PlaceDialog, {
+        data: { chart, canEdit: this.canEdit(), ...what },
+      })
+      .afterClosed()
+      .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
+      .subscribe((done) => {
+        this.toast.success(done === 'saved' ? `${names} saved.` : `${names} taken off the chart.`);
+        this.selected.set(new Set());
+        this.load();
+      });
+  }
+
+  // --- loading ---
+
+  /** `fit`: a new drawing. After a small change the user stays where they are. */
+  private load(fit = false): void {
+    this.request?.unsubscribe();
+    this.error.set(null);
+    const project = this.projectId();
+    if (!project) {
+      this.loading.set(false);
+      return;
+    }
+    this.loading.set(true);
+    this.request = this.gateway.chart(project).subscribe({
+      next: (chart) => {
+        this.chart.set(chart);
+        this.loading.set(false);
+        this.loadPhotos(chart);
+        if (fit) this.afterDrawing(() => this.fit(READABLE));
+      },
+      error: (err: unknown) => {
+        this.error.set(apiErrorMessage(err, 'Could not load the chart.'));
+        this.loading.set(false);
+      },
+    });
+  }
+
+  /** After the chart, a few at a time: hundreds of photos must not hold it up. */
+  private loadPhotos(chart: OrgChart): void {
+    this.photoRequest?.unsubscribe();
+    const have = this.view.photos();
+    const ids = [...chart.members, ...chart.waiting]
+      .map((x) => x.person)
+      .filter((p) => p.has_photo && !have[p.id])
+      .map((p) => p.id);
+    const parts: string[][] = [];
+    for (let i = 0; i < ids.length; i += PHOTOS_AT_ONCE)
+      parts.push(ids.slice(i, i + PHOTOS_AT_ONCE));
+    this.photoRequest = from(parts)
+      .pipe(
+        // Without a photo the initials stay, so a failure needs no message.
+        concatMap((part) =>
+          this.gateway.photos(chart.project.id, part).pipe(catchError(() => EMPTY)),
+        ),
+      )
+      .subscribe((photos) => this.view.photos.update((all) => ({ ...all, ...photos })));
+  }
+
+  private afterDrawing(then: () => void): void {
+    afterNextRender({ read: then }, { injector: this.injector });
+  }
+}

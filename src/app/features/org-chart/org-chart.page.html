@@ -1,0 +1,187 @@
+<app-page-header title="Organisation chart" [subtitle]="subtitle()">
+  @if (chart()) {
+    <button
+      *appHasPermission="'org-chart.chart.import'; project: projectId()"
+      mat-stroked-button
+      type="button"
+      (click)="upload()"
+    >
+      <mat-icon>upload_file</mat-icon>
+      Upload Excel
+    </button>
+  }
+</app-page-header>
+
+@if (error(); as message) {
+  <div class="error-banner" role="alert">
+    <mat-icon aria-hidden="true">error</mat-icon>
+    {{ message }}
+  </div>
+}
+
+@if (!projectId()) {
+  <section class="panel" aria-label="Choose a project">
+    <h2 class="panel__title">Choose a project</h2>
+    @if (projects(); as list) {
+      <div class="projects">
+        @for (p of list; track p.id) {
+          <button mat-stroked-button type="button" (click)="pickProject(p.id)">
+            {{ label(p) }}
+          </button>
+        } @empty {
+          <p class="empty">There is no project whose chart you may open.</p>
+        }
+      </div>
+    } @else {
+      <mat-progress-bar mode="indeterminate" aria-label="Loading projects" />
+    }
+  </section>
+} @else {
+  @if (loading() && !chart()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Loading the chart" />
+  }
+  @if (chart(); as c) {
+    <div class="bar">
+      <div class="towers" role="group" aria-label="Towers">
+        @for (t of towers(); track t.id) {
+          <button
+            type="button"
+            class="tower"
+            [class.on]="tower() === t.id"
+            [attr.aria-pressed]="tower() === t.id"
+            (click)="pickTower(t.id)"
+          >
+            <strong>{{ t.name }}</strong>
+            <span>
+              {{ t.people }} {{ t.people === 1 ? 'person' : 'people' }}
+              @if (t.onLeave > 0) {
+                · {{ t.onLeave }} on leave
+              }
+            </span>
+          </button>
+        }
+      </div>
+      <mat-form-field class="find" subscriptSizing="dynamic">
+        <mat-label>Find a person</mat-label>
+        <mat-icon matPrefix aria-hidden="true">search</mat-icon>
+        <input
+          matInput
+          type="search"
+          autocomplete="off"
+          [value]="search()"
+          (input)="search.set($any($event.target).value)"
+          [matAutocomplete]="found"
+        />
+        <mat-autocomplete #found="matAutocomplete" (optionSelected)="show($event.option.value)">
+          @for (m of matches(); track m.id) {
+            <mat-option [value]="m">
+              {{ m.person.full_name }}
+              <span class="muted"
+                >· {{ m.person.position?.title }} · {{ m.person.employee_no }}</span
+              >
+            </mat-option>
+          }
+        </mat-autocomplete>
+      </mat-form-field>
+    </div>
+
+    <div class="layout" [class.with-list]="canEdit()">
+      <section class="panel panel--flush sheet" aria-label="Chart">
+        <div class="tools">
+          <button mat-button type="button" (click)="openAll()">Open all</button>
+          <button mat-button type="button" (click)="closeAll()">Close all</button>
+          <span class="flex-1"></span>
+          <button mat-icon-button type="button" (click)="zoomBy(-0.1)" aria-label="Smaller">
+            <mat-icon>remove</mat-icon>
+          </button>
+          <span class="percent" aria-live="polite">{{ percent() }}%</span>
+          <button mat-icon-button type="button" (click)="zoomBy(0.1)" aria-label="Bigger">
+            <mat-icon>add</mat-icon>
+          </button>
+          <button mat-button type="button" (click)="fit()">Fit</button>
+        </div>
+        <div #canvas class="canvas" (pointerdown)="pull($event)">
+          @if (tree().length > 0) {
+            <div
+              #drawing
+              class="drawing"
+              role="tree"
+              aria-label="Organisation chart"
+              [style.zoom]="zoom()"
+            >
+              @for (root of tree(); track root.member.id) {
+                <app-chart-node [node]="root" />
+              }
+            </div>
+          } @else if (tower()) {
+            <p class="empty">Nobody is in this tower yet.</p>
+          } @else {
+            <p class="empty">
+              Nobody is on this chart yet.
+              @if (canEdit()) {
+                Start with the head of the project: click their name under Not placed yet.
+              }
+            </p>
+          }
+        </div>
+      </section>
+
+      @if (canEdit()) {
+        <section class="panel panel--flush waiting" aria-label="Not placed yet">
+          <div class="waiting-head">
+            <h2>Not placed yet ({{ waiting().length }})</h2>
+            <p>On this project, but nobody has chosen who they work under.</p>
+          </div>
+          <ul>
+            @for (w of waiting(); track w.person.id) {
+              <li [class.away]="w.person.status === 'on_leave'">
+                <mat-checkbox
+                  [checked]="selected().has(w.person.id)"
+                  (change)="toggle(w.person.id)"
+                  [aria-label]="'Choose ' + w.person.full_name"
+                />
+                <button type="button" (click)="placeOne(w)">
+                  <app-person-photo
+                    [name]="w.person.full_name"
+                    [photo]="view.photos()[w.person.id]"
+                    [away]="w.person.status === 'on_leave'"
+                  />
+                  <span class="who">
+                    <strong>{{ w.person.full_name }}</strong>
+                    <span>{{ w.person.position?.title }}</span>
+                    @if (w.person.status === 'on_leave') {
+                      <span>On leave</span>
+                    }
+                    @if (w.was_under) {
+                      <span class="lost"
+                        >Worked under {{ w.was_under }}, who is not here any more</span
+                      >
+                    }
+                    @if (w.team > 0) {
+                      <span>{{ w.team }} under them</span>
+                    }
+                  </span>
+                </button>
+              </li>
+            } @empty {
+              <li class="empty">Everybody has a place.</li>
+            }
+          </ul>
+          <div class="waiting-foot">
+            <button
+              mat-flat-button
+              type="button"
+              [disabled]="selected().size === 0"
+              (click)="placeSelected()"
+            >
+              Place{{ selected().size > 0 ? ' (' + selected().size + ')' : '' }}
+            </button>
+            <button mat-button type="button" (click)="addFromElsewhere()">
+              From another project
+            </button>
+          </div>
+        </section>
+      }
+    </div>
+  }
+}

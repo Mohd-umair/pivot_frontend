@@ -25,6 +25,7 @@ import {
 import { HttpMenuGateway, MenuGateway } from './core/menu/menu.gateway';
 import { HttpProjectGateway, ProjectGateway } from './core/project/project.gateway';
 import { HttpManpowerGateway, ManpowerGateway } from './features/manpower/manpower.gateway';
+import { HttpOrgChartGateway, OrgChartGateway } from './features/org-chart/org-chart.gateway';
 import { HttpMonthGateway, MonthGateway } from './features/manpower/month.gateway';
 import { HttpReportGateway, ReportGateway } from './features/manpower/report.gateway';
 import { HttpReviewGateway, ReviewGateway } from './features/manpower/review.gateway';
@@ -52,6 +53,7 @@ export function appConfig(config: AppConfig): ApplicationConfig {
     providers: [
       { provide: APP_CONFIG, useValue: config },
       { provide: PpeGateway, useClass: HttpPpeGateway },
+      { provide: OrgChartGateway, useClass: HttpOrgChartGateway },
       { provide: ManpowerGateway, useClass: HttpManpowerGateway },
       { provide: ReportGateway, useClass: HttpReportGateway },
       { provide: TimesheetGateway, useClass: HttpTimesheetGateway },

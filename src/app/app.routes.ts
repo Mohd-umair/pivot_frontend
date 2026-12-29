@@ -64,6 +64,22 @@ export const routes: Routes = [
           import('./features/employees/employees.routes').then((m) => m.EMPLOYEE_ROUTES),
       },
       {
+        path: 'org-chart',
+        title: 'Organisation chart · Induction Records',
+        data: { help: 'org-chart' },
+        canMatch: [permissionGuard('org-chart.chart.view')],
+        loadComponent: () =>
+          import('./features/org-chart/org-chart.page').then((m) => m.OrgChartPage),
+      },
+      {
+        path: 'chart-setup',
+        title: 'Chart setup · Induction Records',
+        data: { help: 'org-chart.setup' },
+        canMatch: [permissionGuard('org-chart.towers.view')],
+        loadComponent: () =>
+          import('./features/org-chart/chart-setup.page').then((m) => m.ChartSetupPage),
+      },
+      {
         path: 'attendance/daily',
         title: 'Daily attendance · Induction Records',
         data: { help: 'attendance.daily' },
