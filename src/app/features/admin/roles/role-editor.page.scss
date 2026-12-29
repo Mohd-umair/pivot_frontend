@@ -20,7 +20,7 @@ app-breadcrumb {
 }
 @media (max-width: 1099.98px) {
   .editor {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -85,13 +85,21 @@ app-breadcrumb {
 .modules {
   display: grid;
   gap: 12px;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
 }
 .module {
+  min-width: 0;
   margin: 0;
   padding: 8px 12px 12px;
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: 8px;
+}
+.module--wide {
+  grid-column: 1 / -1;
+}
+.need {
+  display: block;
+  margin-bottom: 12px;
 }
 .module__head {
   display: flex;

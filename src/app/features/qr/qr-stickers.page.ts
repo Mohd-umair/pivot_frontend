@@ -23,6 +23,8 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { Observable, debounceTime, distinctUntilChanged, filter, switchMap } from 'rxjs';
 
+import { AuthService } from '../../core/auth/auth.service';
+import { HasPermissionDirective } from '../../core/auth/has-permission.directive';
 import { ProjectContextService } from '../../core/project/project-context.service';
 import { apiErrorMessage } from '../../shared/http/api-error';
 import { AlertBanner } from '../../shared/ui/alert-banner';
@@ -65,6 +67,7 @@ export function selectAllLabel(total: number, max = MAX_STICKERS): string {
   selector: 'app-qr-stickers-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    HasPermissionDirective,
     DecimalPipe,
     RouterLink,
     MatButtonModule,
@@ -87,6 +90,7 @@ export function selectAllLabel(total: number, max = MAX_STICKERS): string {
   styleUrls: ['../hse/ui/register.scss', './qr-stickers.page.scss'],
 })
 export class QrStickersPage {
+  private readonly auth = inject(AuthService);
   private readonly gateway = inject(QrGateway);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
@@ -127,8 +131,11 @@ export class QrStickersPage {
   protected readonly canPrint = computed(
     () => this.selectedCount() > 0 && this.selectedCount() <= MAX_STICKERS,
   );
+  /** Ticking workers is only for printing: without it the page is a plain list. */
+  protected readonly mayPrint = computed(() => this.auth.can('qr.tags.print'));
+  private readonly printable = computed(() => this.rows().filter((r) => r.abilities.qr_print));
   protected readonly pageState = computed<'none' | 'some' | 'all'>(() => {
-    const rows = this.rows();
+    const rows = this.printable();
     const n = rows.filter((r) => this.selected().has(r.id)).length;
     return n === 0 ? 'none' : n === rows.length ? 'all' : 'some';
   });
@@ -198,7 +205,7 @@ export class QrStickersPage {
   }
 
   protected togglePage(on: boolean): void {
-    for (const row of this.rows()) this.toggle(row.id, on);
+    for (const row of this.printable()) this.toggle(row.id, on);
   }
 
   protected clearSelection(): void {
@@ -334,7 +341,7 @@ export class QrStickersPage {
           this.error.set(
             apiErrorMessage(
               err,
-              'Could not create the sticker sheet. Check that you may manage QR tags on every selected project.',
+              'Could not create the sticker sheet. Check that you may print QR tags on every selected project.',
             ),
           );
           subscriber.complete();

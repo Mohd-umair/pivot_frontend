@@ -118,11 +118,11 @@ export interface RolePreviewData {
           </ul>
         </section>
       </div>
-      @if (data.preview.companyWideOnlyModules.length) {
+      @if (data.preview.companyWideOnly.length) {
         <p class="note">
           <mat-icon fontSet="material-symbols-rounded" aria-hidden="true">public</mat-icon>
-          {{ data.preview.companyWideOnlyModules.join(', ') }} only work when the role is granted on
-          all projects.
+          {{ data.preview.companyWideOnly.join(', ') }} only work when the role is granted on all
+          projects.
         </p>
       }
     </mat-dialog-content>

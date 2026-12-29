@@ -8,6 +8,12 @@ export interface QrRow extends EmployeeRow {
     readonly issued_at: string | null;
     readonly printed_at: string | null;
   } | null;
+  /** What the user may do with this worker's tag (decided per project by the API). */
+  readonly abilities: EmployeeRow['abilities'] & {
+    readonly qr_add: boolean;
+    readonly qr_delete: boolean;
+    readonly qr_print: boolean;
+  };
 }
 
 /** Filters of the QR page; the counts and "select all" use the same ones. */
@@ -60,7 +66,7 @@ export interface ScanProject {
   readonly name: string;
 }
 
-/** Anyone without qr.scan on the worker's project (or not signed in). */
+/** Anyone without qr.tags.scan on the worker's project (or not signed in). */
 export interface LimitedScan {
   readonly access: 'limited';
   readonly employee: {

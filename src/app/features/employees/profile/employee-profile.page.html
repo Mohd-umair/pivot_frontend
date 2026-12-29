@@ -50,7 +50,7 @@
               <span>Transfer to another project</span>
             </button>
           }
-          @if (e.abilities.qr_manage && e.helmet_tag) {
+          @if (e.abilities.qr_print && e.helmet_tag) {
             <a mat-menu-item routerLink="/qr-stickers">
               <mat-icon>print</mat-icon>
               <span>Print helmet tag</span>
@@ -298,7 +298,9 @@
         [employeeId]="e.id"
         [employeeName]="e.full_name"
         [tag]="e.helmet_tag"
-        [canManage]="e.abilities.qr_manage"
+        [canIssue]="e.abilities.qr_add"
+        [canRevoke]="e.abilities.qr_delete"
+        [canPrint]="e.abilities.qr_print"
         (changed)="load()"
       />
     </aside>

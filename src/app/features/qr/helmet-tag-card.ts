@@ -19,8 +19,8 @@ import { HelmetTag, OldTagState } from './qr.models';
 
 /**
  * Helmet tag card on the profile: the code (copy, open the scan card), when it
- * was issued, whether the sticker is printed, and for qr.manage holders Print,
- * issue, new code and revoke.
+ * was issued, whether the sticker is printed, and the buttons
+ * the user may use: print, issue or new code, revoke.
  */
 @Component({
   selector: 'app-helmet-tag-card',
@@ -36,14 +36,14 @@ import { HelmetTag, OldTagState } from './qr.models';
   ],
   template: `
     <app-card title="Helmet tag">
-      @if (canManage()) {
-        <ng-container ngProjectAs="[cardActions]">
-          @if (tag()) {
-            <a mat-stroked-button routerLink="/qr-stickers">
-              <mat-icon>print</mat-icon>
-              Print tag
-            </a>
-          }
+      <ng-container ngProjectAs="[cardActions]">
+        @if (canPrint() && tag()) {
+          <a mat-stroked-button routerLink="/qr-stickers">
+            <mat-icon>print</mat-icon>
+            Print tag
+          </a>
+        }
+        @if (canIssue() || (canRevoke() && tag())) {
           <button
             mat-icon-button
             type="button"
@@ -55,23 +55,27 @@ import { HelmetTag, OldTagState } from './qr.models';
           </button>
           <mat-menu #menu="matMenu" xPosition="before">
             @if (tag()) {
-              <button mat-menu-item type="button" (click)="issue('lost')">
-                <mat-icon aria-hidden="true">autorenew</mat-icon>New code (helmet lost)
-              </button>
-              <button mat-menu-item type="button" (click)="issue('revoked')">
-                <mat-icon aria-hidden="true">sync_lock</mat-icon>New code (revoke old)
-              </button>
-              <button mat-menu-item type="button" (click)="revoke()">
-                <mat-icon aria-hidden="true">block</mat-icon>Revoke tag
-              </button>
+              @if (canIssue()) {
+                <button mat-menu-item type="button" (click)="issue('lost')">
+                  <mat-icon aria-hidden="true">autorenew</mat-icon>New code (helmet lost)
+                </button>
+                <button mat-menu-item type="button" (click)="issue('revoked')">
+                  <mat-icon aria-hidden="true">sync_lock</mat-icon>New code (revoke old)
+                </button>
+              }
+              @if (canRevoke()) {
+                <button mat-menu-item type="button" (click)="revoke()">
+                  <mat-icon aria-hidden="true">block</mat-icon>Revoke tag
+                </button>
+              }
             } @else {
               <button mat-menu-item type="button" (click)="issue()">
                 <mat-icon aria-hidden="true">qr_code_2</mat-icon>Issue tag
               </button>
             }
           </mat-menu>
-        </ng-container>
-      }
+        }
+      </ng-container>
 
       @if (tag(); as t) {
         <div class="code-box">
@@ -98,7 +102,7 @@ import { HelmetTag, OldTagState } from './qr.models';
         </div>
       } @else {
         <p class="none">No tag issued yet.</p>
-        @if (canManage()) {
+        @if (canIssue()) {
           <button mat-stroked-button type="button" [disabled]="busy()" (click)="issue()">
             <mat-icon>qr_code_2</mat-icon>
             Issue tag
@@ -158,7 +162,9 @@ export class HelmetTagCard {
   readonly employeeId = input.required<string>();
   readonly employeeName = input.required<string>();
   readonly tag = input<HelmetTag | null>(null);
-  readonly canManage = input(false);
+  readonly canIssue = input(false);
+  readonly canRevoke = input(false);
+  readonly canPrint = input(false);
   /** The tag changed: the parent reloads the employee. */
   readonly changed = output();
 

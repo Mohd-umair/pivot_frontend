@@ -141,9 +141,23 @@
         }
       </mat-form-field>
 
+      @for (n of missingNeeds(); track n.key) {
+        <app-alert-banner
+          class="need"
+          tone="warning"
+          [message]="n.neededBy.join(', ') + ' also needs “' + n.label + '” to work.'"
+        >
+          @if (canToggle(n.key)) {
+            <button mat-button type="button" (click)="toggle({ keys: [n.key], on: true })">
+              Tick it
+            </button>
+          }
+        </app-alert-banner>
+      }
+
       <div class="modules">
         @for (m of visibleCatalog(); track m.module) {
-          <fieldset class="module">
+          <fieldset class="module" [class.module--wide]="m.features.length > 0">
             <legend class="module__head">
               <mat-checkbox
                 [checked]="moduleState(m) === 'all'"
@@ -162,23 +176,34 @@
                 Only takes effect when the role is granted on all projects.
               </p>
             }
-            <ul class="perm-list" role="list">
-              @for (p of m.permissions; track p.key) {
-                <li [matTooltip]="lockReason(p)" matTooltipPosition="above">
-                  <mat-checkbox
-                    [checked]="isChecked(p.key)"
-                    [disabled]="!canToggle(p.key)"
-                    (change)="toggle(p.key, $event.checked)"
-                  >
-                    <span class="perm">
-                      <span class="perm__label">{{ p.label }}</span>
-                      <span class="perm__desc">{{ p.description }}</span>
-                      <span class="perm__key mono">{{ p.key }}</span>
-                    </span>
-                  </mat-checkbox>
-                </li>
-              }
-            </ul>
+            @if (m.features.length > 0) {
+              <app-permission-table
+                [module]="m"
+                [selected]="selected()"
+                [lockReason]="lockReason"
+                [readOnly]="readOnly()"
+                [explain]="search().trim() !== ''"
+                (toggled)="toggle($event)"
+              />
+            } @else {
+              <ul class="perm-list" role="list">
+                @for (p of m.permissions; track p.key) {
+                  <li [matTooltip]="lockReason(p)" matTooltipPosition="above">
+                    <mat-checkbox
+                      [checked]="isChecked(p.key)"
+                      [disabled]="!canToggle(p.key)"
+                      (change)="toggle({ keys: [p.key], on: $event.checked })"
+                    >
+                      <span class="perm">
+                        <span class="perm__label">{{ p.label }}</span>
+                        <span class="perm__desc">{{ p.description }}</span>
+                        <span class="perm__key mono">{{ p.key }}</span>
+                      </span>
+                    </mat-checkbox>
+                  </li>
+                }
+              </ul>
+            }
           </fieldset>
         } @empty {
           <p class="hint" role="status">No permissions match “{{ search() }}”.</p>

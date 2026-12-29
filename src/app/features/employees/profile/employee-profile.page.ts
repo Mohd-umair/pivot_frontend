@@ -179,7 +179,7 @@ export class EmployeeProfilePage {
   protected readonly hasMoreActions = computed(() => {
     const e = this.employee();
     return (
-      !!e && (this.canTransfer() || e.abilities.delete || (e.abilities.qr_manage && !!e.helmet_tag))
+      !!e && (this.canTransfer() || e.abilities.delete || (e.abilities.qr_print && !!e.helmet_tag))
     );
   });
 

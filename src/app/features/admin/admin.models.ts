@@ -34,6 +34,15 @@ export interface CatalogPermission {
   readonly key: Permission;
   readonly label: string;
   readonly description: string;
+  /** module.feature.action; null in a module that still has the old list. */
+  readonly feature: string | null;
+  readonly action: string | null;
+  readonly action_label: string | null;
+  /** Granted together with this one (adding brings View). */
+  readonly includes: readonly Permission[];
+  /** The page does not work without these; the editor only warns. */
+  readonly needs: readonly Permission[];
+  readonly company_wide_only: boolean;
 }
 
 export interface PermissionModule {
@@ -41,6 +50,8 @@ export interface PermissionModule {
   readonly label: string;
   /** Admin permissions only count when the role is granted on ALL projects. */
   readonly company_wide_only: boolean;
+  /** Rows of the permission table; empty = the module still has the old list. */
+  readonly features: readonly { readonly key: string; readonly label: string }[];
   readonly permissions: readonly CatalogPermission[];
 }
 

@@ -202,13 +202,13 @@ export const NAVIGATION: readonly NavSection[] = [
         label: 'QR & Stickers',
         icon: 'qr_code_2',
         route: '/qr-stickers',
-        permissions: ['qr.manage'],
+        permissions: ['qr.tags.view'],
       },
       {
         label: 'Scan helmet',
         icon: 'qr_code_scanner',
         route: '/scan',
-        permissions: ['qr.scan'],
+        permissions: ['qr.tags.scan'],
       },
       {
         label: 'Import',
