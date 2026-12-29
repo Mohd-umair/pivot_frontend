@@ -142,7 +142,7 @@
                 />
                 <button type="button" (click)="placeOne(w)">
                   <app-person-photo
-                    [name]="w.person.full_name"
+                    [contract]="w.person.contract_type"
                     [photo]="view.photos()[w.person.id]"
                     [away]="w.person.status === 'on_leave'"
                   />

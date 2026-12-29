@@ -26,7 +26,7 @@ import { PersonPhoto } from './person-photo';
         [attr.aria-label]="m.person.full_name + ', ' + (m.person.position?.title ?? '')"
       >
         <app-person-photo
-          [name]="m.person.full_name"
+          [contract]="m.person.contract_type"
           [photo]="view.photos()[m.person.id]"
           [away]="away()"
         />
