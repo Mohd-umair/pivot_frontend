@@ -1,0 +1,278 @@
+:host {
+  --line: light-dark(#9aa5b8, #5d6b82);
+  --gap: 22px; /* height of the lines between two levels */
+  --indent: 18px; /* a column stands this much to the right of its line */
+  --box: 224px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.box {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  min-width: var(--box);
+  min-height: 64px;
+  border: 1px solid var(--app-card-border);
+  border-radius: 10px;
+  background: var(--app-card-bg);
+  scroll-margin: 120px;
+}
+.team.side,
+.inner.side {
+  /* Over parts side by side the box keeps its own width, in the middle. */
+  width: max-content;
+}
+:host:has(> .team.side) > .box {
+  width: var(--box);
+}
+.box.away {
+  background: light-dark(#e6e8eb, #34383d);
+  color: var(--app-label);
+}
+.box.found {
+  outline: 3px solid var(--app-link);
+  outline-offset: 2px;
+}
+
+.person {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.person:hover {
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+.text {
+  display: grid;
+  min-width: 0;
+}
+.name {
+  font: 600 13px/17px var(--app-font);
+  overflow-wrap: anywhere;
+}
+.title {
+  font-size: 11.5px;
+  line-height: 15px;
+  color: var(--app-label);
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+.tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  font: 600 10.5px/15px var(--app-font);
+}
+
+.fold {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--app-rule);
+  border-radius: 0 9px 9px 0;
+  background: none;
+  color: var(--app-label);
+  font: 600 11px/12px var(--app-font);
+  cursor: pointer;
+}
+.fold:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.fold mat-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+
+/* --- parts side by side: a line down from the box, a bar, a line down to each part --- */
+.side {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: var(--gap);
+}
+.side::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: var(--gap);
+  border-left: 2px solid var(--line);
+}
+.side > .item {
+  position: relative;
+  padding: var(--gap) 8px 0;
+}
+.side > .item::before,
+.side > .item::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  height: var(--gap);
+  border-top: 2px solid var(--line);
+}
+.side > .item::before {
+  left: 0;
+  right: 50%;
+}
+.side > .item::after {
+  left: 50%;
+  right: 0;
+  border-left: 2px solid var(--line);
+}
+.side > .item:first-child::before,
+.side > .item:last-child::after {
+  border-top-color: transparent;
+}
+
+/* --- a column: one line down on the left, and a line of its own to each person --- */
+.list {
+  display: grid;
+  gap: 10px;
+}
+.list > app-chart-node {
+  position: relative;
+  margin-left: var(--indent);
+}
+.list > app-chart-node::before {
+  /* down from the person above, and across to this box */
+  content: '';
+  position: absolute;
+  top: -10px;
+  left: calc(-1 * var(--indent) / 2 - 1px);
+  width: calc(var(--indent) / 2);
+  height: 42px;
+  border-left: 2px solid var(--line);
+  border-bottom: 2px solid var(--line);
+  border-bottom-left-radius: 6px;
+}
+.list > app-chart-node:not(:last-child)::after {
+  /* further down, past the team of this person */
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(-1 * var(--indent) / 2 - 1px);
+  border-left: 2px solid var(--line);
+}
+.team:not(.side) {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  padding-top: 10px;
+}
+/* A block in a column gets its own line like a person; the line runs past it to the next one. */
+.team:not(.side) > .item {
+  position: relative;
+}
+.team:not(.side) > .item:not(.list) {
+  margin-left: var(--indent);
+}
+.team:not(.side) > .item:not(.list)::before {
+  content: '';
+  position: absolute;
+  top: -10px;
+  left: calc(-1 * var(--indent) / 2 - 1px);
+  width: calc(var(--indent) / 2);
+  height: 25px;
+  border-left: 2px solid var(--line);
+  border-bottom: 2px solid var(--line);
+  border-bottom-left-radius: 6px;
+}
+.team:not(.side) > .item:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(-1 * var(--indent) / 2 - 1px);
+  border-left: 2px solid var(--line);
+}
+.team:not(.side) > .list:not(:last-child)::after {
+  left: calc(var(--indent) / 2 - 1px);
+}
+.inner:not(.side) {
+  padding-top: 10px;
+}
+/* A column under the bar: a line from the middle to its own line on the left. */
+.side > .list {
+  --to-left: calc(8px + var(--indent) / 2 - 1px);
+  padding-top: calc(var(--gap) + 10px);
+  background: linear-gradient(var(--line) 0 0) var(--to-left) var(--gap) /
+    calc(50% - var(--to-left) + 1px) 2px no-repeat;
+}
+
+/* --- a coloured block: section, tower or night shift --- */
+.block {
+  --tone: light-dark(#475569, #94a3b8);
+  padding: 0 10px 12px;
+  border: 2px solid color-mix(in srgb, var(--tone) 55%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--tone) 9%, var(--app-card-bg));
+}
+.block-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 -10px;
+  padding: 6px 12px;
+  border-radius: 10px 10px 0 0;
+  background: var(--tone);
+  color: light-dark(#fff, #10151c);
+  font: 600 12.5px/18px var(--app-font);
+}
+.count {
+  padding: 0 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 22%, transparent);
+  font-size: 11px;
+}
+.block[data-tone='blue'] {
+  --tone: light-dark(#1d4ed8, #93b4fb);
+}
+.block[data-tone='teal'] {
+  --tone: light-dark(#0f766e, #5fd0c5);
+}
+.block[data-tone='amber'] {
+  --tone: light-dark(#92600a, #f3c565);
+}
+.block[data-tone='purple'] {
+  --tone: light-dark(#6d28d9, #c0a3fb);
+}
+.block[data-tone='rose'] {
+  --tone: light-dark(#be185d, #f89cc4);
+}
+.block[data-tone='slate'] {
+  --tone: light-dark(#475569, #a9b7ca);
+}
+.block[data-tone='tower'] {
+  --tone: light-dark(#1f3352, #a6bddf);
+}
+.block[data-tone='night'] {
+  --tone: light-dark(#15803d, #74d695);
+}

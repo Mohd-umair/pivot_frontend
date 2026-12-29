@@ -116,6 +116,8 @@ describe('one page, one permission', () => {
     ['employees.list.export', 'reports'],
     ['safety.compliance.export', 'reports'],
     ['manpower.zones.view', 'manpower/zones'],
+    ['org-chart.chart.view', 'org-chart'],
+    ['org-chart.towers.view', 'chart-setup'],
     ['manpower.supplier-workers.view', 'manpower/supplier-workers'],
     ['manpower.timesheets.view', 'manpower/timesheets'],
     ['manpower.month.view', 'manpower/month'],

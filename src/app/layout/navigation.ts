@@ -55,6 +55,23 @@ export const NAVIGATION: readonly NavSection[] = [
     ],
   },
   {
+    title: 'Organisation',
+    items: [
+      {
+        label: 'Organisation chart',
+        icon: 'account_tree',
+        route: '/org-chart',
+        permissions: ['org-chart.chart.view'],
+      },
+      {
+        label: 'Chart setup',
+        icon: 'domain',
+        route: '/chart-setup',
+        permissions: ['org-chart.towers.view'],
+      },
+    ],
+  },
+  {
     title: 'Attendance',
     items: [
       {
