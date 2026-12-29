@@ -95,3 +95,16 @@ describe('pages opened by typing the address', () => {
     );
   });
 });
+
+describe('the first page', () => {
+  it.each([
+    [['employees.view', 'manpower.team'], '/dashboard'],
+    [['manpower.team'], '/manpower/team'],
+  ] as [Permission[], string][])('%s starts on %s', async (permissions, url) => {
+    await openPages(permissions); // sets up the signed-in user
+    const start = routes.flatMap((r) => r.children ?? []).find((r) => r.path === '');
+    const redirect = start?.redirectTo as unknown as () => Observable<string>;
+    const result = TestBed.runInInjectionContext(() => redirect());
+    expect(await firstValueFrom(result)).toBe(url);
+  });
+});

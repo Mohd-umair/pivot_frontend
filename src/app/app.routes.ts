@@ -1,6 +1,9 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
+import { map } from 'rxjs';
 
 import { authGuard, companyWideGuard, guestGuard, permissionGuard } from './core/auth/auth.guards';
+import { AuthService } from './core/auth/auth.service';
 
 export const routes: Routes = [
   {
@@ -29,7 +32,22 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./layout/shell').then((m) => m.Shell),
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+      {
+        path: '',
+        pathMatch: 'full',
+        // A foreman has no dashboard: their first page is their team. Signed out:
+        // login first, and the choice is made after it.
+        redirectTo: () => {
+          const auth = inject(AuthService);
+          return auth.ensureSession().pipe(
+            map((ok) => {
+              if (!ok) return '/login';
+              const team = !auth.can('employees.view') && auth.can('manpower.team');
+              return team ? '/manpower/team' : '/dashboard';
+            }),
+          );
+        },
+      },
       {
         path: 'dashboard',
         title: 'Dashboard · Induction Records',
@@ -73,6 +91,13 @@ export const routes: Routes = [
         data: { help: 'manpower.zones' },
         canMatch: [permissionGuard('manpower.manage')],
         loadComponent: () => import('./features/manpower/zones.page').then((m) => m.ZonesPage),
+      },
+      {
+        path: 'manpower/team',
+        title: 'My team · Induction Records',
+        data: { help: 'manpower.team' },
+        canMatch: [permissionGuard('manpower.team')],
+        loadComponent: () => import('./features/manpower/team.page').then((m) => m.TeamPage),
       },
       {
         path: 'attendance/other-site',

@@ -71,6 +71,12 @@ export const NAVIGATION: readonly NavSection[] = [
         route: '/manpower/zones',
         permissions: ['manpower.manage'],
       },
+      {
+        label: 'My team',
+        icon: 'groups',
+        route: '/manpower/team',
+        permissions: ['manpower.team'],
+      },
     ],
   },
   {
