@@ -25,6 +25,7 @@ import {
 import { HttpMenuGateway, MenuGateway } from './core/menu/menu.gateway';
 import { HttpProjectGateway, ProjectGateway } from './core/project/project.gateway';
 import { HttpManpowerGateway, ManpowerGateway } from './features/manpower/manpower.gateway';
+import { HttpReviewGateway, ReviewGateway } from './features/manpower/review.gateway';
 import { HttpTeamGateway, TeamGateway } from './features/manpower/team.gateway';
 import { AttendanceGateway, HttpAttendanceGateway } from './features/attendance/attendance.gateway';
 import { DashboardGateway, HttpDashboardGateway } from './features/dashboard/dashboard.gateway';
@@ -49,6 +50,7 @@ export function appConfig(config: AppConfig): ApplicationConfig {
       { provide: APP_CONFIG, useValue: config },
       { provide: PpeGateway, useClass: HttpPpeGateway },
       { provide: ManpowerGateway, useClass: HttpManpowerGateway },
+      { provide: ReviewGateway, useClass: HttpReviewGateway },
       { provide: TeamGateway, useClass: HttpTeamGateway },
       { provide: AttendanceGateway, useClass: HttpAttendanceGateway },
       provideBrowserGlobalErrorListeners(),

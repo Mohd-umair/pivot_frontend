@@ -99,7 +99,9 @@ describe('pages opened by typing the address', () => {
 describe('the first page', () => {
   it.each([
     [['employees.view', 'manpower.team'], '/dashboard'],
-    [['manpower.team'], '/manpower/team'],
+    [['manpower.team', 'manpower.approve'], '/manpower/team'],
+    [['manpower.approve'], '/manpower/approvals'],
+    [['manpower.correct'], '/manpower/problems'],
   ] as [Permission[], string][])('%s starts on %s', async (permissions, url) => {
     await openPages(permissions); // sets up the signed-in user
     const start = routes.flatMap((r) => r.children ?? []).find((r) => r.path === '');

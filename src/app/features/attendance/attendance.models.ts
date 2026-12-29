@@ -81,6 +81,8 @@ export interface WorkDayRow {
     readonly out_at: string;
     readonly minutes: number;
   } | null;
+  /** The timekeeper entered the times by hand. */
+  readonly correction: { readonly reason: string; readonly by: string | null } | null;
   /** The shift is over and in or out is still missing. */
   readonly incomplete: boolean;
   /** Incomplete, but the ERP record can still arrive. */
@@ -91,7 +93,7 @@ export interface DailyAttendanceQuery {
   readonly date: string;
   readonly project: string | null;
   readonly who: 'labour' | 'staff' | 'supplier' | 'unknown' | null;
-  readonly show: 'incomplete' | 'erp' | 'out_differs' | 'night' | null;
+  readonly show: 'incomplete' | 'erp' | 'out_differs' | 'night' | 'corrected' | null;
   readonly search: string;
 }
 

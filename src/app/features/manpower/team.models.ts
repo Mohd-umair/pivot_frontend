@@ -33,6 +33,15 @@ export interface SiteWorker extends TeamPerson {
 export interface TeamDay {
   readonly date: string;
   readonly can_change: boolean;
+  /** null: not sent to the engineer yet. */
+  readonly sent: {
+    readonly status: 'sent' | 'approved' | 'returned';
+    readonly at: string | null;
+    readonly by: string | null;
+    readonly note: string | null;
+  } | null;
+  /** Days the engineer sent back, newest first. */
+  readonly returned: readonly string[];
   readonly team: readonly TeamMember[];
   /** Labour who punched at the project and are not in the team. */
   readonly others: readonly SiteWorker[];

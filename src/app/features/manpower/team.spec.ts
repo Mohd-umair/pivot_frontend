@@ -27,6 +27,8 @@ const options: TeamOptions = {
 const day: TeamDay = {
   date: '2026-12-29',
   can_change: true,
+  sent: null,
+  returned: [],
   team: [
     {
       punch_no: '101',

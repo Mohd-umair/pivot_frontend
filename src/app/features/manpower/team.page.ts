@@ -18,14 +18,17 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
+import { ActivatedRoute } from '@angular/router';
 import { filter, fromEvent, switchMap } from 'rxjs';
 
 import { ProjectContextService } from '../../core/project/project-context.service';
 import { apiErrorMessage } from '../../shared/http/api-error';
+import { confirmAction } from '../../shared/ui/confirm.dialog';
 import { PageHeader } from '../../shared/ui/page-header';
 import { Toast } from '../../shared/ui/toast';
-import { businessToday, displayDate, displayTime } from '../../shared/util/dates';
+import { businessToday, displayDate, displayDateTime, displayTime } from '../../shared/util/dates';
 import { projectLabel } from '../../shared/util/project-label';
+import { chosenProject } from './review.models';
 import { TeamChoiceData, TeamChoiceDialog, addDays } from './team-choice.dialog';
 import { TeamRemoveData, TeamRemoveDialog } from './team-remove.dialog';
 import { TeamGateway } from './team.gateway';
@@ -118,6 +121,29 @@ const STEP = 50;
     }
 
     @if (day(); as d) {
+      @for (r of d.returned; track r) {
+        @if (r !== d.date) {
+          <div class="note note--due">
+            <span>The engineer sent back {{ showDate(r) }}.</span>
+            <button mat-button type="button" (click)="date.set(r)">Open {{ showDate(r) }}</button>
+          </div>
+        }
+      }
+      @if (d.sent; as s) {
+        <div class="note" [class.note--due]="s.status === 'returned'" role="status">
+          @switch (s.status) {
+            @case ('sent') {
+              <strong>With the engineer</strong> since {{ dateTime(s.at) }}
+            }
+            @case ('approved') {
+              <strong>Approved</strong> by {{ s.by }}, {{ dateTime(s.at) }}
+            }
+            @case ('returned') {
+              <strong>Sent back</strong> by {{ s.by }}: {{ s.note }}
+            }
+          }
+        </div>
+      }
       <mat-button-toggle-group
         class="lists"
         aria-label="List"
@@ -213,6 +239,12 @@ const STEP = 50;
       }
     }
 
+    @if (canSend()) {
+      <div class="actions" role="region" aria-label="Send the day">
+        <span class="actions__count">{{ day()?.team?.length }} in your team</span>
+        <button mat-flat-button type="button" (click)="send()">Send to engineer</button>
+      </div>
+    }
     @if (chosen().size > 0) {
       <div class="actions" role="region" aria-label="Chosen workers">
         <span class="actions__count">{{ chosen().size }} chosen</span>
@@ -264,6 +296,9 @@ const STEP = 50;
       margin: 4px 0;
       padding-left: 20px;
       list-style: disc;
+    }
+    .note--due {
+      border-left: 4px solid var(--mat-sys-error);
     }
     .people {
       margin: 0;
@@ -339,20 +374,20 @@ export class TeamPage {
   protected readonly label = projectLabel;
   protected readonly time = displayTime;
   protected readonly showDate = displayDate;
+  protected readonly dateTime = displayDateTime;
   protected readonly today = signal(businessToday());
   protected readonly yesterday = computed(() => addDays(this.today(), -1));
 
   protected readonly options = signal<TeamOptions | null>(null);
   protected readonly projects = computed(() => this.options()?.projects ?? []);
-  protected readonly picked = signal<string | null>(null);
+  // An alert about a day that was sent back opens that project and day.
+  private readonly link = inject(ActivatedRoute).snapshot.queryParamMap;
+  protected readonly picked = signal<string | null>(this.link.get('project'));
   /** Picked here, else the top bar's project, else the only one. */
-  protected readonly project = computed(() => {
-    const ids = this.projects().map((p) => p.id);
-    const id = this.picked() ?? this.context.selectedId();
-    if (id && ids.includes(id)) return id;
-    return ids.length === 1 ? ids[0] : null;
-  });
-  protected readonly date = signal(this.today());
+  protected readonly project = computed(() =>
+    chosenProject(this.projects(), this.picked(), this.context.selectedId()),
+  );
+  protected readonly date = signal(this.link.get('date') ?? this.today());
 
   protected readonly day = signal<TeamDay | null>(null);
   protected readonly loading = signal(false);
@@ -370,6 +405,10 @@ export class TeamPage {
   protected readonly shown = computed(() =>
     this.list() === 'team' ? this.team().length : this.others().length,
   );
+  protected readonly canSend = computed(() => {
+    const day = this.day();
+    return !!day?.can_change && day.team.length > 0 && this.chosen().size === 0 && !this.loading();
+  });
   protected readonly emptyText = computed(() => {
     if (this.search().trim()) return 'Nobody matches.';
     return this.list() === 'team'
@@ -499,6 +538,33 @@ export class TeamPage {
         this.search.set('');
         this.show('team');
         this.version.update((v) => v + 1);
+      });
+  }
+
+  protected send(): void {
+    const day = this.day();
+    const project = this.project();
+    if (!day || !project) return;
+    const missing = day.team.filter((p) => !p.in_at).length;
+    confirmAction(this.dialog, {
+      title: `Send ${displayDate(day.date)} to the engineer?`,
+      message:
+        `${day.team.length} in your team` +
+        (missing > 0 ? `, ${missing} without a punch here.` : '.') +
+        ' You cannot change this day after that, unless the engineer sends it back.',
+      confirmLabel: 'Send',
+    })
+      .pipe(
+        filter(Boolean),
+        switchMap(() => this.gateway.send(project, day.date)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => {
+          this.toast.success('Sent to the engineer.');
+          this.version.update((v) => v + 1);
+        },
+        error: (err: unknown) => this.toast.error(apiErrorMessage(err, 'Could not send the day.')),
       });
   }
 

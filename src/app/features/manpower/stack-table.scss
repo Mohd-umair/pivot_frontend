@@ -1,0 +1,30 @@
+/* On a phone each table row becomes a small card: nothing to scroll sideways. */
+@media (max-width: 600px) {
+  .stack thead {
+    display: none;
+  }
+  .stack tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 14px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+  }
+  .stack.data-table td {
+    padding: 0;
+    border: 0;
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+  }
+  .stack.data-table td:first-child,
+  .stack.data-table td.actions {
+    flex: 1 1 100%;
+    text-align: left;
+  }
+  .stack td[data-label]::before {
+    content: attr(data-label) ': ';
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
