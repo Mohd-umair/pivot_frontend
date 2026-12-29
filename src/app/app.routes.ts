@@ -127,6 +127,21 @@ export const routes: Routes = [
           import('./features/manpower/report.page').then((m) => m.ManpowerReportPage),
       },
       {
+        path: 'manpower/timesheets',
+        title: 'Supplier timesheets · Induction Records',
+        data: { help: 'manpower.timesheets' },
+        canMatch: [permissionGuard('manpower.view')],
+        loadComponent: () =>
+          import('./features/manpower/timesheets.page').then((m) => m.SupplierTimesheetsPage),
+      },
+      {
+        path: 'manpower/month',
+        title: 'Monthly record · Induction Records',
+        data: { help: 'manpower.month' },
+        canMatch: [permissionGuard('manpower.view')],
+        loadComponent: () => import('./features/manpower/month.page').then((m) => m.MonthPage),
+      },
+      {
         path: 'attendance/other-site',
         title: 'At another site · Induction Records',
         data: { help: 'attendance.other-site' },

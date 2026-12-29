@@ -27,6 +27,7 @@ export type Permission =
   | 'manpower.approve'
   | 'manpower.correct'
   | 'manpower.absent'
+  | 'manpower.month'
   | 'ppe.view'
   | 'ppe.issue'
   | 'ppe.settings'
