@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import { KpiCard, KpiTone } from './kpi-card';
 
@@ -18,7 +18,7 @@ export interface CountCard {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [KpiCard],
   template: `
-    <section class="cards" aria-label="Numbers for the current filters">
+    <section class="cards" [class.wide]="wide()" aria-label="Numbers for the current filters">
       @for (c of cards(); track c.label) {
         <app-kpi-card
           [label]="c.label"
@@ -38,6 +38,10 @@ export interface CountCard {
       gap: 12px;
       margin-bottom: 16px;
     }
+    /* A number of five digits needs more room. */
+    .wide {
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    }
     /* One card alone keeps a card's size instead of filling the row. */
     .cards > :only-child {
       max-width: 260px;
@@ -46,4 +50,5 @@ export interface CountCard {
 })
 export class CountCards {
   readonly cards = input.required<readonly CountCard[]>();
+  protected readonly wide = computed(() => this.cards().some((c) => (c.value ?? 0) >= 10_000));
 }

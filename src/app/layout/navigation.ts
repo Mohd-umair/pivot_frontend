@@ -95,6 +95,18 @@ export const NAVIGATION: readonly NavSection[] = [
         route: '/manpower/report',
         permissions: ['manpower.view'],
       },
+      {
+        label: 'Timesheets',
+        icon: 'compare_arrows',
+        route: '/manpower/timesheets',
+        permissions: ['manpower.view'],
+      },
+      {
+        label: 'Monthly record',
+        icon: 'calendar_month',
+        route: '/manpower/month',
+        permissions: ['manpower.view'],
+      },
     ],
   },
   {
