@@ -43,7 +43,7 @@ const STATUSES = ['valid', 'due_soon', 'overdue', 'missing'] as const;
 
 /**
  * Induction register: every active worker in scope with their last induction
- * and next refresher, most urgent first. Workers ticked here can be recorded
+ * and next refresher, latest induction first. Workers ticked here can be recorded
  * as attending one session (needs hse.edit on their project).
  */
 @Component({

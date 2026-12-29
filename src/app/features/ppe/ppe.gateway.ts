@@ -94,7 +94,7 @@ export abstract class PpeGateway {
   ): Observable<PpeRegisterPage>;
   /** The register as Excel, in the site form's layout (PR-029-01-F02). */
   abstract downloadRegister(query: PpeRegisterQuery): Observable<DownloadedFile>;
-  /** PPE workers hold that has expired or expires soon, soonest first. */
+  /** PPE workers hold that has expired or expires soon, the latest given first. */
   abstract expiring(
     query: PpeExpiringQuery,
     page: number,
@@ -104,7 +104,7 @@ export abstract class PpeGateway {
   abstract downloadExpiring(query: PpeExpiringQuery): Observable<DownloadedFile>;
   /** What was given in a month: per item, reason and project, with totals. */
   abstract monthly(query: PpeMonthlyQuery): Observable<PpeMonthlySummary>;
-  /** The month's deductions (one row per time PPE was given), oldest first. */
+  /** The month's deductions (one row per time PPE was given), newest first. */
   abstract monthlyDeductions(
     query: PpeMonthlyQuery,
     page: number,
