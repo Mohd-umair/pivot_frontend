@@ -1,43 +1,108 @@
-<app-breadcrumb [items]="crumbs()" />
+<div class="hero">
+  <app-breadcrumb [items]="crumbs()" />
 
-<app-entity-header
-  [title]="isNew() ? 'New role' : (role()?.name ?? 'Role')"
-  [color]="form.controls.colour.value"
->
-  @if (role()?.is_system) {
-    <app-pill headerBadges tone="warning">System role</app-pill>
-  }
-  @if (role(); as r) {
-    <app-pill headerBadges dot [tone]="r.is_active ? 'success' : 'neutral'">{{
-      r.is_active ? 'Active' : 'Inactive'
-    }}</app-pill>
-  }
-  @if (isNew()) {
-    <span headerMeta>Name the role and tick what it may do. Grant it to users afterwards.</span>
-  } @else if (role()?.description; as d) {
-    <span headerMeta>{{ d }}</span>
-  }
-  @if (role(); as r) {
-    <span headerMeta>{{ r.assignments_count ?? 0 }} assignments</span>
-  }
-  <div headerActions class="header-actions">
-    <app-help-button />
+  <app-entity-header
+    [title]="isNew() ? 'New role' : (role()?.name ?? 'Role')"
+    [color]="form.controls.colour.value"
+  >
     @if (role(); as r) {
-      @if (canManageUsers() && (r.assignments_count ?? 0) > 0) {
-        <a mat-stroked-button routerLink="/admin/users" [queryParams]="{ role: r.id }">
-          <mat-icon fontSet="material-symbols-rounded">group</mat-icon>
-          See users
-        </a>
+      <app-pill headerBadges dot [tone]="r.is_active ? 'success' : 'neutral'">{{
+        r.is_active ? 'Active' : 'Inactive'
+      }}</app-pill>
+    }
+    @if (role()?.is_system) {
+      <app-pill headerBadges tone="warning">System role</app-pill>
+    } @else if (viewOnly()) {
+      <app-pill headerBadges tone="info">Read-only</app-pill>
+    }
+    @if (isNew()) {
+      <span headerMeta>Name the role and tick what it may do. Grant it to users afterwards.</span>
+    } @else if (role()?.description; as d) {
+      <span headerMeta>{{ d }}</span>
+    }
+    @if (role()) {
+      <span headerMeta
+        ><strong class="strong"
+          >{{ usersCount() }} {{ usersCount() === 1 ? 'user' : 'users' }}</strong
+        >
+        assigned</span
+      >
+    }
+    <div headerActions class="header-actions">
+      <app-help-button />
+      <button mat-stroked-button type="button" (click)="preview()">View as role</button>
+      @if (role() && canAdd()) {
+        <button mat-stroked-button type="button" (click)="clone()">Clone</button>
       }
-      @if (canAdd()) {
-        <button mat-stroked-button type="button" (click)="clone()">
-          <mat-icon fontSet="material-symbols-rounded">content_copy</mat-icon>
-          Clone
+      @if (canDelete()) {
+        <button
+          mat-stroked-button
+          type="button"
+          class="more"
+          aria-label="More actions"
+          [matMenuTriggerFor]="moreMenu"
+        >
+          <mat-icon fontSet="material-symbols-rounded">more_horiz</mat-icon>
         </button>
+        <mat-menu #moreMenu="matMenu" xPosition="before">
+          <button mat-menu-item type="button" class="danger" (click)="remove()">
+            <mat-icon fontSet="material-symbols-rounded">delete</mat-icon>
+            Delete role
+          </button>
+        </mat-menu>
       }
+    </div>
+  </app-entity-header>
+
+  <div class="tabs" role="tablist" aria-label="Role">
+    <button
+      type="button"
+      role="tab"
+      class="tab"
+      [class.tab--on]="tab() === 'permissions'"
+      [attr.aria-selected]="tab() === 'permissions'"
+      (click)="openTab('permissions')"
+    >
+      Permissions
+      <span class="tab__count">{{ granted() }} / {{ totalPermissions() }}</span>
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="tab"
+      [class.tab--on]="tab() === 'details'"
+      [attr.aria-selected]="tab() === 'details'"
+      (click)="openTab('details')"
+    >
+      Details
+    </button>
+    @if (role() && canManageUsers()) {
+      <button
+        type="button"
+        role="tab"
+        class="tab"
+        [class.tab--on]="tab() === 'users'"
+        [attr.aria-selected]="tab() === 'users'"
+        (click)="openTab('users')"
+      >
+        Assigned users
+        <span class="tab__count">{{ usersCount() }}</span>
+      </button>
+    }
+    @if (role()) {
+      <button
+        type="button"
+        role="tab"
+        class="tab"
+        [class.tab--on]="tab() === 'history'"
+        [attr.aria-selected]="tab() === 'history'"
+        (click)="openTab('history')"
+      >
+        Change history
+      </button>
     }
   </div>
-</app-entity-header>
+</div>
 
 @if (loading()) {
   <mat-progress-bar mode="indeterminate" aria-label="Loading role" />
@@ -65,158 +130,392 @@
 }
 
 @if (!loading() && (isNew() || role())) {
-  <form class="editor" [formGroup]="form" (ngSubmit)="save()" novalidate>
-    <app-card title="Details">
-      <mat-form-field class="w-full mb-5" subscriptSizing="dynamic">
-        <mat-label>Role name</mat-label>
-        <input matInput formControlName="name" maxlength="100" autocomplete="off" required />
-        <mat-error appFieldError="2 to 100 characters." />
-      </mat-form-field>
-      <mat-form-field class="w-full">
-        <mat-label>Description</mat-label>
-        <textarea
-          matInput
-          formControlName="description"
-          maxlength="500"
-          rows="3"
-          placeholder="Who should get this role?"
-        ></textarea>
-        <mat-hint align="end">{{ form.controls.description.value.length }}/500</mat-hint>
-      </mat-form-field>
-
-      <fieldset class="colours" [disabled]="readOnly()">
-        <legend>Colour</legend>
-        <div class="colours__row">
-          @for (c of colours; track c) {
-            <button
-              type="button"
-              class="swatch"
-              [style.background]="c"
-              [class.swatch--on]="form.controls.colour.value.toUpperCase() === c"
-              [attr.aria-pressed]="form.controls.colour.value.toUpperCase() === c"
-              [attr.aria-label]="'Colour ' + c"
-              (click)="form.controls.colour.setValue(c); form.markAsDirty()"
-            ></button>
-          }
-          <label class="custom">
-            <input type="color" formControlName="colour" aria-label="Custom colour" />
-            <span class="mono">{{ form.controls.colour.value.toUpperCase() }}</span>
-          </label>
-        </div>
-        <p class="hint">Only used to tell roles apart in lists.</p>
-      </fieldset>
-
-      <mat-slide-toggle formControlName="is_active" class="mt-4">Active</mat-slide-toggle>
-      <p class="hint">
-        An inactive role grants nothing, but its assignments are kept for when you reactivate it.
-      </p>
-    </app-card>
-
-    <app-card title="Permissions">
-      <app-pill cardStatus tone="info"
-        >{{ selected().size }} of {{ totalPermissions() }} selected</app-pill
-      >
-      <button cardActions mat-stroked-button type="button" (click)="preview()">
-        <mat-icon fontSet="material-symbols-rounded">visibility</mat-icon>
-        View as role
-      </button>
-
-      <mat-form-field class="w-full perm-search" subscriptSizing="dynamic">
-        <mat-icon matPrefix fontSet="material-symbols-rounded" aria-hidden="true">search</mat-icon>
-        <mat-label>Search permissions</mat-label>
-        <input
-          matInput
-          type="search"
-          autocomplete="off"
-          [value]="search()"
-          (input)="search.set($any($event.target).value)"
-          (keydown.escape)="search.set('')"
-        />
-        @if (search()) {
-          <button
-            matSuffix
-            mat-icon-button
-            type="button"
-            aria-label="Clear search"
-            (click)="search.set('')"
-          >
-            <mat-icon fontSet="material-symbols-rounded">close</mat-icon>
-          </button>
-        }
-      </mat-form-field>
-
-      @for (n of missingNeeds(); track n.key) {
-        <app-alert-banner
-          class="need"
-          tone="warning"
-          [message]="n.neededBy.join(', ') + ' also needs “' + n.label + '” to work.'"
-        >
-          @if (canToggle(n.key)) {
-            <button mat-button type="button" (click)="toggle({ keys: [n.key], on: true })">
-              Tick it
-            </button>
-          }
-        </app-alert-banner>
-      }
-
-      <div class="modules">
-        @for (m of visibleCatalog(); track m.module) {
-          <fieldset class="module">
-            <legend class="module__head">
-              <mat-checkbox
-                [checked]="moduleState(m) === 'all'"
-                [indeterminate]="moduleState(m) === 'some'"
-                [disabled]="moduleToggleDisabled(m)"
-                (change)="toggleModule(m, $event.checked)"
-                [aria-label]="'All ' + m.label + ' permissions'"
-              >
-                <span class="module__label">{{ m.label }}</span>
-              </mat-checkbox>
-              <span class="module__count">{{ moduleCount(m) }}/{{ m.permissions.length }}</span>
-            </legend>
-            @if (m.company_wide_only) {
-              <p class="module__note">
-                <mat-icon fontSet="material-symbols-rounded" aria-hidden="true">public</mat-icon>
-                Only takes effect when the role is granted on all projects.
-              </p>
+  @switch (tab()) {
+    @case ('permissions') {
+      <div class="perm">
+        <aside class="side">
+          <nav class="side-card" aria-label="Modules">
+            <h2 class="side-card__label">Modules</h2>
+            @for (m of catalog(); track m.module) {
+              <button type="button" class="mod" (click)="jumpTo(m)">
+                <span class="mod__row">
+                  <span class="mod__name">
+                    {{ m.label }}
+                    @if (m.sensitive) {
+                      <span class="sensitive">Sensitive</span>
+                    }
+                  </span>
+                  <span class="mod__count">{{ held(m) }}/{{ m.permissions.length }}</span>
+                </span>
+                <span class="bar" aria-hidden="true">
+                  <span
+                    class="bar__fill"
+                    [style.width.%]="(held(m) / m.permissions.length) * 100"
+                  ></span>
+                </span>
+              </button>
             }
-            <app-permission-table
-              [module]="m"
-              [selected]="selected()"
-              [lockReason]="lockReason"
-              [readOnly]="readOnly()"
-              [explain]="search().trim() !== ''"
-              (toggled)="toggle($event)"
-            />
-          </fieldset>
-        } @empty {
-          <p class="hint" role="status">No permissions match “{{ search() }}”.</p>
-        }
-      </div>
-    </app-card>
+          </nav>
 
-    @if (!readOnly() || canDelete()) {
-      <div class="savebar">
-        @if (canDelete()) {
-          <button mat-button type="button" class="danger" (click)="remove()">
-            <mat-icon fontSet="material-symbols-rounded">delete</mat-icon>
-            Delete role
-          </button>
-        }
-        <span class="flex-1"></span>
-        @if (!readOnly()) {
-          @if (!isNew() && (form.dirty || permissionsChanged())) {
-            <button mat-button type="button" (click)="reset()">Discard changes</button>
+          <section class="side-card">
+            <h2 class="side-card__title">What this role can do</h2>
+            <ul class="can">
+              @for (line of summary().can; track line) {
+                <li class="can__yes">{{ line }}</li>
+              }
+              @for (line of summary().cannot; track line) {
+                <li class="can__no">{{ line }}</li>
+              }
+            </ul>
+            @for (note of summary().notes; track note) {
+              <p class="can__note">{{ note }}</p>
+            }
+          </section>
+        </aside>
+
+        <section class="main">
+          <div class="tools">
+            <label class="find">
+              <mat-icon fontSet="material-symbols-rounded" aria-hidden="true">search</mat-icon>
+              <span class="sr-only">Search permissions</span>
+              <input
+                type="search"
+                autocomplete="off"
+                placeholder="Search permissions, e.g. “export”"
+                [value]="search()"
+                (input)="search.set($any($event.target).value)"
+                (keydown.escape)="search.set('')"
+              />
+            </label>
+            <div class="seg" role="group" aria-label="Show">
+              <button
+                type="button"
+                [attr.aria-pressed]="show() === 'all'"
+                (click)="show.set('all')"
+              >
+                All {{ totalPermissions() }}
+              </button>
+              <button
+                type="button"
+                [attr.aria-pressed]="show() === 'granted'"
+                (click)="show.set('granted')"
+              >
+                Granted {{ granted() }}
+              </button>
+              <button
+                type="button"
+                [attr.aria-pressed]="show() === 'missing'"
+                (click)="show.set('missing')"
+              >
+                Not granted {{ totalPermissions() - granted() }}
+              </button>
+            </div>
+            @if (!readOnly()) {
+              <button
+                mat-stroked-button
+                type="button"
+                class="preset"
+                [matMenuTriggerFor]="presetMenu"
+              >
+                Apply preset
+                <mat-icon iconPositionEnd fontSet="material-symbols-rounded"
+                  >arrow_drop_down</mat-icon
+                >
+              </button>
+              <mat-menu #presetMenu="matMenu" xPosition="before">
+                <button mat-menu-item type="button" (click)="applyPreset('none')">No access</button>
+                <button mat-menu-item type="button" (click)="applyPreset('view')">
+                  View only, every module
+                </button>
+                <button mat-menu-item type="button" (click)="applyPreset('full')">
+                  Full access
+                </button>
+                @if (otherRoles().length > 0) {
+                  <mat-divider />
+                  <span class="menu-label">Copy from a role</span>
+                  @for (r of otherRoles(); track r.id) {
+                    <button mat-menu-item type="button" (click)="copyFrom(r)">{{ r.name }}</button>
+                  }
+                }
+              </mat-menu>
+            }
+          </div>
+
+          @for (n of missingNeeds(); track n.key) {
+            <app-alert-banner
+              tone="warning"
+              [message]="n.neededBy.join(', ') + ' also needs “' + n.label + '” to work.'"
+            >
+              @if (canToggle(n.key)) {
+                <button mat-button type="button" (click)="toggle({ keys: [n.key], on: true })">
+                  Tick it
+                </button>
+              }
+            </app-alert-banner>
           }
-          <button
-            mat-flat-button
-            type="submit"
-            [disabled]="saving() || (!isNew() && !form.dirty && !permissionsChanged())"
-          >
-            {{ isNew() ? 'Create role' : 'Save changes' }}
-          </button>
-        }
+
+          @for (m of visibleCatalog(); track m.module) {
+            @let lvl = level(m);
+            <section class="module" [id]="'module-' + m.module" [class.module--open]="isOpen(m)">
+              <header class="module__head">
+                <button
+                  type="button"
+                  class="module__fold"
+                  [attr.aria-expanded]="isOpen(m)"
+                  [attr.aria-controls]="'module-body-' + m.module"
+                  [disabled]="narrowed()"
+                  (click)="fold(m)"
+                >
+                  <span class="module__label">{{ m.label }}</span>
+                  <span class="count">{{ held(m) }} of {{ m.permissions.length }}</span>
+                  @if (changed(m); as n) {
+                    <span class="count count--changed"
+                      >{{ n }} {{ n === 1 ? 'change' : 'changes' }}</span
+                    >
+                  }
+                  @if (!isOpen(m)) {
+                    <span
+                      class="module__hint"
+                      [class.module__hint--warn]="lvl === 'none' && m.sensitive"
+                    >
+                      @if (lvl === 'none') {
+                        No access · {{ moduleHint(m) }}
+                      } @else {
+                        {{ levelLabels[lvl] }} · {{ featuresHeld(m) }}
+                        {{ featuresHeld(m) === 1 ? 'feature' : 'features' }}
+                      }
+                    </span>
+                  }
+                </button>
+                @if (isOpen(m)) {
+                  <div class="seg seg--level" role="group" [attr.aria-label]="m.label + ' access'">
+                    @for (l of levels; track l) {
+                      <button
+                        type="button"
+                        [attr.aria-pressed]="lvl === l"
+                        [disabled]="readOnly() || l === 'custom'"
+                        (click)="setLevel(m, l)"
+                      >
+                        {{ levelLabels[l] }}
+                      </button>
+                    }
+                  </div>
+                }
+                <mat-icon class="chevron" fontSet="material-symbols-rounded" aria-hidden="true">{{
+                  isOpen(m) ? 'arrow_drop_up' : 'arrow_drop_down'
+                }}</mat-icon>
+              </header>
+              @if (isOpen(m)) {
+                <div [id]="'module-body-' + m.module">
+                  @if (m.company_wide_only) {
+                    <p class="module__note">
+                      <mat-icon fontSet="material-symbols-rounded" aria-hidden="true"
+                        >public</mat-icon
+                      >
+                      Only takes effect when the role is granted on all projects.
+                    </p>
+                  }
+                  <app-permission-table
+                    [module]="m"
+                    [selected]="selected()"
+                    [original]="isNew() ? selected() : original()"
+                    [lockReason]="lockReason"
+                    [readOnly]="readOnly()"
+                    [show]="show()"
+                    (toggled)="toggle($event)"
+                  />
+                </div>
+              }
+            </section>
+          } @empty {
+            <p class="empty" role="status">
+              @if (search()) {
+                No permissions match “{{ search() }}”.
+              } @else {
+                Nothing to show here.
+              }
+            </p>
+          }
+        </section>
       </div>
     }
-  </form>
+
+    @case ('details') {
+      <form
+        class="details"
+        [formGroup]="form"
+        (ngSubmit)="isNew() ? create() : review()"
+        novalidate
+      >
+        <app-card title="Details">
+          <mat-form-field class="w-full mb-5" subscriptSizing="dynamic">
+            <mat-label>Role name</mat-label>
+            <input matInput formControlName="name" maxlength="100" autocomplete="off" required />
+            <mat-error appFieldError="2 to 100 characters." />
+          </mat-form-field>
+          <mat-form-field class="w-full">
+            <mat-label>Description</mat-label>
+            <textarea
+              matInput
+              formControlName="description"
+              maxlength="500"
+              rows="3"
+              placeholder="Who should get this role?"
+            ></textarea>
+            <mat-hint align="end">{{ form.controls.description.value.length }}/500</mat-hint>
+          </mat-form-field>
+
+          <fieldset class="colours" [disabled]="readOnly()">
+            <legend>Colour</legend>
+            <div class="colours__row">
+              @for (c of colours; track c) {
+                <button
+                  type="button"
+                  class="swatch"
+                  [style.background]="c"
+                  [class.swatch--on]="form.controls.colour.value.toUpperCase() === c"
+                  [attr.aria-pressed]="form.controls.colour.value.toUpperCase() === c"
+                  [attr.aria-label]="'Colour ' + c"
+                  (click)="form.controls.colour.setValue(c); form.markAsDirty()"
+                ></button>
+              }
+              <label class="custom">
+                <input type="color" formControlName="colour" aria-label="Custom colour" />
+                <span class="mono">{{ form.controls.colour.value.toUpperCase() }}</span>
+              </label>
+            </div>
+            <p class="hint">Only used to tell roles apart in lists.</p>
+          </fieldset>
+
+          <mat-slide-toggle formControlName="is_active" class="mt-4">Active</mat-slide-toggle>
+          <p class="hint">
+            An inactive role grants nothing, but its assignments are kept for when you reactivate
+            it.
+          </p>
+        </app-card>
+      </form>
+    }
+
+    @case ('users') {
+      <app-card title="Assigned users" flush>
+        @if (tabError(); as message) {
+          <p class="empty" role="alert">{{ message }}</p>
+        } @else if (users(); as list) {
+          @if (list.length === 0) {
+            <p class="empty">
+              Nobody has this role. Grant it on the Users page: open a user and click Grant role.
+            </p>
+          } @else {
+            <div class="scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Email</th>
+                    <th scope="col">Designation</th>
+                    <th scope="col">Has it on</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (u of list; track u.id) {
+                    <tr>
+                      <td>
+                        <a [routerLink]="['/admin/users', u.id]">{{ u.name }}</a>
+                        @if (!u.is_active) {
+                          <app-pill tone="neutral">Inactive</app-pill>
+                        }
+                      </td>
+                      <td>{{ u.email }}</td>
+                      <td>{{ u.designation }}</td>
+                      <td>{{ heldOn(u) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        } @else {
+          <mat-progress-bar mode="indeterminate" aria-label="Loading users" />
+        }
+      </app-card>
+    }
+
+    @case ('history') {
+      <app-card title="Change history">
+        @if (tabError(); as message) {
+          <p class="empty" role="alert">{{ message }}</p>
+        } @else if (history(); as entries) {
+          <ol class="history">
+            @for (e of entries; track $index) {
+              <li class="history__item">
+                <div class="history__head">
+                  <strong>{{ historyTitle(e) }}</strong>
+                  <span class="history__meta"
+                    >{{ displayDateTime(e.at) }} · {{ e.by ?? 'System' }}</span
+                  >
+                </div>
+                @for (label of e.granted; track label) {
+                  <p class="history__line history__line--added">+ {{ label }}</p>
+                }
+                @for (label of e.revoked; track label) {
+                  <p class="history__line history__line--removed">− {{ label }}</p>
+                }
+                @for (c of e.changes; track c.field) {
+                  <p class="history__line">
+                    {{ c.field }}: {{ c.old ?? 'empty' }} → {{ c.new ?? 'empty' }}
+                  </p>
+                }
+                @if (e.reason) {
+                  <p class="history__reason">Reason: {{ e.reason }}</p>
+                }
+              </li>
+            } @empty {
+              <li class="empty">No changes recorded yet.</li>
+            }
+          </ol>
+        } @else {
+          <mat-progress-bar mode="indeterminate" aria-label="Loading history" />
+        }
+      </app-card>
+    }
+  }
+
+  @if (!readOnly() && (isNew() || unsaved() > 0)) {
+    <div class="savebar" role="region" aria-label="Unsaved changes">
+      <span class="savebar__dot" aria-hidden="true"></span>
+      <p class="savebar__text" role="status">
+        @if (isNew()) {
+          <strong>New role</strong> · {{ granted() }} of {{ totalPermissions() }} permissions ticked
+        } @else {
+          <strong>{{ unsaved() }} unsaved {{ unsaved() === 1 ? 'change' : 'changes' }}</strong>
+          · {{ unsavedText() }}
+        }
+      </p>
+      <span class="flex-1"></span>
+      @if (isNew()) {
+        <button
+          mat-flat-button
+          type="button"
+          class="savebar__go"
+          [disabled]="saving()"
+          (click)="create()"
+        >
+          Create role
+        </button>
+      } @else {
+        <button mat-stroked-button type="button" class="savebar__discard" (click)="reset()">
+          Discard
+        </button>
+        <button
+          mat-flat-button
+          type="button"
+          class="savebar__go"
+          [disabled]="saving()"
+          (click)="review()"
+        >
+          Review & save
+        </button>
+      }
+    </div>
+  }
 }
