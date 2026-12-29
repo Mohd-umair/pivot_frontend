@@ -23,6 +23,7 @@ export type Permission =
   | 'transfers.approve'
   | 'manpower.view'
   | 'manpower.manage'
+  | 'manpower.team'
   | 'ppe.view'
   | 'ppe.issue'
   | 'ppe.settings'

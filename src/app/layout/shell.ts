@@ -44,11 +44,7 @@ import { Topbar } from './topbar';
           class="shell-sidenav"
           (transitionend)="fitContent()"
         >
-          <a
-            routerLink="/dashboard"
-            class="brand"
-            [class.brand--collapsed]="!isMobile() && collapsed()"
-          >
+          <a routerLink="/" class="brand" [class.brand--collapsed]="!isMobile() && collapsed()">
             <span class="brand__name">{{ !isMobile() && collapsed() ? 'P' : 'PIVOT' }}</span>
             @if (isMobile() || !collapsed()) {
               <span class="brand__tagline">Engineering &amp; General Contracting</span>
