@@ -56,6 +56,8 @@ export interface EmployeeRow {
   readonly full_name: string;
   readonly contract_type: ContractType;
   readonly status: EmployeeStatus;
+  /** Only in the list; the photo itself comes from `EmployeesGateway.photos()`. */
+  readonly has_photo?: boolean;
   readonly blood_group: string | null;
   readonly joining_date: string | null;
   readonly position: { readonly id: string; readonly title: string } | null;

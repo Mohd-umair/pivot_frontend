@@ -37,7 +37,7 @@ import { ChartView, boxId } from './chart-view';
 import { FindPersonDialog } from './find-person.dialog';
 import { OrgChartGateway, PHOTOS_AT_ONCE } from './org-chart.gateway';
 import { ChartImport, ChartMember, ChartPerson, OrgChart, WaitingPerson } from './org-chart.models';
-import { PersonPhoto } from './person-photo';
+import { PersonPhoto } from '../../shared/employee/person-photo';
 import { PlaceDialog, PlaceDialogData, PlaceResult } from './place.dialog';
 
 const MIN_ZOOM = 0.3;
