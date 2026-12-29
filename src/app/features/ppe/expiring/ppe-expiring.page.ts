@@ -39,7 +39,7 @@ const DAY_CHOICES = [7, 15, 30, 60, 90] as const;
 
 /**
  * Expiring PPE (/ppe/expiring, ppe.view): PPE workers hold that
- * has expired or expires soon, soonest first, by the worker's current
+ * has expired or expires soon, the latest given first, by the worker's current
  * project. The same rows as the daily PPE alert, all of them, with filters,
  * Excel, and Give PPE (opens Issue PPE with the worker chosen).
  */

@@ -1,11 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -78,7 +71,7 @@ import { CloneRoleData, CloneRoleDialog } from './clone-role.dialog';
               </tr>
             </thead>
             <tbody>
-              @for (r of sorted(); track r.id) {
+              @for (r of roles(); track r.id) {
                 <tr class="clickable" (click)="open(r)">
                   <td>
                     <span class="role-name">
@@ -178,19 +171,10 @@ export class RolesPage {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
+  /** In the order of the API: newest first. */
   protected readonly roles = signal<readonly Role[]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
-
-  /** System role first, then active, then by name. */
-  protected readonly sorted = computed(() =>
-    [...this.roles()].sort(
-      (a, b) =>
-        Number(b.is_system) - Number(a.is_system) ||
-        Number(b.is_active) - Number(a.is_active) ||
-        a.name.localeCompare(b.name),
-    ),
-  );
 
   constructor() {
     this.load();
