@@ -18,7 +18,13 @@ import { PersonPhoto } from '../../shared/employee/person-photo';
   host: { role: 'treeitem', '[attr.aria-expanded]': 'node().below ? open() : null' },
   template: `
     @let m = node().member;
-    <div class="box" [id]="id()" [class.away]="away()" [class.found]="view.found() === m.id">
+    <div
+      class="box"
+      [id]="id()"
+      [class.away]="away()"
+      [class.aside]="node().aside"
+      [class.found]="view.found() === m.id"
+    >
       <button
         type="button"
         class="person"

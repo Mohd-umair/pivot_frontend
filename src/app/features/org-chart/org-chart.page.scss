@@ -16,10 +16,19 @@
   margin: 0;
   font: 600 18px/24px var(--app-font);
 }
-.find {
-  flex: 0 1 260px;
+.find,
+.filter {
   --mat-form-field-container-height: 36px;
   --mat-form-field-container-vertical-padding: 6px;
+}
+.find {
+  flex: 0 1 220px;
+}
+.filter {
+  flex: 0 1 130px;
+}
+.filter.wide {
+  flex-basis: 190px;
 }
 
 .towers {

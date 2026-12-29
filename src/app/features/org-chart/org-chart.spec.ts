@@ -10,7 +10,15 @@ import { signedInWith } from '../../core/auth/auth.testing';
 import { ProjectContextService } from '../../core/project/project-context.service';
 import { ChartImportDialog } from './chart-import.dialog';
 import { ChartSetupPage } from './chart-setup.page';
-import { ChartNode, buildTree, countPeople, managersOf, teamOf } from './chart-tree';
+import {
+  ChartFilters,
+  ChartNode,
+  NO_CHART_FILTERS,
+  buildTree,
+  countPeople,
+  managersOf,
+  teamOf,
+} from './chart-tree';
 import { OrgChartGateway } from './org-chart.gateway';
 import { ChartMember, OrgChart, WaitingPerson } from './org-chart.models';
 import { OrgChartPage } from './org-chart.page';
@@ -105,6 +113,17 @@ describe('the tree of a chart', () => {
     expect(buildTree(chart, 't2')).toEqual([]);
   });
 
+  it('keeps the managers above those who match the filters, but does not count them', () => {
+    const filters = { ...NO_CHART_FILTERS, status: ['on_leave'] as const };
+    const [top] = buildTree(chart, null, filters);
+
+    expect(ids([top])).toEqual([['manager', [['engineer', [['foreman', ['hand']]]]]]]);
+    expect([top.aside, top.below, top.parts[0].people]).toEqual([true, 1, 1]);
+    const [hand] = top.children[0].children[0].children;
+    expect(hand.aside).toBe(false);
+    expect(buildTree(chart, null, { ...filters, contract: ['LABOUR'] })).toEqual([]);
+  });
+
   it('puts people without a team into one column', () => {
     const wide = {
       ...chart,
@@ -196,6 +215,53 @@ describe('OrgChartPage', () => {
     el.querySelector<HTMLElement>('#chart-box-engineer .fold')?.click();
     await fixture.whenStable();
     expect(el.querySelectorAll('app-chart-node')).toHaveLength(2);
+  });
+
+  it('filters the chart and the list, and never places somebody who is hidden', async () => {
+    const person = (id: string, over: object) => ({
+      ...chart.waiting[0],
+      person: { ...chart.waiting[0].person, id, full_name: `New ${id}`, ...over },
+    });
+    const waiting = [
+      person('a', { contract_type: 'LABOUR', position: { title: 'Charge hand' } }),
+      person('b', { position: null }),
+    ];
+    setup({ ...gateway, chart: () => of({ ...chart, waiting }) });
+    const { el, button, fixture } = await show(OrgChartPage);
+    const page = fixture.componentInstance as unknown as {
+      setFilters(f: Partial<ChartFilters>): void;
+      toggle(id: string): void;
+      positions(): readonly string[];
+      show(m: ChartMember): void;
+    };
+    expect(page.positions()).toEqual(['Charge hand', 'Foreman']);
+    expect(button('Clear filters')).toBeUndefined();
+
+    page.toggle('a');
+    page.toggle('b');
+    page.setFilters({ contract: ['LABOUR'] });
+    await fixture.whenStable();
+    expect(el.querySelector('.waiting h2')?.textContent).toContain('(1 of 2)');
+    expect(el.querySelector('.waiting ul')?.textContent).toContain('New a');
+    expect(button('Place (1)')).toBeDefined();
+    expect(el.querySelector('.canvas')?.textContent).toContain('matches the filters');
+
+    page.setFilters({ contract: [], status: ['on_leave'] });
+    await fixture.whenStable();
+    expect(el.querySelectorAll('app-chart-node')).toHaveLength(4);
+    expect(el.querySelectorAll('.box.aside')).toHaveLength(3);
+    expect(el.querySelector('.waiting ul')?.textContent).toContain('matches the filters');
+
+    button('Clear filters')?.click();
+    await fixture.whenStable();
+    expect(el.querySelectorAll('app-chart-node')).toHaveLength(6);
+
+    // Somebody the filters hide is shown when the user looks for them.
+    Element.prototype.scrollIntoView = () => undefined;
+    page.setFilters({ status: ['on_leave'] });
+    page.show(chart.members[4]);
+    await fixture.whenStable();
+    expect(el.querySelector('#chart-box-office.found')).not.toBeNull();
   });
 
   it('hides the list of people without a place, and shows it again', async () => {

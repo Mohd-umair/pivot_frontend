@@ -34,6 +34,14 @@
   background: light-dark(#e6e8eb, #34383d);
   color: var(--app-label);
 }
+/* Does not match the filters; stays for the line to somebody who does. */
+.box.aside {
+  border-style: dashed;
+  background: transparent;
+}
+.box.aside .person {
+  opacity: 0.6;
+}
 .box.found {
   outline: 3px solid var(--app-link);
   outline-offset: 2px;

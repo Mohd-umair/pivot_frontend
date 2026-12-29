@@ -19,6 +19,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { EMPTY, Subscription, catchError, concatMap, filter, from, of } from 'rxjs';
 
@@ -26,14 +27,28 @@ import { AuthService } from '../../core/auth/auth.service';
 import { HasPermissionDirective } from '../../core/auth/has-permission.directive';
 import { ProjectContextService } from '../../core/project/project-context.service';
 import { Project } from '../../core/project/project.models';
+import {
+  CONTRACT_LABELS,
+  ContractType,
+  EmployeeStatus,
+  STATUS_LABELS,
+} from '../../shared/employee/employee-status';
 import { apiErrorMessage } from '../../shared/http/api-error';
 import { HelpButton } from '../../shared/ui/help/help-button';
-import { matchesSearch } from '../../shared/ui/select-search.directive';
+import { SelectSearch, matchesSearch } from '../../shared/ui/select-search.directive';
 import { Toast } from '../../shared/ui/toast';
 import { projectLabel } from '../../shared/util/project-label';
 import { ChartImportDialog } from './chart-import.dialog';
 import { ChartNodeBox } from './chart-node';
-import { buildTree, countPeople, managersOf } from './chart-tree';
+import {
+  ChartFilters,
+  NO_CHART_FILTERS,
+  buildTree,
+  countPeople,
+  hasChartFilters,
+  managersOf,
+  matchesFilters,
+} from './chart-tree';
 import { ChartView, boxId } from './chart-view';
 import { FindPersonDialog } from './find-person.dialog';
 import { OrgChartGateway, PHOTOS_AT_ONCE } from './org-chart.gateway';
@@ -46,6 +61,10 @@ const MAX_ZOOM = 1.5;
 /** A new drawing starts no smaller than this, so that the names can be read. */
 const READABLE = 0.6;
 const SIDE_SPACE = 64;
+
+/** People who left are never on the chart. */
+const STATUSES: readonly EmployeeStatus[] = ['active', 'on_leave'];
+const CONTRACTS: readonly ContractType[] = ['LABOUR', 'STAFF'];
 
 /** The organisation chart of the project picked in the top bar (/org-chart, org-chart.chart.view). */
 @Component({
@@ -62,8 +81,10 @@ const SIDE_SPACE = 64;
     MatIconModule,
     MatInputModule,
     MatProgressBarModule,
+    MatSelectModule,
     MatTooltipModule,
     PersonPhoto,
+    SelectSearch,
   ],
   providers: [ChartView],
   templateUrl: './org-chart.page.html',
@@ -104,17 +125,42 @@ export class OrgChartPage {
     return !!id && this.auth.can('org-chart.chart.edit', id);
   });
 
+  // The filters count for the chart and for the list of people without a place.
+  protected readonly filters = signal(NO_CHART_FILTERS);
+  protected readonly filtering = computed(() => hasChartFilters(this.filters()));
+  protected readonly statuses = STATUSES;
+  protected readonly statusLabels = STATUS_LABELS;
+  protected readonly contracts = CONTRACTS;
+  protected readonly contractLabels = CONTRACT_LABELS;
+  /** Only positions that somebody here has. */
+  protected readonly positions = computed(() => {
+    const chart = this.chart();
+    const titles = [...(chart?.members ?? []), ...(chart?.waiting ?? [])].map(
+      (x) => x.person.position?.title,
+    );
+    return [...new Set(titles.filter((t) => t !== undefined))].sort((a, b) => a.localeCompare(b));
+  });
+
   protected readonly tree = computed(() => {
     const chart = this.chart();
-    return chart ? buildTree(chart, this.tower()) : [];
+    return chart ? buildTree(chart, this.tower(), this.filters()) : [];
   });
-  private readonly counts = computed(() => countPeople(this.chart()?.members ?? []));
+  private readonly everybody = computed(() => countPeople(this.chart()?.members ?? []));
+  private readonly counts = computed(() =>
+    countPeople(
+      (this.chart()?.members ?? []).filter((m) => matchesFilters(m.person, this.filters())),
+    ),
+  );
+  /** There are people here, but the filters hide all of them. */
+  protected readonly allHidden = computed(
+    () => this.tree().length === 0 && this.everybody().has(this.tower()),
+  );
   /** The buttons above the chart: the whole project, then each tower with people or still in use. */
   protected readonly towers = computed(() => {
     const none = { people: 0, onLeave: 0 };
     const towers = (this.chart()?.towers ?? [])
       .map((t) => ({ ...t, ...(this.counts().get(t.id) ?? none) }))
-      .filter((t) => t.is_active || t.people > 0);
+      .filter((t) => t.is_active || this.everybody().has(t.id));
     const all = { id: null, name: towers.length > 0 ? 'All towers' : 'Whole project' };
     return [{ ...all, ...(this.counts().get(null) ?? none) }, ...towers];
   });
@@ -125,7 +171,14 @@ export class OrgChartPage {
       .filter((m) => matchesSearch(`${m.person.full_name} ${m.person.employee_no}`, text))
       .slice(0, 20);
   });
-  protected readonly waiting = computed(() => this.chart()?.waiting ?? []);
+  protected readonly waiting = computed(() =>
+    (this.chart()?.waiting ?? []).filter((w) => matchesFilters(w.person, this.filters())),
+  );
+  /** "99", or "12 of 99" with filters. */
+  protected readonly waitingCount = computed(() => {
+    const all = this.chart()?.waiting.length ?? 0;
+    return this.filtering() ? `${this.waiting().length} of ${all}` : `${all}`;
+  });
 
   private readonly canvas = viewChild<ElementRef<HTMLElement>>('canvas');
   private readonly drawing = viewChild<ElementRef<HTMLElement>>('drawing');
@@ -136,6 +189,7 @@ export class OrgChartPage {
       .subscribe(() => {
         this.chart.set(null);
         this.tower.set(null);
+        this.filters.set(NO_CHART_FILTERS);
         this.search.set('');
         this.selected.set(new Set());
         this.view.closed.set(new Set());
@@ -156,6 +210,20 @@ export class OrgChartPage {
   protected pickTower(id: string | null): void {
     this.tower.set(id);
     this.afterDrawing(() => this.fit(READABLE));
+  }
+
+  protected setFilters(change: Partial<ChartFilters>): void {
+    this.filters.update((f) => ({ ...f, ...change }));
+    // Nobody who is hidden now may be placed with the others.
+    const listed = new Set(this.waiting().map((w) => w.person.id));
+    this.selected.update((ids) => new Set([...ids].filter((id) => listed.has(id))));
+    // A closed team would hide people who match.
+    this.view.closed.set(new Set());
+    this.afterDrawing(() => this.fit(READABLE));
+  }
+
+  protected clearFilters(): void {
+    this.setFilters(NO_CHART_FILTERS);
   }
 
   // --- moving around ---
@@ -228,6 +296,7 @@ export class OrgChartPage {
     if (!chart) return;
     this.search.set('');
     if (this.tower() && this.tower() !== member.tower) this.tower.set(null);
+    if (!matchesFilters(member.person, this.filters())) this.filters.set(NO_CHART_FILTERS);
     const above = managersOf(chart.members, member.id).map((m) => m.id);
     this.view.closed.update((ids) => new Set([...ids].filter((id) => !above.includes(id))));
     if (this.zoom() < 0.8) this.zoom.set(0.8);

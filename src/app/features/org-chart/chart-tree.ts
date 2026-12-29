@@ -1,10 +1,35 @@
-import { ChartMember, OrgChart, SectionColour } from './org-chart.models';
+import { ContractType, EmployeeStatus } from '../../shared/employee/employee-status';
+import { ChartMember, ChartPerson, OrgChart, SectionColour } from './org-chart.models';
+
+/** What the user picked above the chart; an empty list = everybody. */
+export interface ChartFilters {
+  /** Titles, as the boxes show them. */
+  readonly position: readonly string[];
+  readonly status: readonly EmployeeStatus[];
+  readonly contract: readonly ContractType[];
+}
+
+export const NO_CHART_FILTERS: ChartFilters = { position: [], status: [], contract: [] };
+
+export function hasChartFilters(f: ChartFilters): boolean {
+  return f.position.length + f.status.length + f.contract.length > 0;
+}
+
+export function matchesFilters(p: ChartPerson, f: ChartFilters): boolean {
+  return (
+    (!f.position.length || f.position.includes(p.position?.title ?? '')) &&
+    (!f.status.length || f.status.includes(p.status)) &&
+    (!f.contract.length || f.contract.includes(p.contract_type))
+  );
+}
 
 /** A person with the team under them, ready to draw. */
 export interface ChartNode {
   readonly member: ChartMember;
   readonly children: readonly ChartNode[];
-  /** How many people are under this one, however deep. */
+  /** Does not match the filters: here only because somebody below does. */
+  readonly aside: boolean;
+  /** How many people are under this one, however deep; with filters only those who match. */
   readonly below: number;
   /** Levels below: 0 for somebody without a team. */
   readonly depth: number;
@@ -27,16 +52,23 @@ export interface ChartPart {
 const COLUMN_DEPTH = 2;
 
 /**
- * The chart as trees, one for each person at the top. With a tower: only its
- * people, and the managers above them so that the lines stay whole.
+ * The chart as trees, one for each person at the top. With a tower or filters:
+ * only those people, and the managers above them so that the lines stay whole.
  */
-export function buildTree(chart: OrgChart, tower: string | null): readonly ChartNode[] {
+export function buildTree(
+  chart: OrgChart,
+  tower: string | null,
+  filters: ChartFilters = NO_CHART_FILTERS,
+): readonly ChartNode[] {
   const byId = new Map(chart.members.map((m) => [m.id, m]));
-  const shown = tower ? withManagers(chart.members, byId, tower) : null;
+  const wanted = chart.members.filter(
+    (m) => (!tower || m.tower === tower) && matchesFilters(m.person, filters),
+  );
+  const shown = withManagers(wanted, byId);
 
   const teams = new Map<string | null, ChartMember[]>();
   for (const m of chart.members) {
-    if (shown && !shown.has(m.id)) continue;
+    if (!shown.has(m.id)) continue;
     teams.set(m.reports_to, [...(teams.get(m.reports_to) ?? []), m]);
   }
 
@@ -47,7 +79,8 @@ export function buildTree(chart: OrgChart, tower: string | null): readonly Chart
     return {
       member,
       children,
-      below: children.reduce((sum, c) => sum + 1 + c.below, 0),
+      aside: !matchesFilters(member.person, filters),
+      below: countOf(children),
       depth,
       column,
       parts: partsOf(member, children, column, chart, tower !== null),
@@ -96,12 +129,11 @@ export function teamOf(members: readonly ChartMember[], id: string): ReadonlySet
 }
 
 function withManagers(
-  members: readonly ChartMember[],
+  wanted: readonly ChartMember[],
   byId: ReadonlyMap<string, ChartMember>,
-  tower: string,
 ): ReadonlySet<string> {
   const shown = new Set<string>();
-  for (const m of members.filter((x) => x.tower === tower)) {
+  for (const m of wanted) {
     let up: ChartMember | undefined = m;
     while (up && !shown.has(up.id)) {
       shown.add(up.id);
@@ -109,6 +141,11 @@ function withManagers(
     }
   }
   return shown;
+}
+
+/** These people and everybody under them, without those who do not match the filters. */
+function countOf(nodes: readonly ChartNode[]): number {
+  return nodes.reduce((sum, n) => sum + (n.aside ? 0 : 1) + n.below, 0);
 }
 
 /** Big teams first, then by name. */
@@ -151,7 +188,7 @@ function partsOf(
         key,
         title,
         tone,
-        people: nodes.reduce((sum, n) => sum + 1 + n.below, 0),
+        people: countOf(nodes),
         columns: column ? [nodes] : [...teams.map((n) => [n]), ...(alone.length ? [alone] : [])],
       },
     ];

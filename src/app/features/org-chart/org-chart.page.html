@@ -2,6 +2,51 @@
   <h1>Organisation chart</h1>
   <app-help-button />
   @if (chart()) {
+    <mat-form-field class="filter wide" subscriptSizing="dynamic">
+      <mat-select
+        multiple
+        placeholder="Position"
+        aria-label="Position"
+        [value]="filters().position"
+        (valueChange)="setFilters({ position: $event })"
+      >
+        @for (x of positions(); track x) {
+          <mat-option [value]="x">{{ x }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field class="filter" subscriptSizing="dynamic">
+      <mat-select
+        multiple
+        placeholder="Status"
+        aria-label="Status"
+        [value]="filters().status"
+        (valueChange)="setFilters({ status: $event })"
+      >
+        @for (x of statuses; track x) {
+          <mat-option [value]="x">{{ statusLabels[x] }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field class="filter" subscriptSizing="dynamic">
+      <mat-select
+        multiple
+        placeholder="Contract"
+        aria-label="Contract"
+        [value]="filters().contract"
+        (valueChange)="setFilters({ contract: $event })"
+      >
+        @for (x of contracts; track x) {
+          <mat-option [value]="x">{{ contractLabels[x] }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    @if (filtering()) {
+      <button mat-button type="button" (click)="clearFilters()">
+        <mat-icon>filter_alt_off</mat-icon>
+        Clear filters
+      </button>
+    }
     <span class="flex-1"></span>
     <mat-form-field class="find" subscriptSizing="dynamic">
       <mat-icon matPrefix aria-hidden="true">search</mat-icon>
@@ -33,7 +78,7 @@
         (click)="listOpen.set(!listOpen())"
       >
         <mat-icon>{{ listOpen() ? 'right_panel_close' : 'right_panel_open' }}</mat-icon>
-        Not placed yet ({{ waiting().length }})
+        Not placed yet ({{ waitingCount() }})
       </button>
     }
     <button
@@ -124,6 +169,8 @@
                 <app-chart-node [node]="root" />
               }
             </div>
+          } @else if (allHidden()) {
+            <p class="empty">Nobody on the chart matches the filters.</p>
           } @else if (tower()) {
             <p class="empty">Nobody is in this tower yet.</p>
           } @else {
@@ -140,7 +187,7 @@
       @if (canEdit() && listOpen()) {
         <section class="panel panel--flush waiting" aria-label="Not placed yet">
           <div class="waiting-head">
-            <h2>Not placed yet ({{ waiting().length }})</h2>
+            <h2>Not placed yet ({{ waitingCount() }})</h2>
             <p>On this project, but nobody has chosen who they work under.</p>
           </div>
           <ul>
@@ -175,7 +222,11 @@
                 </button>
               </li>
             } @empty {
-              <li class="empty">Everybody has a place.</li>
+              <li class="empty">
+                {{
+                  c.waiting.length ? 'Nobody here matches the filters.' : 'Everybody has a place.'
+                }}
+              </li>
             }
           </ul>
           <div class="waiting-foot">
