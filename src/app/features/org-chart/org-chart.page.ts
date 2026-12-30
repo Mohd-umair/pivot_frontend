@@ -7,6 +7,7 @@ import {
   afterNextRender,
   afterRenderEffect,
   computed,
+  effect,
   inject,
   signal,
   viewChild,
@@ -73,6 +74,8 @@ const MAX_ZOOM = 1.5;
 const READABLE = 0.6;
 const SIDE_SPACE = 64;
 
+/** Width of the ruler in the drawing, in the drawing's own pixels (as in the stylesheet). */
+const RULER = 100;
 /** The mouse must move this far with the button down before a box counts as dragged. */
 const DRAG_START = 6;
 /** Near the edge of the chart a drag moves the chart along. */
@@ -220,6 +223,7 @@ export class OrgChartPage {
 
   private readonly canvas = viewChild<ElementRef<HTMLElement>>('canvas');
   private readonly drawing = viewChild<ElementRef<HTMLElement>>('drawing');
+  private readonly ruler = viewChild<ElementRef<HTMLElement>>('ruler');
 
   protected readonly name = boxName;
   /** What follows the mouse while something is dragged. */
@@ -241,6 +245,15 @@ export class OrgChartPage {
         this.resized();
         this.links.set(this.measureLinks(this.zoom()));
       },
+    });
+    // The chart stands in the middle of its space, so its boxes move whenever that space
+    // changes: the window, the list beside it, a scrollbar, a font that arrives late.
+    effect((done) => {
+      const watched = [this.canvas(), this.drawing()].flatMap((e) => e?.nativeElement ?? []);
+      if (watched.length === 0 || typeof ResizeObserver === 'undefined') return;
+      const watcher = new ResizeObserver(() => this.resized.update((n) => n + 1));
+      watched.forEach((element) => watcher.observe(element));
+      done(() => watcher.disconnect());
     });
     toObservable(this.projectId)
       .pipe(takeUntilDestroyed())
@@ -489,16 +502,19 @@ export class OrgChartPage {
     if (!drawing) return [];
     const wanted = (this.chart()?.members ?? []).filter((m) => m.coordinates_with);
     if (wanted.length === 0) return [];
-    const origin = drawing.getBoundingClientRect();
+    // The drawing is zoomed as a whole and its lines are drawn in its own size. How much a
+    // browser has scaled what it reports is read off the ruler, not taken from the zoom:
+    // browsers differ in what they report for a zoomed part of the page.
+    const origin = (this.ruler()?.nativeElement ?? drawing).getBoundingClientRect();
+    const scale = this.ruler() && origin.width > 0 ? origin.width / RULER : zoom;
     const boxes = new Map(
       Array.from(drawing.querySelectorAll('.box'), (box) => {
         const r = box.getBoundingClientRect();
-        // The drawing is zoomed as a whole; its lines are drawn in its own size.
         const edges = {
-          left: (r.left - origin.left) / zoom,
-          right: (r.right - origin.left) / zoom,
-          top: (r.top - origin.top) / zoom,
-          bottom: (r.bottom - origin.top) / zoom,
+          left: (r.left - origin.left) / scale,
+          right: (r.right - origin.left) / scale,
+          top: (r.top - origin.top) / scale,
+          bottom: (r.bottom - origin.top) / scale,
         };
         return [box.id, edges] as const;
       }),
