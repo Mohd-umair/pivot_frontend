@@ -7,6 +7,7 @@ import { Project } from '../../core/project/project.models';
 import {
   ChartImport,
   ChartPerson,
+  ChartPosition,
   ChartSetup,
   Designation,
   OrgChart,
@@ -30,8 +31,13 @@ export abstract class OrgChartGateway {
   /** People of other projects who can be added to this chart too. */
   abstract findPeople(project: string, search: string): Observable<readonly ChartPerson[]>;
   abstract place(payload: PlacePayload): Observable<void>;
-  /** A vacant post: adds one when id is null. */
+  /** The designations a post can have. */
+  abstract positions(): Observable<readonly ChartPosition[]>;
+  /** A vacant post: adds one (or `count` of the same) when id is null. */
   abstract savePost(id: string | null, payload: PostPayload): Observable<void>;
+  /** The person leaves the post; the post stays, vacant. */
+  abstract vacate(member: string): Observable<void>;
+  /** The post goes off the chart, with whoever is in it. */
   abstract remove(member: string): Observable<void>;
   /** The people of the project with their managers, as the upload reads them. */
   abstract list(project: string): Observable<Blob>;
@@ -83,6 +89,16 @@ export class HttpOrgChartGateway extends OrgChartGateway {
       ? this.http.put<unknown>(this.one('posts', id), payload)
       : this.http.post<unknown>(this.to('posts'), payload);
     return request.pipe(map(() => undefined));
+  }
+
+  positions(): Observable<readonly ChartPosition[]> {
+    return this.get('positions');
+  }
+
+  vacate(member: string): Observable<void> {
+    return this.http
+      .delete<unknown>(`${this.one('members', member)}/person`)
+      .pipe(map(() => undefined));
   }
 
   remove(member: string): Observable<void> {

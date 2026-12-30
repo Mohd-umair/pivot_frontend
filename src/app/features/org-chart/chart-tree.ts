@@ -1,5 +1,12 @@
 import { ContractType, EmployeeStatus } from '../../shared/employee/employee-status';
-import { ChartMember, ChartPerson, OrgChart, SectionColour, boxName } from './org-chart.models';
+import {
+  ChartMember,
+  ChartPerson,
+  OrgChart,
+  SectionColour,
+  WaitingPerson,
+  boxName,
+} from './org-chart.models';
 
 /** What the user picked above the chart; an empty list = everybody. */
 export interface ChartFilters {
@@ -147,6 +154,62 @@ export function countPeople(
     }
   }
   return counts;
+}
+
+/** One position, and how its posts stand. */
+export interface PostCount {
+  readonly title: string;
+  /** Posts of this position on the chart. */
+  readonly posts: number;
+  readonly filled: number;
+  readonly vacant: number;
+  /** People of the project with this position who have no post yet. */
+  readonly waiting: number;
+  /** Vacant posts that nobody who waits here can take. */
+  readonly toFind: number;
+}
+
+/** A post without a position and without a name of its own. */
+export const NO_POSITION = 'No position';
+
+/** The position a box counts under: that of the post, whoever is in it. */
+export function positionOf(
+  box: Pick<ChartMember, 'person' | 'post' | 'post_name' | 'position'>,
+): string {
+  return (
+    box.position?.title ?? box.post_name ?? box.person?.position?.title ?? box.post ?? NO_POSITION
+  );
+}
+
+/**
+ * The posts of a chart by position: how many there are, how many are filled
+ * and vacant, and how many people of the project with that position still wait
+ * for a post. The positions with the most vacant posts come first.
+ */
+export function countPosts(
+  members: readonly ChartMember[],
+  waiting: readonly Pick<WaitingPerson, 'person'>[],
+): readonly PostCount[] {
+  const counts = new Map<string, { posts: number; filled: number; waiting: number }>();
+  const at = (title: string) => {
+    const c = counts.get(title) ?? { posts: 0, filled: 0, waiting: 0 };
+    counts.set(title, c);
+    return c;
+  };
+  for (const m of members) {
+    const c = at(positionOf(m));
+    c.posts++;
+    if (m.person) c.filled++;
+  }
+  for (const w of waiting) {
+    if (w.person) at(w.person.position?.title ?? NO_POSITION).waiting++;
+  }
+  return [...counts]
+    .map(([title, c]) => {
+      const vacant = c.posts - c.filled;
+      return { title, ...c, vacant, toFind: Math.max(0, vacant - c.waiting) };
+    })
+    .sort((a, b) => b.vacant - a.vacant || a.title.localeCompare(b.title));
 }
 
 /** Where a box stands on the drawing. */

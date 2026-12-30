@@ -68,6 +68,7 @@ import {
 } from './org-chart.models';
 import { PersonPhoto } from '../../shared/employee/person-photo';
 import { PlaceDialog, PlaceDialogData, PlaceResult } from './place.dialog';
+import { PostsDialog, PostsDialogData } from './posts.dialog';
 
 const MIN_ZOOM = 0.3;
 const MAX_ZOOM = 1.5;
@@ -564,7 +565,11 @@ export class OrgChartPage {
   }
 
   protected addPost(): void {
-    this.openPlace({ people: [], member: null, post: { id: null, title: '' } });
+    this.openPlace({
+      people: [],
+      member: null,
+      post: { id: null, post: null, post_name: null, position: null, was: null },
+    });
   }
 
   protected toggle(id: string): void {
@@ -584,7 +589,7 @@ export class OrgChartPage {
     return {
       people: waiting.person ? [waiting.person] : [],
       member: null,
-      ...(waiting.person ? {} : { post: { id: waiting.id, title: waiting.post ?? '' } }),
+      ...(waiting.person ? {} : { post: waiting }),
       ...(waiting.was_under ? { before: waiting } : {}),
     };
   }
@@ -602,6 +607,15 @@ export class OrgChartPage {
       .afterClosed()
       .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
       .subscribe((person) => this.openPlace({ people: [person], member: null }));
+  }
+
+  /** How many posts each position has, filled and vacant. */
+  protected openPosts(): void {
+    const chart = this.chart();
+    if (!chart) return;
+    this.dialog.open<PostsDialog, PostsDialogData>(PostsDialog, {
+      data: { chart, tower: this.tower(), canEdit: this.canEdit() },
+    });
   }
 
   protected upload(): void {
@@ -638,7 +652,11 @@ export class OrgChartPage {
             ? `${names} saved.`
             : done === 'filled'
               ? 'The post is not vacant any more.'
-              : `${names} taken off the chart.`,
+              : done === 'emptied'
+                ? `${names} is out of the post. The post is vacant now.`
+                : what.people.length === 0
+                  ? 'The vacant post is removed from the chart.'
+                  : `The post of ${names} is removed from the chart.`,
         );
         this.selected.set(new Set());
         this.load();

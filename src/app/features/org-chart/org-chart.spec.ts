@@ -16,6 +16,7 @@ import {
   NO_CHART_FILTERS,
   buildTree,
   countPeople,
+  countPosts,
   linkEnds,
   linkPath,
   managersOf,
@@ -27,6 +28,7 @@ import { OrgChartGateway } from './org-chart.gateway';
 import { ChartMember, ChartPerson, OrgChart, WaitingPerson } from './org-chart.models';
 import { OrgChartPage } from './org-chart.page';
 import { PlaceDialog, PlaceDialogData } from './place.dialog';
+import { PostsDialog, PostsDialogData } from './posts.dialog';
 
 const project = {
   id: 'p1',
@@ -51,6 +53,9 @@ function member(id: string, reports_to: string | null, over: Partial<ChartMember
       has_photo: true,
     },
     post: null,
+    post_name: null,
+    position: null,
+    was: null,
     reports_to,
     leads_with: null,
     coordinates_with: null,
@@ -87,6 +92,9 @@ const chart: OrgChart = {
     {
       id: null,
       post: null,
+      post_name: null,
+      position: null,
+      was: null,
       person: { ...member('new', null).person },
       team: 0,
       was_under: null,
@@ -214,6 +222,30 @@ describe('the tree of a chart', () => {
     expect(countPeople(open.members).get('t1')).toEqual({ people: 3, onLeave: 1, vacant: 1 });
     const filters = { ...NO_CHART_FILTERS, status: ['active'] as const };
     expect(JSON.stringify(ids(buildTree(open, null, filters)))).not.toContain('vp');
+  });
+
+  it('counts the posts by position: filled, vacant, and who still waits for one', () => {
+    const fitter = { id: 'pos-f', title: 'Fitter' };
+    const members = [
+      ...chart.members, // six posts of people whose position is Foreman
+      vacantPost('v1', 'engineer', { position: { id: 'pos-1', title: 'Foreman' } }),
+      vacantPost('v2', 'engineer', { position: fitter, tower: 't1' }),
+      vacantPost('v3', 'engineer', { position: fitter, post_name: 'Fitter Tower 1' }),
+      vacantPost('v4', 'engineer', { post_name: 'Planner' }),
+      // A post counts under its own position, whoever is in it.
+      member('acting', 'engineer', { position: fitter }),
+    ];
+
+    // The newcomer of the chart is a foreman, so the vacant foreman post needs nobody from outside.
+    expect(countPosts(members, chart.waiting)).toEqual([
+      { title: 'Fitter', posts: 3, filled: 1, vacant: 2, waiting: 0, toFind: 2 },
+      { title: 'Foreman', posts: 7, filled: 6, vacant: 1, waiting: 1, toFind: 0 },
+      { title: 'Planner', posts: 1, filled: 0, vacant: 1, waiting: 0, toFind: 1 },
+    ]);
+    // Somebody who waits with a position that has no post is listed too.
+    expect(countPosts([], chart.waiting)).toEqual([
+      { title: 'Foreman', posts: 0, filled: 0, vacant: 0, waiting: 1, toFind: 0 },
+    ]);
   });
 
   it('runs the dashed line between the boxes, from side to side', () => {
@@ -393,6 +425,20 @@ describe('OrgChartPage', () => {
     const members = [
       ...chart.members,
       vacantPost('vp', 'engineer', { tower: 't1' }),
+      vacantPost('gone', 'engineer', {
+        tower: 't1',
+        was: 'Person old',
+        post: 'Foreman Tower 1',
+        post_name: 'Foreman Tower 1',
+        position: { id: 'pos-f', title: 'Foreman' },
+      }),
+      // A name that only repeats the position is not shown twice.
+      vacantPost('same', 'engineer', {
+        tower: 't1',
+        post: 'Fitter',
+        post_name: 'fitter',
+        position: { id: 'pos-x', title: 'Fitter' },
+      }),
       member('deputy', null, { leads_with: 'manager' }),
       member('qa', 'manager', { coordinates_with: 'hand' }),
     ];
@@ -404,8 +450,12 @@ describe('OrgChartPage', () => {
     expect(post?.classList.contains('vacant')).toBe(true);
     expect(post?.textContent).toContain('Post vp');
     expect(post?.textContent).toContain('Vacant');
+    // The post of somebody who left stays, and says whose it was.
+    expect(el.querySelector('#chart-box-gone')?.textContent).toContain('Was Person old');
+    expect(el.querySelector('#chart-box-gone .title')?.textContent).toBe('Foreman');
+    expect(el.querySelectorAll('#chart-box-same .title')).toHaveLength(0);
     expect(el.querySelector('.towers')?.textContent).toContain('8 people');
-    expect(el.querySelector('.towers')?.textContent).toContain('1 vacant');
+    expect(el.querySelector('.towers')?.textContent).toContain('3 vacant');
     // The two heads of the project stand in one row; the team is under both.
     expect(el.querySelectorAll('.heads.joint > .box')).toHaveLength(2);
     expect(el.querySelectorAll('.drawing > app-chart-node')).toHaveLength(1);
@@ -416,7 +466,16 @@ describe('OrgChartPage', () => {
     );
     expect(row?.textContent).toContain('Vacant post');
     expect(row?.querySelector('mat-checkbox')).toBeNull();
-    expect(button('Add vacant post')).toBeDefined();
+    expect(button('Add posts')).toBeDefined();
+
+    // The list of posts opens from the top of the page, for the tower that is chosen.
+    const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({} as never);
+    button('Posts')?.click();
+    expect(open).toHaveBeenCalledWith(
+      PostsDialog,
+      expect.objectContaining({ data: expect.objectContaining({ tower: null, canEdit: true }) }),
+    );
+    open.mockRestore();
 
     // No line to a box that is not on the screen.
     el.querySelector<HTMLElement>('#chart-box-foreman .fold')?.click();
@@ -634,8 +693,12 @@ describe('PlaceDialog', () => {
     section(): string;
     leadsWith: WritableSignal<string>;
     coordinatesWith: WritableSignal<string>;
-    postTitle: WritableSignal<string>;
+    position: WritableSignal<string>;
+    postName: WritableSignal<string>;
+    count: WritableSignal<number>;
     holder: WritableSignal<string>;
+    saving: WritableSignal<boolean>;
+    candidates(): readonly ChartPerson[];
   }
 
   it('gives a new person the tower of their manager', async () => {
@@ -692,7 +755,8 @@ describe('PlaceDialog', () => {
     expect(el.textContent).toContain('Person office');
     expect(el.textContent).not.toContain('Leads together with');
     expect(button('Save')).toBeUndefined();
-    expect(button('Take off the chart')).toBeUndefined();
+    expect(button('Empty the post')).toBeUndefined();
+    expect(button('Remove the post')).toBeUndefined();
     expect(el.textContent).not.toContain('Open profile');
   });
 
@@ -744,55 +808,164 @@ describe('PlaceDialog', () => {
     expect(inside.manager()).toBe('engineer');
   });
 
-  it('adds a vacant post, changes one, gives it to somebody, and removes it', async () => {
+  it('adds posts of a position, several at once, and gives one to somebody', async () => {
     const savePost = vi.fn(() => of(undefined));
     const place = vi.fn(() => of(undefined));
-    const added = setup(
-      { savePost },
-      { data: data({ people: [], post: { id: null, title: '' } }) },
-    );
+    const positions = () =>
+      of([
+        { id: 'pos-e', title: 'Site Engineer' },
+        { id: 'pos-f', title: 'Foreman' },
+      ]);
+    const empty = { id: null, post: null, post_name: null, position: null, was: null };
+    const added = setup({ savePost, positions }, { data: data({ people: [], post: empty }) });
     let dialog = await show(PlaceDialog);
     let inside = dialog.fixture.componentInstance as unknown as Inside;
-    expect(dialog.el.textContent).toContain('Add a vacant post');
+    expect(dialog.el.textContent).toContain('Add posts');
+    expect(dialog.el.textContent).toContain('How many posts');
     expect(dialog.el.textContent).not.toContain('Give the post to');
     expect(dialog.button('Remove the post')).toBeUndefined();
 
     inside.setManager('engineer');
     await dialog.fixture.whenStable();
-    expect(dialog.button('Save')?.disabled).toBe(true); // no name yet
-    inside.postTitle.set(' Site Engineer ');
+    expect(dialog.button('Save')?.disabled).toBe(true); // no position and no name yet
+    inside.position.set('pos-e');
+    inside.count.set(51);
+    await dialog.fixture.whenStable();
+    expect(dialog.button('Save')?.disabled).toBe(true); // too many at once
+    inside.count.set(3);
     await dialog.fixture.whenStable();
     dialog.button('Save')?.click();
     expect(savePost).toHaveBeenCalledWith(
       null,
-      expect.objectContaining({ title: 'Site Engineer', reports_to: 'engineer', tower: 't1' }),
+      expect.objectContaining({
+        position: 'pos-e',
+        title: null,
+        count: 3,
+        reports_to: 'engineer',
+        tower: 't1',
+      }),
     );
     expect(added.close).toHaveBeenCalledWith('saved');
 
-    // A post on the chart: somebody from Not placed yet takes it.
+    // A post on the chart: somebody from Not placed yet takes it, those of its position first.
     TestBed.resetTestingModule();
-    const post = vacantPost('vp', 'engineer', { tower: 't1' });
+    const post = vacantPost('vp', 'engineer', {
+      tower: 't1',
+      position: { id: 'pos-f', title: 'Foreman' },
+      was: 'Person old',
+    });
+    const other = { ...newcomer, id: 'e-aaa', full_name: 'Aaa', position: { title: 'Mason' } };
+    const waiting = [{ ...chart.waiting[0], person: other }, ...chart.waiting];
     const taken = setup(
-      { savePost, place },
+      { savePost, place, positions },
       {
         data: data({
           people: [],
           member: post,
-          chart: { ...chart, members: [...chart.members, post] },
+          chart: { ...chart, members: [...chart.members, post], waiting },
         }),
       },
     );
     dialog = await show(PlaceDialog);
     inside = dialog.fixture.componentInstance as unknown as Inside;
     expect(dialog.el.textContent).toContain('Give the post to');
+    expect(dialog.el.textContent).toContain('Person old was in this post');
+    expect(dialog.el.textContent).not.toContain('How many posts');
+    expect(inside.candidates().map((p) => p.id)).toEqual(['e-new', 'e-aaa']);
     expect(dialog.button('Remove the post')).toBeDefined();
-    expect(dialog.button('Take off the chart')).toBeUndefined();
+    expect(dialog.button('Empty the post')).toBeUndefined();
+
+    // Its own name can be changed; nothing is counted for a post that is there already.
+    inside.postName.set(' Foreman Tower 1 ');
+    await dialog.fixture.whenStable();
+    dialog.button('Save')?.click();
+    expect(savePost).toHaveBeenLastCalledWith(
+      'vp',
+      expect.not.objectContaining({ count: expect.anything() }),
+    );
+    expect(savePost).toHaveBeenLastCalledWith(
+      'vp',
+      expect.objectContaining({ position: 'pos-f', title: 'Foreman Tower 1' }),
+    );
+
+    inside.saving.set(false); // the popup of the test stays open after a save
     inside.holder.set('e-new');
+    await dialog.fixture.whenStable();
     dialog.button('Save')?.click();
     expect(place).toHaveBeenCalledWith(
       expect.objectContaining({ people: ['e-new'], post: 'vp', reports_to: 'engineer' }),
     );
     expect(taken.close).toHaveBeenCalledWith('filled');
+  });
+
+  it('empties a post and leaves it on the chart, or removes the post', async () => {
+    const vacate = vi.fn(() => of(undefined));
+    const remove = vi.fn(() => of(undefined));
+    const m = member('foreman', 'engineer', { position: { id: 'pos-s', title: 'Supervisor' } });
+    const done = setup({ vacate, remove }, { data: data({ people: [m.person], member: m }) });
+    const { el, button, fixture } = await show(PlaceDialog);
+    // The popup has a MatDialog of its own, because it imports the module.
+    const open = vi
+      .spyOn(fixture.debugElement.injector.get(MatDialog), 'open')
+      .mockReturnValue({ afterClosed: () => of(true) } as never);
+    const asked = () => (open.mock.lastCall?.[1] as { data: { message: string } }).data.message;
+
+    // The post is of another position than the person in it.
+    expect(el.textContent).toContain('Holds the post Supervisor.');
+
+    button('Empty the post')?.click();
+    expect(asked()).toContain('The post stays on the chart as a vacant post');
+    expect(asked()).toContain('the 1 under it stay where they are');
+    expect(vacate).toHaveBeenCalledWith('foreman');
+    expect(done.close).toHaveBeenLastCalledWith('emptied');
+
+    button('Remove the post')?.click();
+    expect(asked()).toContain('The 1 under them wait in Not placed yet');
+    expect(remove).toHaveBeenCalledWith('foreman');
+    expect(done.close).toHaveBeenLastCalledWith('removed');
+  });
+});
+
+describe('PostsDialog', () => {
+  const fitter = { id: 'pos-f', title: 'Fitter' };
+  const members = [
+    ...chart.members,
+    vacantPost('v1', 'engineer', { position: fitter, tower: 't1' }),
+    vacantPost('v2', 'manager', { position: fitter }),
+  ];
+  const data = (over: Partial<PostsDialogData> = {}): PostsDialogData => ({
+    chart: { ...chart, members },
+    tower: null,
+    canEdit: true,
+    ...over,
+  });
+  const cells = (el: HTMLElement) =>
+    [...el.querySelectorAll('tbody tr')].map((tr) =>
+      [...tr.querySelectorAll('td')].map((td) => td.textContent?.trim()),
+    );
+
+  it('lists the posts by position, with those who wait and what is still to find', async () => {
+    setup({}, { data: data() });
+    const { el } = await show(PostsDialog);
+
+    expect(el.querySelector('.sum')?.textContent?.replace(/\s+/g, ' ')).toContain(
+      '8 posts on the chart: 6 filled, 2 vacant.',
+    );
+    expect(cells(el)).toEqual([
+      ['Fitter', '2', '0', '2', '0', '2'],
+      ['Foreman', '6', '6', '0', '1', '0'],
+    ]);
+  });
+
+  it('starts with the tower of the page, and tells a viewer nothing about who waits', async () => {
+    setup({}, { data: data({ tower: 't1', canEdit: false }) });
+    const { el } = await show(PostsDialog);
+
+    expect(cells(el)).toEqual([
+      ['Fitter', '1', '0', '1'],
+      ['Foreman', '3', '3', '0'],
+    ]);
+    expect(el.textContent).not.toContain('To find');
   });
 });
 

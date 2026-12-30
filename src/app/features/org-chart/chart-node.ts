@@ -78,6 +78,12 @@ import { ChartMember, ChartPerson, boxName } from './org-chart.models';
             <span class="seat" aria-hidden="true"><mat-icon>person_outline</mat-icon></span>
             <span class="text">
               <span class="name">{{ m.post }}</span>
+              @if (ownName(m); as position) {
+                <span class="title">{{ position }}</span>
+              }
+              @if (m.was; as name) {
+                <span class="title">Was {{ name }}</span>
+              }
               <span class="tags"><span class="tag">Vacant</span></span>
             </span>
           }
@@ -158,6 +164,11 @@ export class ChartNodeBox {
   protected readonly id = (m: ChartMember): string => boxId(m.id);
   protected readonly name = boxName;
   protected readonly home = (person: ChartPerson): string => projectShort(person.project);
+  /** The position of a vacant post, when its own name says something else. */
+  protected readonly ownName = (m: ChartMember): string | null =>
+    m.post_name && m.position && m.position.title.toLowerCase() !== m.post_name.toLowerCase()
+      ? m.position.title
+      : null;
 
   protected label(m: ChartMember): string {
     return m.person
