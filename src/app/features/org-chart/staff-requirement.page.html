@@ -42,6 +42,11 @@
         Only with a number
       </mat-slide-toggle>
     </div>
+    <p class="legend">
+      <strong>People in the company</strong> is everybody who has the designation now, on any
+      project. <strong>Not on any chart</strong> is how many of them hold no post on the chart of
+      any project yet. Most of them work on a project already, so it does not say who is free.
+    </p>
     <div class="table-wrap">
       <table class="data-table">
         <caption class="sr-only">
@@ -51,8 +56,20 @@
           <tr>
             <th scope="col">Designation</th>
             <th scope="col">Works under</th>
-            <th scope="col" class="num">In the company</th>
-            <th scope="col" class="num">In no post</th>
+            <th
+              scope="col"
+              class="num"
+              matTooltip="Everybody in the company who has this designation now, on any project"
+            >
+              People in the company
+            </th>
+            <th
+              scope="col"
+              class="num"
+              matTooltip="Of those people: how many hold no post on the chart of any project yet. It does not say who is free"
+            >
+              Not on any chart
+            </th>
             <th scope="col" class="num">Needed</th>
             <th scope="col" class="num">Filled</th>
             <th scope="col" class="num">Vacant</th>

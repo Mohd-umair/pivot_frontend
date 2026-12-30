@@ -1403,7 +1403,7 @@ describe('CandidatesDialog', () => {
     expect(rows).toHaveLength(3);
     expect(rows[0]).toContain('Waits for a post here');
     expect(rows[1]).toContain('P902');
-    expect(rows[1]).toContain('In no post');
+    expect(rows[1]).toContain('Not on any chart');
     expect(rows[2]).toContain('P902 · Foreman');
     expect(el.textContent).toContain('The first 3 of 57.');
     expect(el.querySelector('button[aria-label="Choose Person free"]')).not.toBeNull();
@@ -1561,6 +1561,18 @@ describe('the staff requirement', () => {
       ).toBe('3');
       expect(el.textContent).toContain('4 posts needed in all.');
       expect(button('Save and make the chart')?.disabled).toBe(true);
+      // The two columns of people say what they count, and that it is not who is free.
+      const heads = [...el.querySelectorAll('thead th')].map((th) => th.textContent?.trim());
+      expect(heads).toEqual([
+        'Designation',
+        'Works under',
+        'People in the company',
+        'Not on any chart',
+        'Needed',
+        'Filled',
+        'Vacant',
+      ]);
+      expect(el.querySelector('.legend')?.textContent).toContain('does not say who is free');
     });
 
     it('makes the chart from the numbers typed, and opens it', async () => {

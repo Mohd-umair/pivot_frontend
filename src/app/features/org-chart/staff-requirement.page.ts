@@ -15,6 +15,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
 import { Subscription, filter, of, switchMap } from 'rxjs';
 
@@ -47,12 +48,23 @@ import { Typed, changesOf, needOf, posts, problemOf, sumOf } from './staff-requi
     MatInputModule,
     MatProgressBarModule,
     MatSlideToggleModule,
+    MatTooltipModule,
     PageHeader,
   ],
   templateUrl: './staff-requirement.page.html',
   styles: `
     .muted {
       color: var(--text-muted);
+    }
+    .legend {
+      margin: 0;
+      padding: 0 16px 12px;
+      font-size: 13px;
+      line-height: 19px;
+      color: var(--app-label);
+    }
+    .legend strong {
+      color: var(--mat-sys-on-surface);
     }
     td.need {
       white-space: nowrap;

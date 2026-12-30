@@ -67,8 +67,8 @@ export interface CandidatesDialogData {
         } @else {
           Everybody in the company whose designation the charts show.
         }
-        First the people of {{ data.project.code }} who wait for a post, then the people in no post
-        on any chart, then the others. Check where each one is now, and choose.
+        First the people of {{ data.project.code }} who wait for a post, then the people who are on
+        no chart yet, then the others. Check where each one is now, and choose.
       </p>
       <div class="filters">
         <mat-form-field subscriptSizing="dynamic">
@@ -136,7 +136,7 @@ export interface CandidatesDialogData {
                       @if (p.group === 'here') {
                         <app-pill tone="info">Waits for a post here</app-pill>
                       } @else {
-                        <app-pill tone="success">In no post</app-pill>
+                        <app-pill tone="success">Not on any chart</app-pill>
                       }
                     }
                   </td>
