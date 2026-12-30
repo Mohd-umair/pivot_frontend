@@ -202,6 +202,28 @@ export function linkPath(from: BoxEdges, to: BoxEdges, others: readonly BoxEdges
   return best.d;
 }
 
+/** Length and half the width of the arrow at the end of a dashed line. */
+const ARROW = { long: 12, short: 8, half: 6 };
+
+/**
+ * The two ends of a line of linkPath: the middle of the dot where it starts, and the
+ * corners of the arrow where it arrives (its point touches the box). They are drawn as
+ * shapes of their own, in the same numbers as the line: an SVG marker is placed by the
+ * browser, and some browsers place it wrongly on a zoomed drawing.
+ */
+export function linkEnds(d: string): { dot: { x: number; y: number }; arrow: string } | null {
+  const numbers = (d.match(/-?\d+(?:\.\d+)?(?:e[-+]?\d+)?/gi) ?? []).map(Number);
+  if (numbers.length !== 5) return null;
+  const [out, y1, x, y2, into] = numbers;
+  // No longer than the last piece of the line, so that it does not stand out behind the bend.
+  const long = Math.max(ARROW.short, Math.min(ARROW.long, Math.abs(into - x)));
+  const back = into > x ? into - long : into + long;
+  return {
+    dot: { x: out, y: y1 },
+    arrow: `${into},${y2} ${back},${y2 - ARROW.half} ${back},${y2 + ARROW.half}`,
+  };
+}
+
 /** Everybody above a member, the closest first. */
 export function managersOf(members: readonly ChartMember[], id: string): readonly ChartMember[] {
   const byId = new Map(members.map((m) => [m.id, m]));

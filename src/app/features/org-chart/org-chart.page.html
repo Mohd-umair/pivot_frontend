@@ -178,36 +178,10 @@
               }
               @if (links().length > 0) {
                 <svg class="links" aria-hidden="true">
-                  <defs>
-                    <marker
-                      id="chart-link-start"
-                      viewBox="0 0 8 8"
-                      refX="4"
-                      refY="4"
-                      markerWidth="8"
-                      markerHeight="8"
-                    >
-                      <circle cx="4" cy="4" r="2.5" />
-                    </marker>
-                    <marker
-                      id="chart-link-end"
-                      viewBox="0 0 8 8"
-                      refX="7"
-                      refY="4"
-                      markerWidth="8"
-                      markerHeight="8"
-                      orient="auto"
-                    >
-                      <path class="tip" d="M1 1 L7 4 L1 7 Z" />
-                    </marker>
-                  </defs>
                   @for (l of links(); track l.id) {
-                    <path
-                      class="link"
-                      [attr.d]="l.d"
-                      marker-start="url(#chart-link-start)"
-                      marker-end="url(#chart-link-end)"
-                    />
+                    <path class="link" [attr.d]="l.d" />
+                    <circle class="dot" [attr.cx]="l.dot.x" [attr.cy]="l.dot.y" r="5" />
+                    <polygon class="arrow" [attr.points]="l.arrow" />
                   }
                 </svg>
               }

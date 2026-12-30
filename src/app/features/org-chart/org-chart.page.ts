@@ -48,6 +48,7 @@ import {
   buildTree,
   countPeople,
   hasChartFilters,
+  linkEnds,
   linkPath,
   matchesFilters,
   pathTo,
@@ -95,6 +96,10 @@ interface Drag {
 interface ChartLink {
   readonly id: string;
   readonly d: string;
+  /** The middle of the dot at the second manager. */
+  readonly dot: { readonly x: number; readonly y: number };
+  /** The corners of the arrow at the box of the person. */
+  readonly arrow: string;
 }
 
 /** People who left are never on the chart. */
@@ -524,7 +529,9 @@ export class OrgChartPage {
       const to = boxes.get(boxId(m.id));
       if (!from || !to) return [];
       const others = [...boxes.values()].filter((b) => b !== from && b !== to);
-      return [{ id: m.id, d: linkPath(from, to, others) }];
+      const d = linkPath(from, to, others);
+      const ends = linkEnds(d);
+      return ends ? [{ id: m.id, d, ...ends }] : [];
     });
   }
 

@@ -137,17 +137,15 @@
   pointer-events: none;
   --link: light-dark(#d32f2f, #ff8a80);
 }
-.links path {
+.links .link {
   fill: none;
   stroke: var(--link);
   stroke-width: 2;
   stroke-linejoin: round;
-}
-.links .link {
   stroke-dasharray: 6 5;
 }
-.links circle,
-.links .tip {
+.links .dot,
+.links .arrow {
   fill: var(--link);
   stroke: none;
 }

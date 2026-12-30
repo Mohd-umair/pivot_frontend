@@ -16,6 +16,7 @@ import {
   NO_CHART_FILTERS,
   buildTree,
   countPeople,
+  linkEnds,
   linkPath,
   managersOf,
   pathTo,
@@ -223,6 +224,15 @@ describe('the tree of a chart', () => {
     expect(linkPath(box(0, 0), box(0, 140), [box(0, 70)])).toBe('M200 30H208V170H200');
     // A box in the way on the right: the line goes round it.
     expect(linkPath(box(0, 0), box(300, 140), [box(216, 0)])).toBe('M200 30H208V170H300');
+
+    // The dot stands where the line starts; the arrow points into the box where it ends.
+    expect(linkEnds('M200 30H208V170H300')).toEqual({
+      dot: { x: 200, y: 30 },
+      arrow: '300,170 288,164 288,176',
+    });
+    // Arriving from the right, on a short last piece: the arrow points left and is shorter.
+    expect(linkEnds('M200.5 30H208.5V170H200.5')?.arrow).toBe('200.5,170 208.5,164 208.5,176');
+    expect(linkEnds('')).toBeNull();
   });
 });
 
@@ -463,6 +473,12 @@ describe('OrgChartPage', () => {
       // From the side of the second manager (300, 330) to the side of the box (500, 130).
       const first = line();
       expect(first).toMatch(/^M300 330H.*V130H500$/);
+      // The dot and the arrow are drawn in the same numbers as the line, not by a marker.
+      const dot = el.querySelector('.links .dot');
+      expect([dot?.getAttribute('cx'), dot?.getAttribute('cy')]).toEqual(['300', '330']);
+      const arrow = () => el.querySelector('.links .arrow')?.getAttribute('points');
+      expect(arrow()).toBe('500,130 488,124 488,136');
+      expect(el.querySelector('.links marker')).toBeNull();
 
       // A browser that reports the drawing unscaled, at another spot: the same line.
       reported = { scale: 1, left: 0, top: 200 };
@@ -471,6 +487,7 @@ describe('OrgChartPage', () => {
       // A box moved without the window changing (the space became wider): the line follows.
       place['chart-box-qa'] = [540, 100];
       expect(await again()).toMatch(/^M300 330H.*V130H540$/);
+      expect(arrow()).toBe('540,130 528,124 528,136');
     } finally {
       measure.mockRestore();
       vi.unstubAllGlobals();
