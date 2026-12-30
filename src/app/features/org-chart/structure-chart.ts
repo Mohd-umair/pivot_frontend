@@ -7,6 +7,55 @@ export interface StructureChart {
   readonly loose: readonly StructureBox[];
 }
 
+/**
+ * The colours of the parts of the structure, in the order they are given out. Neighbours differ;
+ * with more parts than colours the list starts again.
+ */
+export const STRUCTURE_TONES = [
+  'blue',
+  'amber',
+  'teal',
+  'rose',
+  'purple',
+  'night',
+  'slate',
+] as const;
+export type StructureTone = (typeof STRUCTURE_TONES)[number];
+
+/**
+ * A part of the structure is a designation right under the top one that has others under it,
+ * with everything below it: a department. Each part gets a colour of its own, by itself.
+ * The top designation, and those under it that stand alone, keep the plain colour.
+ *
+ * @returns id of the designation => its colour
+ */
+function tonesOf(
+  drawn: readonly StructureBox[],
+  above: (b: StructureBox) => string | null,
+): ReadonlyMap<string, StructureTone> {
+  const under = new Map<string | null, StructureBox[]>();
+  for (const b of drawn) under.set(above(b), [...(under.get(above(b)) ?? []), b]);
+  const tones = new Map<string, StructureTone>();
+  const paint = (b: StructureBox, tone: StructureTone): void => {
+    if (tones.has(b.id)) return; // a circle should not exist; it must not hang the page
+    tones.set(b.id, tone);
+    for (const child of under.get(b.id) ?? []) paint(child, tone);
+  };
+  // The colours go out in the order of the drawing (the deepest part first, then by name),
+  // so that two parts side by side never have the same one.
+  const depth = (b: StructureBox, seen: ReadonlySet<string> = new Set()): number =>
+    seen.has(b.id)
+      ? 0
+      : Math.max(0, ...(under.get(b.id) ?? []).map((c) => 1 + depth(c, new Set([...seen, b.id]))));
+  const asDrawn = (list: readonly StructureBox[]): StructureBox[] =>
+    [...list].sort((a, b) => depth(b) - depth(a) || a.title.localeCompare(b.title));
+  let next = 0;
+  for (const top of asDrawn(under.get(null) ?? []))
+    for (const head of asDrawn(under.get(top.id) ?? []))
+      if (under.has(head.id)) paint(head, STRUCTURE_TONES[next++ % STRUCTURE_TONES.length]);
+  return tones;
+}
+
 const many = (n: number, one: string, more: string): string => `${n} ${n === 1 ? one : more}`;
 
 /**
@@ -18,6 +67,7 @@ export function structureChart(boxes: readonly StructureBox[], sample: boolean):
   const above = (b: StructureBox): string | null => (b.under && ids.has(b.under) ? b.under : null);
   const heads = new Set(boxes.flatMap((b) => above(b) ?? []));
   const drawn = boxes.filter((b) => above(b) !== null || heads.has(b.id));
+  const tones = tonesOf(drawn, above);
   const members = drawn.map((b): ChartMember => ({
     id: b.id,
     person: null,
@@ -33,7 +83,11 @@ export function structureChart(boxes: readonly StructureBox[], sample: boolean):
     shift: 'day',
     is_shared: false,
     designation: sample
-      ? { line: b.people > 0 ? `${many(b.people, 'person', 'people')} here` : null, tags: [] }
+      ? {
+          line: b.people > 0 ? `${many(b.people, 'person', 'people')} here` : null,
+          tags: [],
+          tone: tones.get(b.id) ?? null,
+        }
       : {
           line: b.people > 0 ? many(b.people, 'person', 'people') : 'Nobody now',
           tags:
@@ -43,6 +97,7 @@ export function structureChart(boxes: readonly StructureBox[], sample: boolean):
                   many(b.posts, 'post', 'posts'),
                   b.vacant > 0 ? `${b.vacant} vacant` : 'All filled',
                 ],
+          tone: tones.get(b.id) ?? null,
         },
   }));
   return {

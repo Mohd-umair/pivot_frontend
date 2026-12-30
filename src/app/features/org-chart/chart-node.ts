@@ -44,6 +44,7 @@ import { ChartMember, ChartPerson, boxName } from './org-chart.models';
         [class.away]="m.person?.status === 'on_leave'"
         [class.vacant]="!m.person && !m.designation"
         [class.designation]="!!m.designation"
+        [attr.data-tone]="m.designation?.tone"
         [class.aside]="aside"
         [class.found]="view.found() === m.id"
         [class.drop]="view.dropAt() === m.id"

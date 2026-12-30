@@ -79,7 +79,12 @@ export interface ChartMember extends ChartPost {
   /** Belongs to another project, but works here too. */
   readonly is_shared: boolean;
   /** Set when the box is no post but a designation of the standard structure: what it says under the title. */
-  readonly designation?: { readonly line: string | null; readonly tags: readonly string[] };
+  readonly designation?: {
+    readonly line: string | null;
+    readonly tags: readonly string[];
+    /** The colour of the part of the structure it belongs to; null = the plain colour. */
+    readonly tone: string | null;
+  };
 }
 
 /** One designation of the standard structure, with what is counted for it. */
