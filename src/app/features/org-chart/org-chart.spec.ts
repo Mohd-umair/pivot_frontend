@@ -415,6 +415,68 @@ describe('OrgChartPage', () => {
     expect(el.querySelectorAll('.links .link')).toHaveLength(0);
   });
 
+  it('keeps the dashed line on its boxes, whatever the browser reports and whenever the space changes', async () => {
+    // Where the two boxes stand in the drawing, in its own pixels (200 by 60 each).
+    const place: Record<string, [number, number]> = {
+      'chart-box-hand': [100, 300],
+      'chart-box-qa': [500, 100],
+    };
+    // What the browser reports is scaled and moved: a zoomed drawing somewhere on the page.
+    let reported = { scale: 0.5, left: 40, top: 10 };
+    const rect = (left: number, top: number, width: number, height: number) =>
+      ({ left, top, right: left + width, bottom: top + height, width, height }) as DOMRect;
+    const measure = vi
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: Element) {
+        const { scale, left, top } = reported;
+        if (this.classList.contains('ruler')) return rect(left, top, 100 * scale, 0);
+        const at = place[this.id];
+        if (!at) return rect(left, top, 0, 0);
+        return rect(left + at[0] * scale, top + at[1] * scale, 200 * scale, 60 * scale);
+      });
+    let spaceChanged: () => void = () => undefined;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(changed: () => void) {
+          spaceChanged = changed;
+        }
+        observe(): void {
+          // nothing to watch in a test
+        }
+        disconnect(): void {
+          // nothing to watch in a test
+        }
+      },
+    );
+    try {
+      const members = [...chart.members, member('qa', 'manager', { coordinates_with: 'hand' })];
+      setup({ ...gateway, chart: () => of({ ...chart, members }) });
+      const { el, fixture } = await show(OrgChartPage);
+      const line = () => el.querySelector('.links .link')?.getAttribute('d');
+      const again = async () => {
+        spaceChanged();
+        await fixture.whenStable();
+        return line();
+      };
+
+      // From the side of the second manager (300, 330) to the side of the box (500, 130).
+      const first = line();
+      expect(first).toMatch(/^M300 330H.*V130H500$/);
+
+      // A browser that reports the drawing unscaled, at another spot: the same line.
+      reported = { scale: 1, left: 0, top: 200 };
+      expect(await again()).toBe(first);
+
+      // A box moved without the window changing (the space became wider): the line follows.
+      place['chart-box-qa'] = [540, 100];
+      expect(await again()).toMatch(/^M300 330H.*V130H540$/);
+    } finally {
+      measure.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('zooms with the wheel', async () => {
     setup(gateway);
     const { el, fixture } = await show(OrgChartPage);

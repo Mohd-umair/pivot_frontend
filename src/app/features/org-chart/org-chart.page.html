@@ -172,6 +172,7 @@
               aria-label="Organisation chart"
               [style.zoom]="zoom()"
             >
+              <i #ruler class="ruler" aria-hidden="true"></i>
               @for (root of tree(); track root.member.id) {
                 <app-chart-node [node]="root" />
               }
