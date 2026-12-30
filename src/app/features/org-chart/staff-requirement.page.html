@@ -1,0 +1,138 @@
+<app-page-header title="Staff requirement" [subtitle]="subtitle()" />
+
+@if (error(); as message) {
+  <div class="error-banner" role="alert">
+    <mat-icon aria-hidden="true">error</mat-icon>
+    {{ message }}
+  </div>
+}
+@if (!projectId()) {
+  <div class="info-banner">
+    <mat-icon aria-hidden="true">info</mat-icon>
+    Choose a project at the top of the app to type how many staff it needs.
+  </div>
+}
+@if (loading() && !requirement()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading the staff requirement" />
+}
+
+@if (requirement(); as r) {
+  <app-card
+    title="Posts the project needs"
+    [subtitle]="
+      r.can_edit
+        ? 'Type how many of each designation the project needs. Saving adds a vacant post for each one to the chart, under the designation it normally works under.'
+        : 'How many posts of each designation the chart of the project has.'
+    "
+    flush
+  >
+    <div class="toolbar">
+      <mat-form-field class="toolbar__search" subscriptSizing="dynamic">
+        <mat-label>Search a designation</mat-label>
+        <mat-icon matPrefix aria-hidden="true">search</mat-icon>
+        <input
+          matInput
+          type="search"
+          autocomplete="off"
+          [value]="search()"
+          (input)="search.set($any($event.target).value)"
+        />
+      </mat-form-field>
+      <mat-slide-toggle [checked]="onlyNumbers()" (change)="onlyNumbers.set($event.checked)">
+        Only with a number
+      </mat-slide-toggle>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <caption class="sr-only">
+          Posts the project needs, by designation
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Designation</th>
+            <th scope="col">Works under</th>
+            <th scope="col" class="num">In the company</th>
+            <th scope="col" class="num">In no post</th>
+            <th scope="col" class="num">Needed</th>
+            <th scope="col" class="num">Filled</th>
+            <th scope="col" class="num">Vacant</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.id) {
+            <tr [class.changed]="need(row) !== row.posts">
+              <td [style.padding-left.px]="16 + row.level * 18">{{ row.title }}</td>
+              <td>
+                @if (row.under) {
+                  {{ row.under }}
+                } @else {
+                  <span class="muted">{{
+                    row.in_structure ? 'Top of the chart' : 'Not chosen'
+                  }}</span>
+                }
+              </td>
+              <td class="num">{{ row.people }}</td>
+              <td class="num">{{ row.free }}</td>
+              <td class="num need">
+                @if (r.can_edit) {
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    inputmode="numeric"
+                    [max]="r.most"
+                    [value]="need(row)"
+                    [class.bad]="problem(row)"
+                    [attr.aria-label]="'Needed: ' + row.title"
+                    [attr.aria-invalid]="problem(row) ? true : null"
+                    (input)="type(row, $any($event.target).value)"
+                  />
+                  @if (problem(row); as message) {
+                    <span class="bad-note" role="alert">{{ message }}</span>
+                  }
+                } @else {
+                  {{ row.posts }}
+                }
+              </td>
+              <td class="num">{{ row.filled }}</td>
+              <td class="num" [class.short]="vacant(row) > 0">{{ vacant(row) }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7" class="empty">
+                {{
+                  onlyNumbers() && !search()
+                    ? 'No designation has a number yet.'
+                    : 'No designation with this name.'
+                }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="foot">
+      <p class="sum">
+        <strong>{{ sum().needed }}</strong> {{ sum().needed === 1 ? 'post' : 'posts' }} needed in
+        all.
+        @if (sum().add > 0) {
+          {{ sum().add }} to add.
+        }
+        @if (sum().takeOff > 0) {
+          {{ sum().takeOff }} to take off.
+        }
+      </p>
+      @if (r.can_edit) {
+        <button
+          mat-flat-button
+          type="button"
+          [disabled]="saving() || changes().length === 0 || invalid()"
+          (click)="save()"
+        >
+          <mat-icon>account_tree</mat-icon>
+          {{ saving() ? 'Saving…' : 'Save and make the chart' }}
+        </button>
+      }
+    </div>
+  </app-card>
+}

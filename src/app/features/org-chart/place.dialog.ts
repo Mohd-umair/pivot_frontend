@@ -19,11 +19,14 @@ import { AuthService } from '../../core/auth/auth.service';
 import { EmployeeDetails } from '../../shared/employee/employee-details';
 import { apiErrorMessage, apiFieldErrors } from '../../shared/http/api-error';
 import { confirmAction } from '../../shared/ui/confirm.dialog';
+import { projectLabel } from '../../shared/util/project-label';
+import { CandidatesDialog, CandidatesDialogData } from './candidates.dialog';
 import { Field, FieldGrid } from '../../shared/ui/field';
 import { SelectSearch } from '../../shared/ui/select-search.directive';
 import { teamOf } from './chart-tree';
 import { OrgChartGateway } from './org-chart.gateway';
 import {
+  Candidate,
   ChartMember,
   ChartPerson,
   ChartPosition,
@@ -153,7 +156,32 @@ const TOP = 'top';
                 >
               </mat-form-field>
             }
-            @if (postId && candidates().length > 0) {
+            @if (postId && seesEverybody) {
+              <div class="give">
+                <span class="give__label">Give the post to</span>
+                @if (chosen(); as p) {
+                  <span class="give__who">
+                    <strong>{{ p.full_name }}</strong>
+                    <span>
+                      {{ p.employee_no }} · {{ p.position?.title }} ·
+                      {{ p.project ? projectLabel(p.project) : 'No project' }}
+                    </span>
+                  </span>
+                  <button mat-button type="button" (click)="choose(null)">Nobody yet</button>
+                } @else {
+                  <span class="give__who">Nobody yet (the post stays vacant)</span>
+                }
+                <button mat-stroked-button type="button" (click)="openCandidates()">
+                  <mat-icon>person_search</mat-icon>
+                  Choose a person
+                </button>
+              </div>
+              @if (chosen(); as p) {
+                @if (elsewhere(p); as note) {
+                  <p class="names">{{ note }}</p>
+                }
+              }
+            } @else if (postId && candidates().length > 0) {
               <mat-form-field>
                 <mat-label>Give the post to</mat-label>
                 <mat-select [value]="holder()" (valueChange)="holder.set($event)">
@@ -296,6 +324,22 @@ const TOP = 'top';
       border-radius: 8px;
       background: var(--app-card-head-bg);
     }
+    .give {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      margin-bottom: 16px;
+    }
+    .give__label {
+      flex: 0 0 100%;
+      color: var(--app-label);
+      font-size: 13px;
+    }
+    .give__who {
+      display: grid;
+      flex: 1 1 240px;
+    }
     /* A hint must not touch the label of the next field. */
     mat-form-field:has(mat-hint) {
       margin-bottom: 10px;
@@ -386,6 +430,14 @@ export class PlaceDialog {
 
   /** Employee id of the one who takes the vacant post; '' = nobody yet. */
   protected readonly holder = signal('');
+  /** May choose from the people of the whole company, not only from Not placed yet. */
+  protected readonly seesEverybody = inject(AuthService).can(
+    'org-chart.candidates.view',
+    this.data.chart.project.id,
+  );
+  /** The one chosen from the whole company. */
+  protected readonly chosen = signal<Candidate | null>(null);
+  protected readonly projectLabel = projectLabel;
   protected readonly manager = signal<string | null>(
     this.data.member ? (this.data.member.reports_to ?? TOP) : null,
   );
@@ -454,6 +506,42 @@ export class PlaceDialog {
     this.tower.set(this.towers.some((t) => t.id === manager.tower) ? (manager.tower ?? '') : '');
     this.section.set(manager.section ?? '');
     this.shift.set(manager.shift);
+  }
+
+  protected openCandidates(): void {
+    if (!this.postId) return;
+    this.dialog
+      .open<CandidatesDialog, CandidatesDialogData, Candidate>(CandidatesDialog, {
+        data: {
+          project: this.data.chart.project,
+          post: this.postId,
+          label: this.postLabel(),
+          position: this.post?.position?.title ?? null,
+        },
+      })
+      .afterClosed()
+      .subscribe((person) => {
+        if (person) this.choose(person);
+      });
+  }
+
+  protected choose(person: Candidate | null): void {
+    this.chosen.set(person);
+    this.holder.set(person?.id ?? '');
+  }
+
+  /** What the user should know about somebody who is not simply waiting on this project. */
+  protected elsewhere(person: Candidate): string | null {
+    const here = this.data.chart.project;
+    const held = person.holds.map((h) => `${h.post} on the chart of ${h.project}`).join(', ');
+    const own =
+      person.project && person.project.code !== here.code
+        ? `Their project stays ${person.project.code} until the transfer is made in the ERP; the box shows that code.`
+        : '';
+    return (
+      [held ? `Holds the post ${held}, and stays in it.` : '', own].filter(Boolean).join(' ') ||
+      null
+    );
   }
 
   protected save(): void {

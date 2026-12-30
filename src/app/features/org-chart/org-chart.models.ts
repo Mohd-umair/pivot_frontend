@@ -179,6 +179,68 @@ export interface Designation {
   readonly title: string;
   /** null = automatic: staff, foremen and charge hands. */
   readonly show_on_chart: boolean | null;
+  /** The standard structure: the designation this one normally works under. */
+  readonly works_under: ChartPosition | null;
+  /** draft = filled in by the app and not checked yet; manual = somebody chose it; null = nobody said yet. */
+  readonly works_under_source: 'draft' | 'manual' | null;
   readonly people: number;
   readonly shown: number;
+}
+
+/** A post somebody holds on the chart of a project. */
+export interface HeldPost {
+  /** The code of the project. */
+  readonly project: string;
+  readonly post: string;
+}
+
+/**
+ * Somebody who could take a vacant post. `here` = of this project and waiting for
+ * a post, `free` = in no post on any chart, `placed` = holds a post on another chart.
+ */
+export interface Candidate extends ChartPerson {
+  readonly group: 'here' | 'free' | 'placed';
+  readonly holds: readonly HeldPost[];
+}
+
+export interface Candidates {
+  readonly people: readonly Candidate[];
+  /** Everybody who fits; `people` is the first part of them. */
+  readonly total: number;
+}
+
+/** One designation on the Staff requirement page. */
+export interface RequirementRow {
+  readonly id: string;
+  readonly title: string;
+  /** How deep it stands in the standard structure; 0 = under nobody. */
+  readonly level: number;
+  /** The designation it normally works under. */
+  readonly under: string | null;
+  /** false = no place in the standard structure yet: its posts go to the top of the chart. */
+  readonly in_structure: boolean;
+  /** People with this designation in the whole company, and those of them in no post on any chart. */
+  readonly people: number;
+  readonly free: number;
+  /** The posts the chart of the project has for it now. */
+  readonly posts: number;
+  readonly filled: number;
+  readonly vacant: number;
+}
+
+export interface StaffRequirement {
+  readonly rows: readonly RequirementRow[];
+  readonly can_edit: boolean;
+  /** The highest number one designation takes. */
+  readonly most: number;
+}
+
+export interface Need {
+  readonly position: string;
+  readonly count: number;
+}
+
+export interface RequirementSaved {
+  readonly added: number;
+  readonly removed: number;
 }

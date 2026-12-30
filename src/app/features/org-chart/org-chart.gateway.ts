@@ -5,15 +5,19 @@ import { Observable, map } from 'rxjs';
 import { ApiUrl } from '../../core/http/api-url';
 import { Project } from '../../core/project/project.models';
 import {
+  Candidates,
   ChartImport,
   ChartPerson,
   ChartPosition,
   ChartSetup,
   Designation,
+  Need,
   OrgChart,
   PartPayload,
   PlacePayload,
   PostPayload,
+  RequirementSaved,
+  StaffRequirement,
 } from './org-chart.models';
 
 export type PartKind = 'towers' | 'sections';
@@ -30,6 +34,13 @@ export abstract class OrgChartGateway {
   ): Observable<Readonly<Record<string, string>>>;
   /** People of other projects who can be added to this chart too. */
   abstract findPeople(project: string, search: string): Observable<readonly ChartPerson[]>;
+  /** People of the whole company who could take this vacant post (org-chart.candidates.view). */
+  abstract candidates(
+    project: string,
+    post: string,
+    search: string,
+    others: boolean,
+  ): Observable<Candidates>;
   abstract place(payload: PlacePayload): Observable<void>;
   /** The designations a post can have. */
   abstract positions(): Observable<readonly ChartPosition[]>;
@@ -49,6 +60,13 @@ export abstract class OrgChartGateway {
   abstract deletePart(kind: PartKind, id: string): Observable<void>;
   abstract designations(): Observable<readonly Designation[]>;
   abstract showDesignation(id: string, show: boolean | null): Observable<void>;
+  /** The standard structure: under which designation this one normally works; null = nobody. */
+  abstract worksUnder(id: string, under: string | null): Observable<void>;
+  /** Fills in the structure from the sample chart where nobody chose yet. Emits how many lines it filled. */
+  abstract draftStructure(): Observable<number>;
+  abstract requirement(project: string): Observable<StaffRequirement>;
+  /** Only the designations whose number changed. */
+  abstract saveRequirement(project: string, needs: readonly Need[]): Observable<RequirementSaved>;
 }
 
 export const PHOTOS_AT_ONCE = 40;
@@ -78,6 +96,22 @@ export class HttpOrgChartGateway extends OrgChartGateway {
 
   findPeople(project: string, search: string): Observable<readonly ChartPerson[]> {
     return this.get('people', new HttpParams().set('project', project).set('search', search));
+  }
+
+  candidates(
+    project: string,
+    post: string,
+    search: string,
+    others: boolean,
+  ): Observable<Candidates> {
+    return this.get(
+      'candidates',
+      new HttpParams()
+        .set('project', project)
+        .set('post', post)
+        .set('search', search)
+        .set('others', others ? '1' : '0'),
+    );
   }
 
   place(payload: PlacePayload): Observable<void> {
@@ -143,6 +177,28 @@ export class HttpOrgChartGateway extends OrgChartGateway {
     return this.http
       .put<unknown>(this.one('designations', id), { show_on_chart: show })
       .pipe(map(() => undefined));
+  }
+
+  worksUnder(id: string, under: string | null): Observable<void> {
+    return this.http
+      .put<unknown>(this.one('designations', id), { works_under: under })
+      .pipe(map(() => undefined));
+  }
+
+  draftStructure(): Observable<number> {
+    return this.http
+      .post<Envelope<{ filled: number }>>(this.to('designations/draft'), {})
+      .pipe(map((r) => r.data.filled));
+  }
+
+  requirement(project: string): Observable<StaffRequirement> {
+    return this.get('requirement', new HttpParams().set('project', project));
+  }
+
+  saveRequirement(project: string, needs: readonly Need[]): Observable<RequirementSaved> {
+    return this.http
+      .put<Envelope<RequirementSaved>>(this.to('requirement'), { project, needs })
+      .pipe(map((r) => r.data));
   }
 
   private get<T>(path: string, params?: HttpParams): Observable<T> {

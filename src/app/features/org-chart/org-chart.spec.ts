@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Type, WritableSignal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
-import { ActivatedRoute, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
 import { Permission } from '../../core/auth/auth.models';
@@ -25,10 +25,22 @@ import {
   teamOf,
 } from './chart-tree';
 import { OrgChartGateway } from './org-chart.gateway';
-import { ChartMember, ChartPerson, OrgChart, WaitingPerson } from './org-chart.models';
+import {
+  Candidate,
+  ChartMember,
+  ChartPerson,
+  Designation,
+  OrgChart,
+  RequirementRow,
+  WaitingPerson,
+} from './org-chart.models';
 import { OrgChartPage } from './org-chart.page';
 import { PlaceDialog, PlaceDialogData } from './place.dialog';
+import { CandidatesDialog, CandidatesDialogData } from './candidates.dialog';
 import { PostsDialog, PostsDialogData } from './posts.dialog';
+import { changesOf, problemOf, sumOf } from './staff-requirement';
+import { StaffRequirementPage } from './staff-requirement.page';
+import { WorksUnderDialog, WorksUnderDialogData } from './works-under.dialog';
 
 const project = {
   id: 'p1',
@@ -859,6 +871,7 @@ describe('PlaceDialog', () => {
     const taken = setup(
       { savePost, place, positions },
       {
+        can: ['org-chart.chart.edit'],
         data: data({
           people: [],
           member: post,
@@ -870,6 +883,7 @@ describe('PlaceDialog', () => {
     inside = dialog.fixture.componentInstance as unknown as Inside;
     expect(dialog.el.textContent).toContain('Give the post to');
     expect(dialog.el.textContent).toContain('Person old was in this post');
+    expect(dialog.button('Choose a person')).toBeUndefined();
     expect(dialog.el.textContent).not.toContain('How many posts');
     expect(inside.candidates().map((p) => p.id)).toEqual(['e-new', 'e-aaa']);
     expect(dialog.button('Remove the post')).toBeDefined();
@@ -896,6 +910,52 @@ describe('PlaceDialog', () => {
       expect.objectContaining({ people: ['e-new'], post: 'vp', reports_to: 'engineer' }),
     );
     expect(taken.close).toHaveBeenCalledWith('filled');
+  });
+
+  it('gives a vacant post to somebody chosen from the whole company', async () => {
+    const place = vi.fn(() => of(undefined));
+    const post = vacantPost('vp', 'engineer', { position: { id: 'pos-f', title: 'Foreman' } });
+    const elsewhere: Candidate = {
+      ...newcomer,
+      id: 'e-far',
+      full_name: 'Person far',
+      project: { code: 'P902', name: 'Villas' },
+      group: 'placed',
+      holds: [{ project: 'P902', post: 'Foreman' }],
+    };
+    const done = setup(
+      { place, positions: () => of([]) },
+      { data: data({ people: [], member: post, chart: { ...chart, members: [post] } }) },
+    );
+    const { el, button, fixture } = await show(PlaceDialog);
+    const open = vi
+      .spyOn(fixture.debugElement.injector.get(MatDialog), 'open')
+      .mockReturnValue({ afterClosed: () => of(elsewhere) } as never);
+
+    // No list of Not placed yet here: the user chooses from everybody.
+    expect(el.querySelector('mat-select[aria-label="Give the post to"]')).toBeNull();
+    expect(el.textContent).toContain('Nobody yet (the post stays vacant)');
+
+    button('Choose a person')?.click();
+    await fixture.whenStable();
+    expect(open.mock.lastCall?.[0]).toBe(CandidatesDialog);
+    expect((open.mock.lastCall?.[1] as { data: CandidatesDialogData }).data).toEqual({
+      project,
+      post: 'vp',
+      label: 'Foreman',
+      position: 'Foreman',
+    });
+    expect(el.textContent).toContain('Person far');
+    expect(el.textContent).toContain(
+      'Holds the post Foreman on the chart of P902, and stays in it.',
+    );
+    expect(el.textContent).toContain(
+      'Their project stays P902 until the transfer is made in the ERP',
+    );
+
+    button('Save')?.click();
+    expect(place).toHaveBeenCalledWith(expect.objectContaining({ people: ['e-far'], post: 'vp' }));
+    expect(done.close).toHaveBeenCalledWith('filled');
   });
 
   it('empties a post and leaves it on the chart, or removes the post', async () => {
@@ -1007,9 +1067,21 @@ describe('ChartSetupPage', () => {
     sections: [{ ...chart.sections[0], people: 1 }],
   };
 
-  const designations = vi.fn(() =>
-    of([{ id: 'd1', title: 'Mason', show_on_chart: null, people: 9, shown: 0 }]),
-  );
+  const designation = (
+    id: string,
+    title: string,
+    over: Partial<Designation> = {},
+  ): Designation => ({
+    id,
+    title,
+    show_on_chart: null,
+    works_under: null,
+    works_under_source: null,
+    people: 9,
+    shown: 0,
+    ...over,
+  });
+  const designations = vi.fn(() => of([designation('d1', 'Mason')]));
 
   it('lists towers and sections, and designations only for those who may see them', async () => {
     setup({ setup: () => of(lists), designations }, { can: ['org-chart.towers.view'] });
@@ -1029,5 +1101,345 @@ describe('ChartSetupPage', () => {
     expect(el.textContent).toContain('Above the towers');
     expect(el.textContent).toContain('Mason');
     expect(el.textContent).toContain('Automatic');
+    expect(el.textContent).toContain('Not chosen');
+  });
+
+  it('keeps the standard structure: a draft to fill in, check and change', async () => {
+    const engineer = designation('d2', 'Site Engineer', { works_under_source: 'manual' });
+    const list = [
+      designation('d3', 'Foreman', {
+        works_under: { id: 'd2', title: 'Site Engineer' },
+        works_under_source: 'draft',
+      }),
+      engineer,
+      designation('d1', 'Mason'),
+    ];
+    const draftStructure = vi.fn(() => of(1));
+    const worksUnder = vi.fn(() => of(undefined));
+    setup({ setup: () => of(lists), designations: () => of(list), draftStructure, worksUnder });
+    const { el, button, fixture } = await show(ChartSetupPage);
+    const rows = () => [...el.querySelectorAll('app-card:last-of-type tbody tr')];
+    const labelled = (label: string) =>
+      el.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+
+    expect(rows()[0].textContent).toContain('Site Engineer');
+    expect(rows()[0].textContent).toContain('Draft');
+    expect(rows()[1].textContent).toContain('Nobody (top of the chart)');
+    expect(el.textContent).toContain('1 line is a draft');
+
+    // The tick says the draft is right: the same designation is saved as chosen.
+    labelled('The draft of Foreman is right')?.click();
+    expect(worksUnder).toHaveBeenCalledWith('d3', 'd2');
+    expect(labelled('The draft of Site Engineer is right')).toBeNull();
+
+    // The pencil opens the popup with every other designation to choose from.
+    const open = vi
+      .spyOn(fixture.debugElement.injector.get(MatDialog), 'open')
+      .mockReturnValue({ afterClosed: () => of(true) } as never);
+    labelled('Change what Mason works under')?.click();
+    const data = (open.mock.lastCall?.[1] as { data: WorksUnderDialogData }).data;
+    expect(data.designation.title).toBe('Mason');
+    expect(data.options.map((o) => o.title)).toEqual(['Foreman', 'Mason', 'Site Engineer']);
+
+    button('Fill in a draft')?.click();
+    await fixture.whenStable();
+    expect(draftStructure).toHaveBeenCalled();
+    // Only the drafts are left on the screen, to be checked one by one.
+    expect(rows().length).toBe(1);
+  });
+
+  it('hides the structure buttons from somebody who may only look', async () => {
+    setup(
+      { setup: () => of(lists), designations },
+      { can: ['org-chart.towers.view', 'org-chart.designations.view'] },
+    );
+    const { el, button } = await show(ChartSetupPage);
+
+    expect(el.textContent).toContain('Normally works under');
+    expect(button('Fill in a draft')).toBeUndefined();
+    expect(el.querySelector('button[aria-label="Change what Mason works under"]')).toBeNull();
+  });
+});
+
+describe('CandidatesDialog', () => {
+  const data: CandidatesDialogData = { project, post: 'vp', label: 'Foreman', position: 'Foreman' };
+  const person = (
+    id: string,
+    group: Candidate['group'],
+    over: Partial<Candidate> = {},
+  ): Candidate => ({
+    ...newcomer,
+    id,
+    employee_no: id,
+    full_name: `Person ${id}`,
+    has_photo: false,
+    group,
+    holds: [],
+    ...over,
+  });
+  const far = { code: 'P902', name: 'Villas' };
+  const people = [
+    person('here', 'here', { has_photo: true }),
+    person('free', 'free', { project: far }),
+    person('busy', 'placed', { project: far, holds: [{ project: 'P902', post: 'Foreman' }] }),
+  ];
+  /** The search waits a moment before it asks. */
+  const settled = async (fixture: { whenStable(): Promise<unknown> }) => {
+    await new Promise((done) => setTimeout(done, 350));
+    await fixture.whenStable();
+  };
+
+  it('lists the people with their project and their post now, and asks again for a search', async () => {
+    const candidates = vi.fn(() => of({ people, total: 57 }));
+    const photos = vi.fn(() => of({ here: 'data:image/png;base64,AA==' }));
+    setup({ candidates, photos }, { data });
+    const { el, fixture } = await show(CandidatesDialog);
+    await settled(fixture);
+
+    expect(candidates).toHaveBeenCalledWith('p1', 'vp', '', false);
+    expect(photos).toHaveBeenCalledWith('p1', ['here']); // only those who have a photo
+    const rows = [...el.querySelectorAll('tbody tr')].map((r) => r.textContent ?? '');
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toContain('Waits for a post here');
+    expect(rows[1]).toContain('P902');
+    expect(rows[1]).toContain('In no post');
+    expect(rows[2]).toContain('P902 · Foreman');
+    expect(el.textContent).toContain('The first 3 of 57.');
+    expect(el.querySelector('button[aria-label="Choose Person free"]')).not.toBeNull();
+
+    const inside = fixture.componentInstance as unknown as {
+      search: WritableSignal<string>;
+      others: WritableSignal<boolean>;
+    };
+    inside.search.set('  ali ');
+    inside.others.set(true);
+    await settled(fixture);
+    expect(candidates).toHaveBeenLastCalledWith('p1', 'vp', 'ali', true);
+  });
+
+  it('says so when nobody fits, or when the list cannot be read', async () => {
+    setup({ candidates: () => of({ people: [], total: 0 }) }, { data });
+    let dialog = await show(CandidatesDialog);
+    await settled(dialog.fixture);
+    expect(dialog.el.textContent).toContain('Nobody in the company has this position');
+
+    TestBed.resetTestingModule();
+    const refused = new HttpErrorResponse({
+      status: 422,
+      error: { errors: { post: ['This vacant post is not here any more. Open the chart again.'] } },
+    });
+    setup({ candidates: () => throwError(() => refused) }, { data });
+    dialog = await show(CandidatesDialog);
+    await settled(dialog.fixture);
+    expect(dialog.el.textContent).toContain('This vacant post is not here any more.');
+    expect(dialog.el.querySelector('table')).toBeNull();
+  });
+});
+describe('WorksUnderDialog', () => {
+  const mason: Designation = {
+    id: 'd1',
+    title: 'Mason',
+    show_on_chart: null,
+    works_under: { id: 'd3', title: 'Foreman' },
+    works_under_source: 'draft',
+    people: 9,
+    shown: 0,
+  };
+  const data: WorksUnderDialogData = {
+    designation: mason,
+    options: [
+      { id: 'd3', title: 'Foreman' },
+      { id: 'd1', title: 'Mason' },
+    ],
+  };
+
+  it('saves the designation chosen, and never offers the designation itself', async () => {
+    const worksUnder = vi.fn(() => of(undefined));
+    const { close } = setup({ worksUnder }, { data });
+    const { el, button, fixture } = await show(WorksUnderDialog);
+    const inside = fixture.componentInstance as unknown as {
+      options: readonly { id: string }[];
+      form: { setValue(value: { under: string | null }): void };
+    };
+
+    expect(el.textContent).toContain('Mason');
+    expect(inside.options.map((o) => o.id)).toEqual(['d3']);
+
+    inside.form.setValue({ under: null }); // Nobody (top of the chart)
+    button('Save')?.click();
+    expect(worksUnder).toHaveBeenCalledWith('d1', null);
+    expect(close).toHaveBeenCalledWith(true);
+  });
+
+  it('shows why the server refused', async () => {
+    const refused = new HttpErrorResponse({
+      status: 422,
+      error: { errors: { works_under: ['Mason is below Foreman in the structure already.'] } },
+    });
+    const { close } = setup({ worksUnder: () => throwError(() => refused) }, { data });
+    const { el, button, fixture } = await show(WorksUnderDialog);
+
+    button('Save')?.click();
+    await fixture.whenStable();
+    expect(el.textContent).toContain('Mason is below Foreman in the structure already.');
+    expect(close).not.toHaveBeenCalled();
+  });
+});
+
+describe('the staff requirement', () => {
+  const row = (id: string, over: Partial<RequirementRow> = {}): RequirementRow => ({
+    id,
+    title: id,
+    level: 0,
+    under: null,
+    in_structure: true,
+    people: 10,
+    free: 4,
+    posts: 0,
+    filled: 0,
+    vacant: 0,
+    ...over,
+  });
+  const manager = row('Project Manager', { posts: 1, filled: 1 });
+  const engineer = row('Site Engineer', {
+    level: 1,
+    under: 'Project Manager',
+    posts: 3,
+    filled: 2,
+    vacant: 1,
+  });
+  const foreman = row('Foreman', { level: 2, under: 'Site Engineer' });
+  const keeper = row('Store Keeper', { in_structure: false });
+  const all = [manager, engineer, foreman, keeper];
+
+  it('saves only the numbers that changed, and counts what a save does', () => {
+    const typed = { 'Site Engineer': 2, Foreman: 8, 'Project Manager': 1, 'Store Keeper': null };
+
+    expect(changesOf(all, typed)).toEqual([
+      { position: 'Site Engineer', count: 2 },
+      { position: 'Foreman', count: 8 },
+    ]);
+    expect(sumOf(all, typed)).toEqual({ needed: 11, add: 8, takeOff: 1 });
+    expect(sumOf(all, {})).toEqual({ needed: 4, add: 0, takeOff: 0 });
+  });
+
+  it('says why a number cannot be saved', () => {
+    expect(problemOf(foreman, {}, 200)).toBeNull();
+    expect(problemOf(foreman, { Foreman: 200 }, 200)).toBeNull();
+    expect(problemOf(foreman, { Foreman: 201 }, 200)).toBe('200 at most.');
+    expect(problemOf(foreman, { Foreman: null }, 200)).toBe('Type a whole number.');
+    expect(problemOf(foreman, { Foreman: 1.5 }, 200)).toBe('Type a whole number.');
+    expect(problemOf(foreman, { Foreman: -1 }, 200)).toBe('Type a whole number.');
+    // A post with a person in it is never taken off.
+    expect(problemOf(engineer, { 'Site Engineer': 1 }, 200)).toBe('2 are filled.');
+    expect(problemOf(engineer, { 'Site Engineer': 2 }, 200)).toBeNull();
+    expect(problemOf(manager, { 'Project Manager': 0 }, 200)).toBe('1 is filled.');
+  });
+
+  describe('StaffRequirementPage', () => {
+    const requirement = (can_edit = true) => of({ rows: all, can_edit, most: 200 });
+    const type = (el: HTMLElement, title: string, value: string) => {
+      const input = el.querySelector<HTMLInputElement>(`input[aria-label="Needed: ${title}"]`);
+      if (!input) throw new Error(`no box for ${title}`);
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    };
+
+    it('lists the designations in the order of the structure, with the posts the chart has', async () => {
+      setup({ requirement });
+      const { el, button } = await show(StaffRequirementPage);
+      const rows = [...el.querySelectorAll('tbody tr')].map((tr) => tr.textContent ?? '');
+
+      expect(rows.length).toBe(4);
+      expect(rows[1]).toContain('Site Engineer');
+      expect(rows[1]).toContain('Project Manager'); // works under
+      expect(rows[0]).toContain('Top of the chart');
+      expect(rows[3]).toContain('Not chosen');
+      expect(
+        el.querySelector<HTMLInputElement>('input[aria-label="Needed: Site Engineer"]')?.value,
+      ).toBe('3');
+      expect(el.textContent).toContain('4 posts needed in all.');
+      expect(button('Save and make the chart')?.disabled).toBe(true);
+    });
+
+    it('makes the chart from the numbers typed, and opens it', async () => {
+      const saveRequirement = vi.fn(() => of({ added: 9, removed: 0 }));
+      setup({ requirement, saveRequirement });
+      const { el, button, fixture } = await show(StaffRequirementPage);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+      type(el, 'Foreman', '8');
+      type(el, 'Store Keeper', '1');
+      await fixture.whenStable();
+      expect(el.textContent).toContain('13 posts needed in all.');
+      expect(el.textContent).toContain('9 to add.');
+
+      button('Save and make the chart')?.click();
+      expect(saveRequirement).toHaveBeenCalledWith('p1', [
+        { position: 'Foreman', count: 8 },
+        { position: 'Store Keeper', count: 1 },
+      ]);
+      expect(navigate).toHaveBeenCalledWith('/org-chart');
+    });
+
+    it('does not save a number below the filled posts, and asks before it takes posts off', async () => {
+      const saveRequirement = vi.fn(() => of({ added: 0, removed: 1 }));
+      const again = vi.fn(requirement);
+      setup({ requirement: again, saveRequirement });
+      const { el, button, fixture } = await show(StaffRequirementPage);
+      const open = vi
+        .spyOn(TestBed.inject(MatDialog), 'open')
+        .mockReturnValue({ afterClosed: () => of(true) } as never);
+
+      type(el, 'Site Engineer', '1');
+      await fixture.whenStable();
+      expect(el.textContent).toContain('2 are filled.');
+      expect(button('Save and make the chart')?.disabled).toBe(true);
+
+      type(el, 'Site Engineer', '2');
+      await fixture.whenStable();
+      expect(el.textContent).toContain('1 to take off.');
+      button('Save and make the chart')?.click();
+      expect((open.mock.lastCall?.[1] as { data: { title: string } }).data.title).toBe(
+        'Take 1 vacant post off the chart?',
+      );
+      expect(saveRequirement).toHaveBeenCalledWith('p1', [{ position: 'Site Engineer', count: 2 }]);
+      // Nothing was added: the page stays and reads the numbers again.
+      expect(again).toHaveBeenCalledTimes(2);
+    });
+
+    it('shows every designation the server refused', async () => {
+      const refused = new HttpErrorResponse({
+        status: 422,
+        error: { errors: { needs: ['Foreman: 2 of its posts have a person in them.', 'Second.'] } },
+      });
+      setup({ requirement, saveRequirement: () => throwError(() => refused) });
+      const { el, button, fixture } = await show(StaffRequirementPage);
+
+      type(el, 'Foreman', '3');
+      await fixture.whenStable();
+      button('Save and make the chart')?.click();
+      await fixture.whenStable();
+      expect(el.textContent).toContain('Foreman: 2 of its posts have a person in them. Second.');
+    });
+
+    it('is read-only for somebody who may only look, and filters the list', async () => {
+      setup({ requirement: () => requirement(false) });
+      const { el, button, fixture } = await show(StaffRequirementPage);
+      const inside = fixture.componentInstance as unknown as {
+        onlyNumbers: WritableSignal<boolean>;
+        search: WritableSignal<string>;
+      };
+
+      expect(el.querySelector('input[type="number"]')).toBeNull();
+      expect(button('Save and make the chart')).toBeUndefined();
+
+      inside.onlyNumbers.set(true);
+      await fixture.whenStable();
+      expect(el.querySelectorAll('tbody tr').length).toBe(2);
+      inside.search.set('engineer');
+      await fixture.whenStable();
+      expect(el.querySelectorAll('tbody tr').length).toBe(1);
+    });
   });
 });
