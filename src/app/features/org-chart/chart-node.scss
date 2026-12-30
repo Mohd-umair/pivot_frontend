@@ -117,6 +117,15 @@
   border-radius: 50%;
   color: var(--app-label);
 }
+/* A part of the standard structure (a department) has one colour for all its boxes. */
+.box[data-tone] {
+  border: 1.5px solid color-mix(in srgb, var(--tone) 60%, transparent);
+  border-left: 5px solid var(--tone);
+  background: color-mix(in srgb, var(--tone) 11%, var(--app-card-bg));
+}
+.box[data-tone] .seat {
+  color: var(--tone);
+}
 /* A designation of the standard structure: nobody's post, so nothing to click or take along. */
 .box.designation .person {
   cursor: inherit;
@@ -422,27 +431,34 @@
   background: color-mix(in srgb, currentColor 22%, transparent);
   font-size: 11px;
 }
-.block[data-tone='blue'] {
+.block[data-tone='blue'],
+.box[data-tone='blue'] {
   --tone: light-dark(#1d4ed8, #93b4fb);
 }
-.block[data-tone='teal'] {
+.block[data-tone='teal'],
+.box[data-tone='teal'] {
   --tone: light-dark(#0f766e, #5fd0c5);
 }
-.block[data-tone='amber'] {
+.block[data-tone='amber'],
+.box[data-tone='amber'] {
   --tone: light-dark(#92600a, #f3c565);
 }
-.block[data-tone='purple'] {
+.block[data-tone='purple'],
+.box[data-tone='purple'] {
   --tone: light-dark(#6d28d9, #c0a3fb);
 }
-.block[data-tone='rose'] {
+.block[data-tone='rose'],
+.box[data-tone='rose'] {
   --tone: light-dark(#be185d, #f89cc4);
 }
-.block[data-tone='slate'] {
+.block[data-tone='slate'],
+.box[data-tone='slate'] {
   --tone: light-dark(#475569, #a9b7ca);
 }
 .block[data-tone='tower'] {
   --tone: light-dark(#1f3352, #a6bddf);
 }
-.block[data-tone='night'] {
+.block[data-tone='night'],
+.box[data-tone='night'] {
   --tone: light-dark(#15803d, #74d695);
 }

@@ -38,7 +38,7 @@ import {
 } from './org-chart.models';
 import { OrgChartPage } from './org-chart.page';
 import { PlaceDialog, PlaceDialogData } from './place.dialog';
-import { structureChart } from './structure-chart';
+import { STRUCTURE_TONES, structureChart } from './structure-chart';
 import { CandidatesDialog, CandidatesDialogData } from './candidates.dialog';
 import { PostsDialog, PostsDialogData } from './posts.dialog';
 import { changesOf, problemOf, sumOf } from './staff-requirement';
@@ -340,16 +340,51 @@ describe('the standard structure as a chart', () => {
     expect(drawn.members[1].designation).toEqual({
       line: '3 people',
       tags: ['4 posts', '2 vacant'],
+      tone: 'blue',
     });
   });
 
   it('says only how many people of the project have a designation, for a sample', () => {
     const { chart: drawn } = structureChart(boxes, true);
     expect(drawn.members.map((m) => m.designation)).toEqual([
-      { line: '1 person here', tags: [] },
-      { line: '3 people here', tags: [] },
-      { line: null, tags: [] },
+      { line: '1 person here', tags: [], tone: null },
+      { line: '3 people here', tags: [], tone: 'blue' },
+      { line: null, tags: [], tone: 'blue' },
     ]);
+  });
+
+  it('gives every part under the top designation a colour of its own, in the order of the drawing', () => {
+    const box = (id: string, under: string | null): StructureBox => ({
+      ...boxes[0],
+      id,
+      title: id,
+      under,
+    });
+    // Nine departments under the director; "site" is the deepest, "alone" has nobody under it.
+    const parts = ['bim', 'cost', 'hse', 'mep', 'qa', 'qs', 'site', 'store', 'time'];
+    const { chart: drawn } = structureChart(
+      [
+        box('director', null),
+        ...parts.flatMap((p) => [box(p, 'director'), box(`${p}-engineer`, p)]),
+        box('site-foreman', 'site-engineer'),
+        box('alone', 'director'),
+      ],
+      false,
+    );
+    const tone = (id: string) => drawn.members.find((m) => m.id === id)?.designation?.tone;
+
+    expect(tone('director')).toBeNull();
+    expect(tone('alone')).toBeNull();
+    // Everything of a department has its colour.
+    expect([tone('site'), tone('site-engineer'), tone('site-foreman')]).toEqual([
+      'blue',
+      'blue',
+      'blue',
+    ]);
+    // As drawn: the deepest first, then by name; after the last colour the list starts again.
+    const inOrder = ['site', 'bim', 'cost', 'hse', 'mep', 'qa', 'qs', 'store', 'time'].map(tone);
+    expect(inOrder).toEqual([...STRUCTURE_TONES, 'blue', 'amber']);
+    expect(inOrder.every((t, i) => t !== inOrder[i + 1])).toBe(true);
   });
 
   it('keeps a designation at the top when the one above it is not in the list', () => {
@@ -491,6 +526,10 @@ describe('OrgChartPage', () => {
     expect(el.querySelector('.towers')).toBeNull();
     expect(el.querySelector('mat-select')).toBeNull();
     expect(el.querySelector('.drawing.sample')).toBeNull();
+    // The part under the top designation has its colour; the top one stays plain.
+    expect(
+      [...el.querySelectorAll('.box.designation')].map((b) => b.getAttribute('data-tone')),
+    ).toEqual([null, 'blue', 'blue']);
     // A designation is nobody's post: a click opens nothing.
     el.querySelector<HTMLElement>('.box .person')?.click();
     expect(open).not.toHaveBeenCalled();
