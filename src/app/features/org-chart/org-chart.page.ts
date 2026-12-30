@@ -5,6 +5,7 @@ import {
   ElementRef,
   Injector,
   afterNextRender,
+  afterRenderEffect,
   computed,
   inject,
   signal,
@@ -46,13 +47,22 @@ import {
   buildTree,
   countPeople,
   hasChartFilters,
-  managersOf,
+  linkPath,
   matchesFilters,
+  pathTo,
+  teamHeads,
 } from './chart-tree';
 import { ChartView, boxId } from './chart-view';
 import { FindPersonDialog } from './find-person.dialog';
 import { OrgChartGateway, PHOTOS_AT_ONCE } from './org-chart.gateway';
-import { ChartImport, ChartMember, ChartPerson, OrgChart, WaitingPerson } from './org-chart.models';
+import {
+  ChartImport,
+  ChartMember,
+  ChartPerson,
+  OrgChart,
+  WaitingPerson,
+  boxName,
+} from './org-chart.models';
 import { PersonPhoto } from '../../shared/employee/person-photo';
 import { PlaceDialog, PlaceDialogData, PlaceResult } from './place.dialog';
 
@@ -62,6 +72,12 @@ const MAX_ZOOM = 1.5;
 const READABLE = 0.6;
 const SIDE_SPACE = 64;
 
+/** A dashed line on the drawing: from a second manager to the one who coordinates with them. */
+interface ChartLink {
+  readonly id: string;
+  readonly d: string;
+}
+
 /** People who left are never on the chart. */
 const STATUSES: readonly EmployeeStatus[] = ['active', 'on_leave'];
 const CONTRACTS: readonly ContractType[] = ['LABOUR', 'STAFF'];
@@ -70,6 +86,7 @@ const CONTRACTS: readonly ContractType[] = ['LABOUR', 'STAFF'];
 @Component({
   selector: 'app-org-chart-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(window:resize)': 'windowResized()' },
   imports: [
     ChartNodeBox,
     HasPermissionDirective,
@@ -136,7 +153,7 @@ export class OrgChartPage {
   protected readonly positions = computed(() => {
     const chart = this.chart();
     const titles = [...(chart?.members ?? []), ...(chart?.waiting ?? [])].map(
-      (x) => x.person.position?.title,
+      (x) => x.person?.position?.title,
     );
     return [...new Set(titles.filter((t) => t !== undefined))].sort((a, b) => a.localeCompare(b));
   });
@@ -157,7 +174,7 @@ export class OrgChartPage {
   );
   /** The buttons above the chart: the whole project, then each tower with people or still in use. */
   protected readonly towers = computed(() => {
-    const none = { people: 0, onLeave: 0 };
+    const none = { people: 0, onLeave: 0, vacant: 0 };
     const towers = (this.chart()?.towers ?? [])
       .map((t) => ({ ...t, ...(this.counts().get(t.id) ?? none) }))
       .filter((t) => t.is_active || this.everybody().has(t.id));
@@ -168,7 +185,12 @@ export class OrgChartPage {
     const text = this.search().trim();
     if (text.length < 2) return [];
     return (this.chart()?.members ?? [])
-      .filter((m) => matchesSearch(`${m.person.full_name} ${m.person.employee_no}`, text))
+      .filter((m) =>
+        matchesSearch(
+          m.person ? `${m.person.full_name} ${m.person.employee_no}` : (m.post ?? ''),
+          text,
+        ),
+      )
       .slice(0, 20);
   });
   protected readonly waiting = computed(() =>
@@ -183,7 +205,24 @@ export class OrgChartPage {
   private readonly canvas = viewChild<ElementRef<HTMLElement>>('canvas');
   private readonly drawing = viewChild<ElementRef<HTMLElement>>('drawing');
 
+  protected readonly name = boxName;
+  /** The dashed lines, measured on the drawing after it is on the screen. */
+  protected readonly links = signal<readonly ChartLink[]>([], {
+    equal: (a, b) => a.length === b.length && a.every((l, i) => l.d === b[i].d),
+  });
+  private readonly resized = signal(0);
+
   constructor() {
+    afterRenderEffect({
+      read: () => {
+        // Whatever moves a box moves its lines.
+        this.tree();
+        this.view.closed();
+        this.listOpen();
+        this.resized();
+        this.links.set(this.measureLinks(this.zoom()));
+      },
+    });
     toObservable(this.projectId)
       .pipe(takeUntilDestroyed())
       .subscribe(() => {
@@ -215,7 +254,7 @@ export class OrgChartPage {
   protected setFilters(change: Partial<ChartFilters>): void {
     this.filters.update((f) => ({ ...f, ...change }));
     // Nobody who is hidden now may be placed with the others.
-    const listed = new Set(this.waiting().map((w) => w.person.id));
+    const listed = new Set(this.waiting().map((w) => w.person?.id));
     this.selected.update((ids) => new Set([...ids].filter((id) => listed.has(id))));
     // A closed team would hide people who match.
     this.view.closed.set(new Set());
@@ -238,7 +277,9 @@ export class OrgChartPage {
     const drawing = this.drawing()?.nativeElement;
     if (!canvas || !drawing) return;
     // The drawing is never narrower than the canvas, so measure the boxes in it.
-    const edges = Array.from(drawing.children, (c) => c.getBoundingClientRect());
+    const edges = Array.from(drawing.querySelectorAll(':scope > app-chart-node'), (c) =>
+      c.getBoundingClientRect(),
+    );
     const width =
       (Math.max(...edges.map((e) => e.right)) - Math.min(...edges.map((e) => e.left))) /
         this.zoom() +
@@ -278,11 +319,41 @@ export class OrgChartPage {
   }
 
   protected closeAll(): void {
-    const withTeam = new Set(this.chart()?.members.map((m) => m.reports_to));
-    withTeam.delete(null);
-    for (const root of this.tree()) withTeam.delete(root.member.id);
-    this.view.closed.set(withTeam as Set<string>);
+    this.view.closed.set(new Set(teamHeads(this.tree())));
     this.afterDrawing(() => this.fit(READABLE));
+  }
+
+  protected windowResized(): void {
+    this.resized.update((n) => n + 1);
+  }
+
+  /** Where the dashed lines run: only between boxes that are on the screen. */
+  private measureLinks(zoom: number): readonly ChartLink[] {
+    const drawing = this.drawing()?.nativeElement;
+    if (!drawing) return [];
+    const wanted = (this.chart()?.members ?? []).filter((m) => m.coordinates_with);
+    if (wanted.length === 0) return [];
+    const origin = drawing.getBoundingClientRect();
+    const boxes = new Map(
+      Array.from(drawing.querySelectorAll('.box'), (box) => {
+        const r = box.getBoundingClientRect();
+        // The drawing is zoomed as a whole; its lines are drawn in its own size.
+        const edges = {
+          left: (r.left - origin.left) / zoom,
+          right: (r.right - origin.left) / zoom,
+          top: (r.top - origin.top) / zoom,
+          bottom: (r.bottom - origin.top) / zoom,
+        };
+        return [box.id, edges] as const;
+      }),
+    );
+    return wanted.flatMap((m) => {
+      const from = boxes.get(boxId(m.coordinates_with ?? ''));
+      const to = boxes.get(boxId(m.id));
+      if (!from || !to) return [];
+      const others = [...boxes.values()].filter((b) => b !== from && b !== to);
+      return [{ id: m.id, d: linkPath(from, to, others) }];
+    });
   }
 
   protected openAll(): void {
@@ -290,14 +361,13 @@ export class OrgChartPage {
     this.afterDrawing(() => this.fit(READABLE));
   }
 
-  /** Opens the parts around the person, scrolls to the box and marks it. */
+  /** Opens the parts around the box, scrolls to it and marks it. */
   protected show(member: ChartMember): void {
-    const chart = this.chart();
-    if (!chart) return;
+    if (!this.chart()) return;
     this.search.set('');
     if (this.tower() && this.tower() !== member.tower) this.tower.set(null);
     if (!matchesFilters(member.person, this.filters())) this.filters.set(NO_CHART_FILTERS);
-    const above = managersOf(chart.members, member.id).map((m) => m.id);
+    const above = pathTo(this.tree(), member.id) ?? [];
     this.view.closed.update((ids) => new Set([...ids].filter((id) => !above.includes(id))));
     if (this.zoom() < 0.8) this.zoom.set(0.8);
     this.view.found.set(member.id);
@@ -311,7 +381,11 @@ export class OrgChartPage {
   // --- changing the chart ---
 
   protected openMember(member: ChartMember): void {
-    this.openPlace({ people: [member.person], member });
+    this.openPlace({ people: member.person ? [member.person] : [], member });
+  }
+
+  protected addPost(): void {
+    this.openPlace({ people: [], member: null, post: { id: null, title: '' } });
   }
 
   protected toggle(id: string): void {
@@ -322,19 +396,21 @@ export class OrgChartPage {
     });
   }
 
+  /** Somebody without a place, or a vacant post whose manager left. */
   protected placeOne(waiting: WaitingPerson): void {
     this.openPlace({
-      people: [waiting.person],
+      people: waiting.person ? [waiting.person] : [],
       member: null,
+      ...(waiting.person ? {} : { post: { id: waiting.id, title: waiting.post ?? '' } }),
       ...(waiting.was_under ? { before: waiting } : {}),
     });
   }
 
   protected placeSelected(): void {
-    const chosen = this.waiting().filter((w) => this.selected().has(w.person.id));
+    const chosen = this.waiting().filter((w) => w.person && this.selected().has(w.person.id));
     if (chosen.length === 1) this.placeOne(chosen[0]);
     else if (chosen.length > 1)
-      this.openPlace({ people: chosen.map((w) => w.person), member: null });
+      this.openPlace({ people: chosen.flatMap((w) => w.person ?? []), member: null });
   }
 
   protected addFromElsewhere(): void {
@@ -358,11 +434,15 @@ export class OrgChartPage {
       });
   }
 
-  private openPlace(what: Pick<PlaceDialogData, 'people' | 'member' | 'before'>): void {
+  private openPlace(what: Pick<PlaceDialogData, 'people' | 'member' | 'post' | 'before'>): void {
     const chart = this.chart();
     if (!chart) return;
     const names =
-      what.people.length === 1 ? what.people[0].full_name : `${what.people.length} people`;
+      what.people.length === 1
+        ? what.people[0].full_name
+        : what.people.length === 0
+          ? 'Vacant post'
+          : `${what.people.length} people`;
     this.dialog
       .open<PlaceDialog, PlaceDialogData, PlaceResult>(PlaceDialog, {
         data: { chart, canEdit: this.canEdit(), ...what },
@@ -370,7 +450,13 @@ export class OrgChartPage {
       .afterClosed()
       .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
       .subscribe((done) => {
-        this.toast.success(done === 'saved' ? `${names} saved.` : `${names} taken off the chart.`);
+        this.toast.success(
+          done === 'saved'
+            ? `${names} saved.`
+            : done === 'filled'
+              ? 'The post is not vacant any more.'
+              : `${names} taken off the chart.`,
+        );
         this.selected.set(new Set());
         this.load();
       });
@@ -407,7 +493,7 @@ export class OrgChartPage {
     this.photoRequest?.unsubscribe();
     const have = this.view.photos();
     const ids = [...chart.members, ...chart.waiting]
-      .map((x) => x.person)
+      .flatMap((x) => x.person ?? [])
       .filter((p) => p.has_photo && !have[p.id])
       .map((p) => p.id);
     const parts: string[][] = [];

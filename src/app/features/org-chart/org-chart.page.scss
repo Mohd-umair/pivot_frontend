@@ -115,6 +115,31 @@
   min-width: 100%;
   box-sizing: border-box;
   padding: 24px;
+  position: relative;
+}
+/* The dashed lines to a second manager, over the whole drawing. */
+.links {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  --link: light-dark(#d32f2f, #ff8a80);
+}
+.links path {
+  fill: none;
+  stroke: var(--link);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.links .link {
+  stroke-dasharray: 6 5;
+}
+.links circle,
+.links .tip {
+  fill: var(--link);
+  stroke: none;
 }
 
 .waiting-head {
@@ -172,6 +197,20 @@
 .who strong {
   font-size: 13px;
   color: var(--mat-sys-on-surface);
+}
+.waiting .no-box {
+  flex: none;
+  width: 40px;
+}
+.waiting .seat {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1.5px dashed currentColor;
+  border-radius: 50%;
+  color: var(--app-label);
 }
 .who .lost {
   color: var(--tone-warning);

@@ -22,13 +22,88 @@
   background: var(--app-card-bg);
   scroll-margin: 120px;
 }
+.heads {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
 .team.side,
+.team.bands,
 .inner.side {
   /* Over parts side by side the box keeps its own width, in the middle. */
   width: max-content;
 }
-:host:has(> .team.side) > .box {
+:host:has(> .team.side) > .heads > .box,
+:host:has(> .team.bands) > .heads > .box {
   width: var(--box);
+}
+
+/* --- people who lead together: one row, a bar above them and one below, where the team hangs --- */
+.heads.joint {
+  --stub: 12px;
+  position: relative;
+  gap: 12px;
+  width: max-content;
+  padding: var(--stub) 0;
+}
+.heads.joint > .box {
+  flex: none;
+  width: var(--box);
+}
+.heads.joint::before,
+.heads.joint::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--box) / 2);
+  right: calc(var(--box) / 2 - 2px);
+  border-top: 2px solid var(--line);
+}
+.heads.joint::before {
+  top: 0;
+}
+.heads.joint::after {
+  bottom: 0;
+}
+.heads.joint > .box::before,
+.heads.joint > .box::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  height: var(--stub);
+  border-left: 2px solid var(--line);
+}
+.heads.joint > .box::before {
+  bottom: 100%;
+}
+.heads.joint > .box::after {
+  top: 100%;
+}
+/* No bar where no line arrives: at the top of the chart, and under a closed team. */
+.heads.joint.top::before,
+.heads.joint.top > .box::before,
+.heads.joint:not(.led)::after,
+.heads.joint:not(.led) > .box::after {
+  display: none;
+}
+
+/* A post nobody holds yet. */
+.box.vacant {
+  border: 1.5px dashed light-dark(#8a94a6, #6b7686);
+  background: repeating-linear-gradient(
+    -45deg,
+    transparent 0 8px,
+    color-mix(in srgb, currentColor 4%, transparent) 8px 16px
+  );
+}
+.seat {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1.5px dashed currentColor;
+  border-radius: 50%;
+  color: var(--app-label);
 }
 .box.away {
   background: light-dark(#e6e8eb, #34383d);
@@ -132,30 +207,85 @@
   height: var(--gap);
   border-left: 2px solid var(--line);
 }
-.side > .item {
+.side > .item,
+.band > .item {
   position: relative;
   padding: var(--gap) 8px 0;
 }
 .side > .item::before,
-.side > .item::after {
+.side > .item::after,
+.band > .item::before,
+.band > .item::after {
   content: '';
   position: absolute;
   top: 0;
   height: var(--gap);
   border-top: 2px solid var(--line);
 }
-.side > .item::before {
+.side > .item::before,
+.band > .item::before {
   left: 0;
   right: 50%;
 }
-.side > .item::after {
+.side > .item::after,
+.band > .item::after {
   left: 50%;
   right: 0;
   border-left: 2px solid var(--line);
 }
 .side > .item:first-child::before,
-.side > .item:last-child::after {
+.side > .item:last-child::after,
+.band > .item:last-child::after {
   border-top-color: transparent;
+}
+
+/*
+ * --- bands: the rows of a team under each other. One line runs down their left
+ * side; the bar of every row starts at it.
+ */
+.bands {
+  --trunk: 26px;
+  position: relative;
+  display: grid;
+  justify-items: start;
+  padding: calc(var(--gap) / 2) 0 0 var(--trunk);
+}
+.bands::before {
+  /* down from the box, then left to the line */
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: calc(50% - 1px);
+  height: calc(var(--gap) / 2);
+  border-right: 2px solid var(--line);
+  border-bottom: 2px solid var(--line);
+}
+.band {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+}
+.band:not(:last-child) {
+  padding-bottom: 30px;
+}
+.band::after {
+  /* from the line to the bar of this row */
+  content: '';
+  position: absolute;
+  top: 0;
+  left: calc(-1 * var(--trunk));
+  width: var(--trunk);
+  border-top: 2px solid var(--line);
+}
+.band:not(:last-child)::before {
+  /* the line itself, on to the next row */
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(-1 * var(--trunk));
+  border-left: 2px solid var(--line);
 }
 
 /* --- a column: one line down on the left, and a line of its own to each person --- */
@@ -227,7 +357,8 @@
   padding-top: 10px;
 }
 /* A column under the bar: a line from the middle to its own line on the left. */
-.side > .list {
+.side > .list,
+.band > .list {
   --to-left: calc(8px + var(--indent) / 2 - 1px);
   padding-top: calc(var(--gap) + 10px);
   background: linear-gradient(var(--line) 0 0) var(--to-left) var(--gap) /

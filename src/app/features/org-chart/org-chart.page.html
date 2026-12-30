@@ -63,8 +63,12 @@
       <mat-autocomplete #found="matAutocomplete" (optionSelected)="show($event.option.value)">
         @for (m of matches(); track m.id) {
           <mat-option [value]="m">
-            {{ m.person.full_name }}
-            <span class="muted">· {{ m.person.position?.title }} · {{ m.person.employee_no }}</span>
+            {{ name(m) }}
+            @if (m.person; as p) {
+              <span class="muted">· {{ p.position?.title }} · {{ p.employee_no }}</span>
+            } @else {
+              <span class="muted">· Vacant post</span>
+            }
           </mat-option>
         }
       </mat-autocomplete>
@@ -140,6 +144,9 @@
                   @if (t.onLeave > 0) {
                     · {{ t.onLeave }} on leave
                   }
+                  @if (t.vacant > 0) {
+                    · {{ t.vacant }} vacant
+                  }
                 </span>
               </button>
             }
@@ -168,6 +175,41 @@
               @for (root of tree(); track root.member.id) {
                 <app-chart-node [node]="root" />
               }
+              @if (links().length > 0) {
+                <svg class="links" aria-hidden="true">
+                  <defs>
+                    <marker
+                      id="chart-link-start"
+                      viewBox="0 0 8 8"
+                      refX="4"
+                      refY="4"
+                      markerWidth="8"
+                      markerHeight="8"
+                    >
+                      <circle cx="4" cy="4" r="2.5" />
+                    </marker>
+                    <marker
+                      id="chart-link-end"
+                      viewBox="0 0 8 8"
+                      refX="7"
+                      refY="4"
+                      markerWidth="8"
+                      markerHeight="8"
+                      orient="auto"
+                    >
+                      <path class="tip" d="M1 1 L7 4 L1 7 Z" />
+                    </marker>
+                  </defs>
+                  @for (l of links(); track l.id) {
+                    <path
+                      class="link"
+                      [attr.d]="l.d"
+                      marker-start="url(#chart-link-start)"
+                      marker-end="url(#chart-link-end)"
+                    />
+                  }
+                </svg>
+              }
             </div>
           } @else if (allHidden()) {
             <p class="empty">Nobody on the chart matches the filters.</p>
@@ -191,32 +233,45 @@
             <p>On this project, but nobody has chosen who they work under.</p>
           </div>
           <ul>
-            @for (w of waiting(); track w.person.id) {
-              <li [class.away]="w.person.status === 'on_leave'">
-                <mat-checkbox
-                  [checked]="selected().has(w.person.id)"
-                  (change)="toggle(w.person.id)"
-                  [aria-label]="'Choose ' + w.person.full_name"
-                />
-                <button type="button" (click)="placeOne(w)">
-                  <app-person-photo
-                    [contract]="w.person.contract_type"
-                    [photo]="view.photos()[w.person.id]"
-                    [away]="w.person.status === 'on_leave'"
+            @for (w of waiting(); track w.person?.id ?? w.id) {
+              <li [class.away]="w.person?.status === 'on_leave'">
+                @if (w.person; as p) {
+                  <mat-checkbox
+                    [checked]="selected().has(p.id)"
+                    (change)="toggle(p.id)"
+                    [aria-label]="'Choose ' + p.full_name"
                   />
+                } @else {
+                  <span class="no-box"></span>
+                }
+                <button type="button" (click)="placeOne(w)">
+                  @if (w.person; as p) {
+                    <app-person-photo
+                      [contract]="p.contract_type"
+                      [photo]="view.photos()[p.id]"
+                      [away]="p.status === 'on_leave'"
+                    />
+                  } @else {
+                    <span class="seat" aria-hidden="true"><mat-icon>person_outline</mat-icon></span>
+                  }
                   <span class="who">
-                    <strong>{{ w.person.full_name }}</strong>
-                    <span>{{ w.person.position?.title }}</span>
-                    @if (w.person.status === 'on_leave') {
-                      <span>On leave</span>
+                    <strong>{{ name(w) }}</strong>
+                    @if (w.person; as p) {
+                      <span>{{ p.position?.title }}</span>
+                      @if (p.status === 'on_leave') {
+                        <span>On leave</span>
+                      }
+                    } @else {
+                      <span>Vacant post</span>
                     }
                     @if (w.was_under) {
                       <span class="lost"
-                        >Worked under {{ w.was_under }}, who is not here any more</span
+                        >{{ w.person ? 'Worked' : 'Was' }} under {{ w.was_under }}, who is not here
+                        any more</span
                       >
                     }
                     @if (w.team > 0) {
-                      <span>{{ w.team }} under them</span>
+                      <span>{{ w.team }} under {{ w.person ? 'them' : 'it' }}</span>
                     }
                   </span>
                 </button>
@@ -240,6 +295,10 @@
             </button>
             <button mat-button type="button" (click)="addFromElsewhere()">
               From another project
+            </button>
+            <button mat-button type="button" (click)="addPost()">
+              <mat-icon>person_add_alt</mat-icon>
+              Add vacant post
             </button>
           </div>
         </section>
