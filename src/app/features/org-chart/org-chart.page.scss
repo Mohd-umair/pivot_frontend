@@ -222,3 +222,38 @@
   padding: 12px;
   border-top: 1px solid var(--app-rule);
 }
+
+/* What follows the mouse while a box or a person is dragged. */
+.ghost {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 320px;
+  margin: 14px 0 0 14px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 8px;
+  background: var(--mat-sys-inverse-surface);
+  color: var(--mat-sys-inverse-on-surface);
+  font: 600 13px/20px var(--app-font);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 25%);
+}
+.ghost mat-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+:host-context(body.chart-dragging) {
+  cursor: grabbing;
+  user-select: none;
+}
+:host-context(body.chart-dragging) .canvas,
+:host-context(body.chart-dragging) button {
+  cursor: grabbing;
+}

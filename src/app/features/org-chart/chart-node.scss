@@ -3,6 +3,7 @@
   --gap: 22px; /* height of the lines between two levels */
   --indent: 18px; /* a column stands this much to the right of its line */
   --box: 224px;
+  --box-max: 440px; /* a box that stands alone grows with its name up to this */
 
   display: flex;
   flex-direction: column;
@@ -33,29 +34,40 @@
   /* Over parts side by side the box keeps its own width, in the middle. */
   width: max-content;
 }
-:host:has(> .team.side) > .heads > .box,
-:host:has(> .team.bands) > .heads > .box {
-  width: var(--box);
+:host:has(> .team.side) > .heads:not(.joint) > .box,
+:host:has(> .team.bands) > .heads:not(.joint) > .box {
+  /* As wide as its name needs, like the boxes of a list: a long name stays on one line. */
+  width: max-content;
+  max-width: var(--box-max);
 }
 
-/* --- people who lead together: one row, a bar above them and one below, where the team hangs --- */
+/*
+ * --- people who lead together: one row, a bar above them and one below, where the team hangs.
+ * All of them are as wide as the widest, so the bars can run from the middle of the
+ * first box to the middle of the last (--heads = how many they are).
+ */
 .heads.joint {
   --stub: 12px;
+  --between: 12px;
+  --half: calc((100% - (var(--heads) - 1) * var(--between)) / (2 * var(--heads)));
   position: relative;
-  gap: 12px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: var(--between);
   width: max-content;
   padding: var(--stub) 0;
 }
 .heads.joint > .box {
-  flex: none;
-  width: var(--box);
+  width: auto;
+  max-width: var(--box-max);
 }
 .heads.joint::before,
 .heads.joint::after {
   content: '';
   position: absolute;
-  left: calc(var(--box) / 2);
-  right: calc(var(--box) / 2 - 2px);
+  left: var(--half);
+  right: calc(var(--half) - 2px);
   border-top: 2px solid var(--line);
 }
 .heads.joint::before {
@@ -116,6 +128,15 @@
 }
 .box.aside .person {
   opacity: 0.6;
+}
+/* While somebody is dragged: the box they would work under, and their own box. */
+.box.drop {
+  outline: 3px solid var(--app-link);
+  outline-offset: 2px;
+  background: color-mix(in srgb, var(--app-link) 10%, var(--app-card-bg));
+}
+.box.dragged {
+  opacity: 0.45;
 }
 .box.found {
   outline: 3px solid var(--app-link);

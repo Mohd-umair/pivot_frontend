@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Type, WritableSignal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
@@ -414,6 +414,128 @@ describe('OrgChartPage', () => {
     expect(el.querySelector('#chart-box-hand')).toBeNull();
     expect(el.querySelectorAll('.links .link')).toHaveLength(0);
   });
+
+  it('zooms with the wheel', async () => {
+    setup(gateway);
+    const { el, fixture } = await show(OrgChartPage);
+    const page = fixture.componentInstance as unknown as { wheel(e: object): void };
+    const turn = (deltaY: number) =>
+      page.wheel({ deltaY, deltaMode: 0, clientX: 0, clientY: 0, preventDefault: () => undefined });
+
+    const percent = () => parseInt(el.querySelector('.percent')?.textContent ?? '', 10);
+    const start = percent();
+
+    turn(-100);
+    await fixture.whenStable();
+    expect(percent()).toBe(Math.round(start * Math.exp(100 / 700)));
+    // Many small steps of a touchpad add up.
+    for (let i = 0; i < 20; i++) turn(5);
+    await fixture.whenStable();
+    expect(percent()).toBe(start);
+  });
+
+  describe('dragging', () => {
+    const press = (page: object, target: Element | null | undefined) =>
+      (page as { press(e: object): void }).press({
+        target,
+        pointerType: 'mouse',
+        button: 0,
+        clientX: 0,
+        clientY: 0,
+        preventDefault: () => undefined,
+      });
+    const mouse = (type: string, at: number) =>
+      window.dispatchEvent(new MouseEvent(type, { clientX: at, clientY: at }));
+    const under = (box: Element | null) => (document.elementFromPoint = () => box);
+
+    it('offers the box somebody is dropped on as their manager, and saves nothing itself', async () => {
+      setup(gateway);
+      const { el, fixture } = await show(OrgChartPage);
+      const open = vi
+        .spyOn(TestBed.inject(MatDialog), 'open')
+        .mockReturnValue({ afterClosed: () => of(undefined) } as never);
+      const box = (id: string) => el.querySelector(`#chart-box-${id}`);
+
+      // A click is not a drag.
+      press(fixture.componentInstance, box('night')?.querySelector('.person'));
+      mouse('pointerup', 0);
+      expect(open).not.toHaveBeenCalled();
+
+      press(fixture.componentInstance, box('night')?.querySelector('.person'));
+      under(box('office'));
+      mouse('pointermove', 80);
+      await fixture.whenStable();
+      expect(box('office')?.classList.contains('drop')).toBe(true);
+      expect(box('night')?.classList.contains('dragged')).toBe(true);
+      expect(el.querySelector('.ghost')?.textContent).toContain('Person night');
+      mouse('pointerup', 80);
+      await fixture.whenStable();
+
+      expect(el.querySelector('.ghost')).toBeNull();
+      expect(open).toHaveBeenCalledTimes(1);
+      const data = open.mock.calls[0][1]?.data as PlaceDialogData;
+      expect([data.member?.id, data.under]).toEqual(['night', 'office']);
+    });
+
+    it('never drops somebody on their own team, on their manager, or for a viewer', async () => {
+      setup(gateway);
+      let shown = await show(OrgChartPage);
+      const open = vi.spyOn(TestBed.inject(MatDialog), 'open');
+      for (const target of ['hand', 'manager']) {
+        press(
+          shown.fixture.componentInstance,
+          shown.el.querySelector('#chart-box-engineer .person'),
+        );
+        under(shown.el.querySelector(`#chart-box-${target}`));
+        mouse('pointermove', 80);
+        await shown.fixture.whenStable();
+        expect(shown.el.querySelector('.box.drop')).toBeNull();
+        mouse('pointerup', 80);
+      }
+      expect(open).not.toHaveBeenCalled();
+
+      TestBed.resetTestingModule();
+      setup(gateway, { can: ['org-chart.chart.view'] });
+      shown = await show(OrgChartPage);
+      press(shown.fixture.componentInstance, shown.el.querySelector('#chart-box-night .person'));
+      mouse('pointermove', 80);
+      await shown.fixture.whenStable();
+      expect(shown.el.querySelector('.ghost')).toBeNull();
+      mouse('pointerup', 80);
+    });
+
+    it('takes everybody ticked along from Not placed yet', async () => {
+      const second = {
+        ...chart.waiting[0],
+        person: { ...newcomer, id: 'e-new2', full_name: 'Person new2' },
+      };
+      setup({ ...gateway, chart: () => of({ ...chart, waiting: [...chart.waiting, second] }) });
+      const { el, fixture } = await show(OrgChartPage);
+      const open = vi
+        .spyOn(TestBed.inject(MatDialog), 'open')
+        .mockReturnValue({ afterClosed: () => of(undefined) } as never);
+      const page = fixture.componentInstance as unknown as {
+        toggle(id: string): void;
+        grabWaiting(e: object, w: WaitingPerson): void;
+        waiting(): readonly WaitingPerson[];
+      };
+      page.toggle('e-new');
+      page.toggle('e-new2');
+
+      page.grabWaiting(
+        { pointerType: 'mouse', button: 0, clientX: 0, clientY: 0 },
+        page.waiting()[0],
+      );
+      under(el.querySelector('#chart-box-foreman'));
+      mouse('pointermove', 80);
+      await fixture.whenStable();
+      expect(el.querySelector('.ghost')?.textContent).toContain('2 people');
+      mouse('pointerup', 80);
+
+      const data = open.mock.calls[0][1]?.data as PlaceDialogData;
+      expect([data.people.map((p) => p.id), data.under]).toEqual([['e-new', 'e-new2'], 'foreman']);
+    });
+  });
 });
 
 describe('PlaceDialog', () => {
@@ -428,6 +550,9 @@ describe('PlaceDialog', () => {
     setManager(id: string): void;
     managers: readonly ChartMember[];
     beside(): readonly ChartMember[];
+    manager(): string | null;
+    tower(): string;
+    section(): string;
     leadsWith: WritableSignal<string>;
     coordinatesWith: WritableSignal<string>;
     postTitle: WritableSignal<string>;
@@ -518,6 +643,26 @@ describe('PlaceDialog', () => {
         coordinates_with: 'hand',
       }),
     );
+  });
+
+  it('starts with the box somebody was dropped on as the manager', async () => {
+    // New on the chart: the tower of the manager, as when the user chooses one.
+    setup({}, { data: data({ under: 'foreman' }) });
+    let inside = (await show(PlaceDialog)).fixture.componentInstance as unknown as Inside;
+    expect([inside.manager(), inside.tower()]).toEqual(['foreman', 't1']);
+
+    // With a place already: the section of the new manager; the tower stays, as that one has none.
+    TestBed.resetTestingModule();
+    const m = member('foreman', 'engineer', { tower: 't1' });
+    setup({}, { data: data({ people: [m.person], member: m, under: 'office' }) });
+    inside = (await show(PlaceDialog)).fixture.componentInstance as unknown as Inside;
+    expect([inside.manager(), inside.tower(), inside.section()]).toEqual(['office', 't1', 's1']);
+
+    // Their own team is never the manager, however the popup was opened.
+    TestBed.resetTestingModule();
+    setup({}, { data: data({ people: [m.person], member: m, under: 'hand' }) });
+    inside = (await show(PlaceDialog)).fixture.componentInstance as unknown as Inside;
+    expect(inside.manager()).toBe('engineer');
   });
 
   it('adds a vacant post, changes one, gives it to somebody, and removes it', async () => {

@@ -10,6 +10,9 @@ export class ChartView {
   /** By employee id. They arrive after the chart. */
   readonly photos = signal<Readonly<Record<string, string>>>({});
   readonly found = signal<string | null>(null);
+  /** While a box is dragged: the box itself, and the box it would be dropped on. */
+  readonly dragged = signal<string | null>(null);
+  readonly dropAt = signal<string | null>(null);
   readonly clicked = new Subject<ChartMember>();
 
   toggle(id: string): void {

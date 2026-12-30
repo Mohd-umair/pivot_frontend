@@ -51,6 +51,7 @@ import {
   matchesFilters,
   pathTo,
   teamHeads,
+  teamOf,
 } from './chart-tree';
 import { ChartView, boxId } from './chart-view';
 import { FindPersonDialog } from './find-person.dialog';
@@ -71,6 +72,21 @@ const MAX_ZOOM = 1.5;
 /** A new drawing starts no smaller than this, so that the names can be read. */
 const READABLE = 0.6;
 const SIDE_SPACE = 64;
+
+/** The mouse must move this far with the button down before a box counts as dragged. */
+const DRAG_START = 6;
+/** Near the edge of the chart a drag moves the chart along. */
+const DRAG_EDGE = 48;
+
+type Placing = Pick<PlaceDialogData, 'people' | 'member' | 'post' | 'before'>;
+
+/** What the user holds with the mouse: a box of the chart, or people from Not placed yet. */
+interface Drag {
+  readonly what: Placing;
+  readonly label: string;
+  /** Boxes it cannot be dropped on: itself, its own team, and where it stands already. */
+  readonly banned: ReadonlySet<string>;
+}
 
 /** A dashed line on the drawing: from a second manager to the one who coordinates with them. */
 interface ChartLink {
@@ -206,6 +222,9 @@ export class OrgChartPage {
   private readonly drawing = viewChild<ElementRef<HTMLElement>>('drawing');
 
   protected readonly name = boxName;
+  /** What follows the mouse while something is dragged. */
+  protected readonly ghost = signal<{ label: string; x: number; y: number } | null>(null);
+  private exactZoom = 1;
   /** The dashed lines, measured on the drawing after it is on the screen. */
   protected readonly links = signal<readonly ChartLink[]>([], {
     equal: (a, b) => a.length === b.length && a.every((l, i) => l.d === b[i].d),
@@ -295,8 +314,145 @@ export class OrgChartPage {
     this.zoom.set(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.floor(value * 100) / 100)));
   }
 
+  /** The wheel makes the chart bigger or smaller; the spot under the mouse stays where it is. */
+  protected wheel(e: WheelEvent): void {
+    const canvas = this.canvas()?.nativeElement;
+    if (!canvas || e.deltaY === 0) return;
+    e.preventDefault(); // the page must not scroll or zoom itself
+    const before = this.zoom();
+    // The zoom is kept in whole percent; a touchpad sends many small steps, which must add up.
+    if (Math.abs(this.exactZoom - before) > 0.011) this.exactZoom = before;
+    const turn = Math.max(-240, Math.min(240, e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY));
+    this.exactZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, this.exactZoom * Math.exp(-turn / 700)));
+    const after = Math.round(this.exactZoom * 100) / 100;
+    if (after === before) return;
+    // A small chart stands in the middle of the page, so measure from the chart, not the page.
+    const chart = this.drawing()?.nativeElement.querySelector(':scope > app-chart-node');
+    const from = chart?.getBoundingClientRect();
+    this.zoom.set(after);
+    if (!chart || !from) return;
+    const grown = after / before;
+    this.afterDrawing(() => {
+      const now = chart.getBoundingClientRect();
+      canvas.scrollLeft += now.left + (e.clientX - from.left) * grown - e.clientX;
+      canvas.scrollTop += now.top + (e.clientY - from.top) * grown - e.clientY;
+    });
+  }
+
+  /** On the chart: a box is taken along to another box, the empty space is pulled. */
+  protected press(start: PointerEvent): void {
+    const box = (start.target as Element).closest('.box .person')?.closest('.box');
+    const member = box && this.chart()?.members.find((m) => boxId(m.id) === box.id);
+    if (member) this.grabBox(start, member);
+    else this.pull(start);
+  }
+
+  private grabBox(start: PointerEvent, member: ChartMember): void {
+    const chart = this.chart();
+    if (!chart) return;
+    const banned = new Set(teamOf(chart.members, member.id));
+    if (member.reports_to) banned.add(member.reports_to);
+    this.grab(start, {
+      what: { people: member.person ? [member.person] : [], member },
+      label: boxName(member),
+      banned,
+    });
+  }
+
+  /** From Not placed yet: the one under the mouse, or everybody ticked when they are one of them. */
+  protected grabWaiting(start: PointerEvent, waiting: WaitingPerson): void {
+    const ticked = this.waiting().filter((w) => w.person && this.selected().has(w.person.id));
+    const many = ticked.length > 1 && ticked.includes(waiting);
+    this.grab(start, {
+      what: many
+        ? { people: ticked.flatMap((w) => w.person ?? []), member: null }
+        : this.placing(waiting),
+      label: many ? `${ticked.length} people` : boxName(waiting),
+      banned: new Set(),
+    });
+  }
+
+  /**
+   * Follows the mouse with what is held, marks the box under it, and on release
+   * opens the popup with that box as the manager: nothing is saved by the drop alone.
+   */
+  private grab(start: PointerEvent, drag: Drag): void {
+    if (!this.canEdit() || start.pointerType === 'touch' || start.button !== 0) return;
+    const boxUnder = (e: PointerEvent): ChartMember | null => {
+      const id = document.elementFromPoint(e.clientX, e.clientY)?.closest('.box')?.id;
+      const member = id ? this.chart()?.members.find((m) => boxId(m.id) === id) : undefined;
+      return member && !drag.banned.has(member.id) ? member : null;
+    };
+    let moved = false;
+    let last: PointerEvent | null = null;
+    // Held still near an edge, the chart keeps moving, and the box under the mouse changes.
+    const along = setInterval(() => {
+      if (last && this.moveAlong(last)) this.view.dropAt.set(boxUnder(last)?.id ?? null);
+    }, 40);
+    const move = (e: PointerEvent) => {
+      const far = Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) >= DRAG_START;
+      if (!moved && !far) return;
+      if (!moved) {
+        moved = true;
+        document.body.classList.add('chart-dragging');
+        this.view.dragged.set(drag.what.member?.id ?? null);
+      }
+      last = e;
+      this.ghost.set({ label: drag.label, x: e.clientX, y: e.clientY });
+      this.view.dropAt.set(boxUnder(e)?.id ?? null);
+    };
+    const end = (target: ChartMember | null) => {
+      clearInterval(along);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', drop);
+      window.removeEventListener('pointercancel', cancel);
+      window.removeEventListener('keydown', key);
+      if (!moved) return; // a plain click: the popup of the box opens as always
+      document.body.classList.remove('chart-dragging');
+      this.ghost.set(null);
+      this.view.dragged.set(null);
+      this.view.dropAt.set(null);
+      // The click that ends a drag must not open the popup of the box under the mouse.
+      const swallow = (click: Event) => {
+        click.stopPropagation();
+        click.preventDefault();
+      };
+      window.addEventListener('click', swallow, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener('click', swallow, { capture: true }));
+      if (target) this.openPlace({ ...drag.what, under: target.id });
+    };
+    const drop = (e: PointerEvent) => end(moved ? boxUnder(e) : null);
+    const cancel = () => end(null);
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') end(null);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', drop);
+    window.addEventListener('pointercancel', cancel);
+    window.addEventListener('keydown', key);
+  }
+
+  /** Held near an edge of the chart, the drag scrolls it that way. Says whether it moved. */
+  private moveAlong(e: PointerEvent): boolean {
+    const canvas = this.canvas()?.nativeElement;
+    if (!canvas) return false;
+    const box = canvas.getBoundingClientRect();
+    const inside =
+      e.clientX > box.left &&
+      e.clientX < box.right &&
+      e.clientY > box.top &&
+      e.clientY < box.bottom;
+    if (!inside) return false;
+    const from = { x: canvas.scrollLeft, y: canvas.scrollTop };
+    if (e.clientX < box.left + DRAG_EDGE) canvas.scrollLeft -= 16;
+    if (e.clientX > box.right - DRAG_EDGE) canvas.scrollLeft += 16;
+    if (e.clientY < box.top + DRAG_EDGE) canvas.scrollTop -= 16;
+    if (e.clientY > box.bottom - DRAG_EDGE) canvas.scrollTop += 16;
+    return canvas.scrollLeft !== from.x || canvas.scrollTop !== from.y;
+  }
+
   /** Pull the empty space to move the chart. Touch screens scroll by themselves. */
-  protected pull(start: PointerEvent): void {
+  private pull(start: PointerEvent): void {
     const canvas = this.canvas()?.nativeElement;
     if (!canvas || start.pointerType !== 'mouse' || start.button !== 0) return;
     if ((start.target as Element).closest('button')) return;
@@ -396,14 +552,18 @@ export class OrgChartPage {
     });
   }
 
-  /** Somebody without a place, or a vacant post whose manager left. */
   protected placeOne(waiting: WaitingPerson): void {
-    this.openPlace({
+    this.openPlace(this.placing(waiting));
+  }
+
+  /** Somebody without a place, or a vacant post whose manager left. */
+  private placing(waiting: WaitingPerson): Placing {
+    return {
       people: waiting.person ? [waiting.person] : [],
       member: null,
       ...(waiting.person ? {} : { post: { id: waiting.id, title: waiting.post ?? '' } }),
       ...(waiting.was_under ? { before: waiting } : {}),
-    });
+    };
   }
 
   protected placeSelected(): void {
@@ -434,7 +594,7 @@ export class OrgChartPage {
       });
   }
 
-  private openPlace(what: Pick<PlaceDialogData, 'people' | 'member' | 'post' | 'before'>): void {
+  private openPlace(what: Placing & Pick<PlaceDialogData, 'under'>): void {
     const chart = this.chart();
     if (!chart) return;
     const names =
