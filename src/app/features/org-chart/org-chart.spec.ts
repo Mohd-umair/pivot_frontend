@@ -26,6 +26,7 @@ import {
 } from './chart-tree';
 import { OrgChartGateway } from './org-chart.gateway';
 import {
+  Candidate,
   ChartMember,
   ChartPerson,
   Designation,
@@ -35,6 +36,7 @@ import {
 } from './org-chart.models';
 import { OrgChartPage } from './org-chart.page';
 import { PlaceDialog, PlaceDialogData } from './place.dialog';
+import { CandidatesDialog, CandidatesDialogData } from './candidates.dialog';
 import { PostsDialog, PostsDialogData } from './posts.dialog';
 import { changesOf, problemOf, sumOf } from './staff-requirement';
 import { StaffRequirementPage } from './staff-requirement.page';
@@ -869,6 +871,7 @@ describe('PlaceDialog', () => {
     const taken = setup(
       { savePost, place, positions },
       {
+        can: ['org-chart.chart.edit'],
         data: data({
           people: [],
           member: post,
@@ -880,6 +883,7 @@ describe('PlaceDialog', () => {
     inside = dialog.fixture.componentInstance as unknown as Inside;
     expect(dialog.el.textContent).toContain('Give the post to');
     expect(dialog.el.textContent).toContain('Person old was in this post');
+    expect(dialog.button('Choose a person')).toBeUndefined();
     expect(dialog.el.textContent).not.toContain('How many posts');
     expect(inside.candidates().map((p) => p.id)).toEqual(['e-new', 'e-aaa']);
     expect(dialog.button('Remove the post')).toBeDefined();
@@ -906,6 +910,52 @@ describe('PlaceDialog', () => {
       expect.objectContaining({ people: ['e-new'], post: 'vp', reports_to: 'engineer' }),
     );
     expect(taken.close).toHaveBeenCalledWith('filled');
+  });
+
+  it('gives a vacant post to somebody chosen from the whole company', async () => {
+    const place = vi.fn(() => of(undefined));
+    const post = vacantPost('vp', 'engineer', { position: { id: 'pos-f', title: 'Foreman' } });
+    const elsewhere: Candidate = {
+      ...newcomer,
+      id: 'e-far',
+      full_name: 'Person far',
+      project: { code: 'P902', name: 'Villas' },
+      group: 'placed',
+      holds: [{ project: 'P902', post: 'Foreman' }],
+    };
+    const done = setup(
+      { place, positions: () => of([]) },
+      { data: data({ people: [], member: post, chart: { ...chart, members: [post] } }) },
+    );
+    const { el, button, fixture } = await show(PlaceDialog);
+    const open = vi
+      .spyOn(fixture.debugElement.injector.get(MatDialog), 'open')
+      .mockReturnValue({ afterClosed: () => of(elsewhere) } as never);
+
+    // No list of Not placed yet here: the user chooses from everybody.
+    expect(el.querySelector('mat-select[aria-label="Give the post to"]')).toBeNull();
+    expect(el.textContent).toContain('Nobody yet (the post stays vacant)');
+
+    button('Choose a person')?.click();
+    await fixture.whenStable();
+    expect(open.mock.lastCall?.[0]).toBe(CandidatesDialog);
+    expect((open.mock.lastCall?.[1] as { data: CandidatesDialogData }).data).toEqual({
+      project,
+      post: 'vp',
+      label: 'Foreman',
+      position: 'Foreman',
+    });
+    expect(el.textContent).toContain('Person far');
+    expect(el.textContent).toContain(
+      'Holds the post Foreman on the chart of P902, and stays in it.',
+    );
+    expect(el.textContent).toContain(
+      'Their project stays P902 until the transfer is made in the ERP',
+    );
+
+    button('Save')?.click();
+    expect(place).toHaveBeenCalledWith(expect.objectContaining({ people: ['e-far'], post: 'vp' }));
+    expect(done.close).toHaveBeenCalledWith('filled');
   });
 
   it('empties a post and leaves it on the chart, or removes the post', async () => {
@@ -1111,6 +1161,80 @@ describe('ChartSetupPage', () => {
   });
 });
 
+describe('CandidatesDialog', () => {
+  const data: CandidatesDialogData = { project, post: 'vp', label: 'Foreman', position: 'Foreman' };
+  const person = (
+    id: string,
+    group: Candidate['group'],
+    over: Partial<Candidate> = {},
+  ): Candidate => ({
+    ...newcomer,
+    id,
+    employee_no: id,
+    full_name: `Person ${id}`,
+    has_photo: false,
+    group,
+    holds: [],
+    ...over,
+  });
+  const far = { code: 'P902', name: 'Villas' };
+  const people = [
+    person('here', 'here', { has_photo: true }),
+    person('free', 'free', { project: far }),
+    person('busy', 'placed', { project: far, holds: [{ project: 'P902', post: 'Foreman' }] }),
+  ];
+  /** The search waits a moment before it asks. */
+  const settled = async (fixture: { whenStable(): Promise<unknown> }) => {
+    await new Promise((done) => setTimeout(done, 350));
+    await fixture.whenStable();
+  };
+
+  it('lists the people with their project and their post now, and asks again for a search', async () => {
+    const candidates = vi.fn(() => of({ people, total: 57 }));
+    const photos = vi.fn(() => of({ here: 'data:image/png;base64,AA==' }));
+    setup({ candidates, photos }, { data });
+    const { el, fixture } = await show(CandidatesDialog);
+    await settled(fixture);
+
+    expect(candidates).toHaveBeenCalledWith('p1', 'vp', '', false);
+    expect(photos).toHaveBeenCalledWith('p1', ['here']); // only those who have a photo
+    const rows = [...el.querySelectorAll('tbody tr')].map((r) => r.textContent ?? '');
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toContain('Waits for a post here');
+    expect(rows[1]).toContain('P902');
+    expect(rows[1]).toContain('In no post');
+    expect(rows[2]).toContain('P902 · Foreman');
+    expect(el.textContent).toContain('The first 3 of 57.');
+    expect(el.querySelector('button[aria-label="Choose Person free"]')).not.toBeNull();
+
+    const inside = fixture.componentInstance as unknown as {
+      search: WritableSignal<string>;
+      others: WritableSignal<boolean>;
+    };
+    inside.search.set('  ali ');
+    inside.others.set(true);
+    await settled(fixture);
+    expect(candidates).toHaveBeenLastCalledWith('p1', 'vp', 'ali', true);
+  });
+
+  it('says so when nobody fits, or when the list cannot be read', async () => {
+    setup({ candidates: () => of({ people: [], total: 0 }) }, { data });
+    let dialog = await show(CandidatesDialog);
+    await settled(dialog.fixture);
+    expect(dialog.el.textContent).toContain('Nobody in the company has this position');
+
+    TestBed.resetTestingModule();
+    const refused = new HttpErrorResponse({
+      status: 422,
+      error: { errors: { post: ['This vacant post is not here any more. Open the chart again.'] } },
+    });
+    setup({ candidates: () => throwError(() => refused) }, { data });
+    dialog = await show(CandidatesDialog);
+    await settled(dialog.fixture);
+    expect(dialog.el.textContent).toContain('This vacant post is not here any more.');
+    expect(dialog.el.querySelector('table')).toBeNull();
+  });
+});
 describe('WorksUnderDialog', () => {
   const mason: Designation = {
     id: 'd1',

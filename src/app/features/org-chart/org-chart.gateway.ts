@@ -5,6 +5,7 @@ import { Observable, map } from 'rxjs';
 import { ApiUrl } from '../../core/http/api-url';
 import { Project } from '../../core/project/project.models';
 import {
+  Candidates,
   ChartImport,
   ChartPerson,
   ChartPosition,
@@ -33,6 +34,13 @@ export abstract class OrgChartGateway {
   ): Observable<Readonly<Record<string, string>>>;
   /** People of other projects who can be added to this chart too. */
   abstract findPeople(project: string, search: string): Observable<readonly ChartPerson[]>;
+  /** People of the whole company who could take this vacant post (org-chart.candidates.view). */
+  abstract candidates(
+    project: string,
+    post: string,
+    search: string,
+    others: boolean,
+  ): Observable<Candidates>;
   abstract place(payload: PlacePayload): Observable<void>;
   /** The designations a post can have. */
   abstract positions(): Observable<readonly ChartPosition[]>;
@@ -88,6 +96,22 @@ export class HttpOrgChartGateway extends OrgChartGateway {
 
   findPeople(project: string, search: string): Observable<readonly ChartPerson[]> {
     return this.get('people', new HttpParams().set('project', project).set('search', search));
+  }
+
+  candidates(
+    project: string,
+    post: string,
+    search: string,
+    others: boolean,
+  ): Observable<Candidates> {
+    return this.get(
+      'candidates',
+      new HttpParams()
+        .set('project', project)
+        .set('post', post)
+        .set('search', search)
+        .set('others', others ? '1' : '0'),
+    );
   }
 
   place(payload: PlacePayload): Observable<void> {

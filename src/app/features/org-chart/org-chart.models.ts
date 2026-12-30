@@ -187,6 +187,28 @@ export interface Designation {
   readonly shown: number;
 }
 
+/** A post somebody holds on the chart of a project. */
+export interface HeldPost {
+  /** The code of the project. */
+  readonly project: string;
+  readonly post: string;
+}
+
+/**
+ * Somebody who could take a vacant post. `here` = of this project and waiting for
+ * a post, `free` = in no post on any chart, `placed` = holds a post on another chart.
+ */
+export interface Candidate extends ChartPerson {
+  readonly group: 'here' | 'free' | 'placed';
+  readonly holds: readonly HeldPost[];
+}
+
+export interface Candidates {
+  readonly people: readonly Candidate[];
+  /** Everybody who fits; `people` is the first part of them. */
+  readonly total: number;
+}
+
 /** One designation on the Staff requirement page. */
 export interface RequirementRow {
   readonly id: string;
