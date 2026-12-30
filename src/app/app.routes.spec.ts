@@ -6,12 +6,17 @@ import { routes } from './app.routes';
 import { AuthGateway } from './core/auth/auth.gateway';
 import { CurrentUser, Permission } from './core/auth/auth.models';
 import { ADMIN_ROUTES } from './features/admin/admin.routes';
+import { PROJECT_ROUTES } from './features/admin/projects/projects.routes';
 import { EMPLOYEE_ROUTES } from './features/employees/employees.routes';
 import { NAVIGATION } from './layout/navigation';
 
 /** Every page address with all the guards on the way to it. */
 function pages(list: Routes, prefix = '', guards: unknown[] = []): Map<string, unknown[]> {
-  const lazy: Record<string, Routes> = { employees: EMPLOYEE_ROUTES, admin: ADMIN_ROUTES };
+  const lazy: Record<string, Routes> = {
+    employees: EMPLOYEE_ROUTES,
+    admin: ADMIN_ROUTES,
+    projects: PROJECT_ROUTES,
+  };
   const found = new Map<string, unknown[]>();
   for (const r of list as Route[]) {
     const path = [prefix, r.path].filter(Boolean).join('/');
@@ -117,11 +122,13 @@ describe('one page, one permission', () => {
     ['safety.compliance.export', 'reports'],
     ['manpower.zones.view', 'manpower/zones'],
     ['org-chart.chart.view', 'org-chart'],
-    ['org-chart.towers.view', 'chart-setup'],
+    ['org-chart.towers.view', 'towers'],
+    ['org-chart.designations.view', 'standard-structure'],
+    ['org-chart.requirement.view', 'staff-requirement'],
     ['manpower.supplier-workers.view', 'manpower/supplier-workers'],
     ['manpower.timesheets.view', 'manpower/timesheets'],
     ['manpower.month.view', 'manpower/month'],
-    ['admin.projects.view', 'admin/projects'],
+    ['admin.projects.view', 'projects'],
     ['admin.settings.view', 'admin/settings'],
     ['admin.alert-rules.view', 'admin/settings'],
     ['admin.menu.view', 'admin/settings/menu'],
@@ -152,6 +159,8 @@ describe('the first page', () => {
     [['ppe.kits.view'], '/ppe/kits'],
     [['qr.tags.scan'], '/scan'],
     [['admin.roles.view', 'attendance.other-site.view'], '/admin'],
+    [['admin.projects.view', 'admin.roles.view'], '/projects'],
+    [['org-chart.designations.view'], '/standard-structure'],
     [['attendance.transfer-requests.view'], '/attendance/transfers'],
     [[], '/forbidden'],
   ] as [Permission[], string][])('%s starts on %s', async (permissions, url) => {

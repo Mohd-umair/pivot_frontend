@@ -14,7 +14,6 @@ import {
   SettingsGateway,
 } from './settings/settings.gateways';
 import { HttpMenuAdminGateway, MenuAdminGateway } from './menu/menu-admin.gateway';
-import { HttpProjectsAdminGateway, ProjectsAdminGateway } from './projects/projects-admin.gateway';
 import { ErpSyncGateway, HttpErpSyncGateway } from './erp-sync/erp-sync.gateway';
 
 const title = (t: string) => `${t} · Administration · Induction Records`;
@@ -33,7 +32,6 @@ export const ADMIN_ROUTES: Routes = [
       { provide: SettingsGateway, useClass: HttpSettingsGateway },
       { provide: AuditGateway, useClass: HttpAuditGateway },
       { provide: MenuAdminGateway, useClass: HttpMenuAdminGateway },
-      { provide: ProjectsAdminGateway, useClass: HttpProjectsAdminGateway },
       { provide: ErpSyncGateway, useClass: HttpErpSyncGateway },
       // Route-level dialog services build dialogs from THIS injector, so dialog
       // components can inject the gateways above (the root ones can't).
@@ -86,13 +84,6 @@ export const ADMIN_ROUTES: Routes = [
         data: { help: 'admin.roles' },
         canMatch: [permissionGuard('admin.roles.view')],
         loadComponent: () => import('./roles/role-editor.page').then((m) => m.RoleEditorPage),
-      },
-      {
-        path: 'projects',
-        title: title('Projects'),
-        data: { help: 'admin.projects' },
-        canMatch: [permissionGuard('admin.projects.view')],
-        loadComponent: () => import('./projects/projects.page').then((m) => m.ProjectsPage),
       },
       {
         path: 'settings',

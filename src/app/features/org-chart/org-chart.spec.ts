@@ -9,7 +9,8 @@ import { Permission } from '../../core/auth/auth.models';
 import { signedInWith } from '../../core/auth/auth.testing';
 import { ProjectContextService } from '../../core/project/project-context.service';
 import { ChartImportDialog } from './chart-import.dialog';
-import { ChartSetupPage } from './chart-setup.page';
+import { StandardStructurePage } from './standard-structure.page';
+import { TowersPage } from './towers.page';
 import {
   ChartFilters,
   ChartNode,
@@ -1061,12 +1062,34 @@ describe('ChartImportDialog', () => {
   });
 });
 
-describe('ChartSetupPage', () => {
+describe('TowersPage', () => {
   const lists = {
     towers: [{ ...chart.towers[0], people: 3 }],
     sections: [{ ...chart.sections[0], people: 1 }],
   };
 
+  it('lists the towers and sections of the project, and nothing of the designations', async () => {
+    setup({ setup: () => of(lists) }, { can: ['org-chart.towers.view'] });
+    const { el, button } = await show(TowersPage);
+
+    expect(el.querySelector('app-page-header')?.textContent).toContain('Towers & sections');
+    expect(el.textContent).toContain('Tower 1');
+    expect(el.textContent).toContain('Engineering');
+    expect(el.textContent).toContain('Above the towers');
+    expect(el.textContent).not.toContain('Normally works under');
+    expect(button('Add tower')).toBeUndefined();
+  });
+
+  it('offers Add tower and Add section to somebody who may add them', async () => {
+    setup({ setup: () => of(lists) });
+    const { button } = await show(TowersPage);
+
+    expect(button('Add tower')).toBeDefined();
+    expect(button('Add section')).toBeDefined();
+  });
+});
+
+describe('StandardStructurePage', () => {
   const designation = (
     id: string,
     title: string,
@@ -1083,22 +1106,11 @@ describe('ChartSetupPage', () => {
   });
   const designations = vi.fn(() => of([designation('d1', 'Mason')]));
 
-  it('lists towers and sections, and designations only for those who may see them', async () => {
-    setup({ setup: () => of(lists), designations }, { can: ['org-chart.towers.view'] });
-    const { el, button } = await show(ChartSetupPage);
-
-    expect(el.textContent).toContain('Tower 1');
-    expect(el.textContent).toContain('Engineering');
-    expect(button('Add tower')).toBeUndefined();
-    expect(designations).not.toHaveBeenCalled();
-  });
-
   it('shows the rule of every designation', async () => {
-    setup({ setup: () => of(lists), designations });
-    const { el, button } = await show(ChartSetupPage);
+    setup({ designations });
+    const { el } = await show(StandardStructurePage);
 
-    expect(button('Add section')).toBeDefined();
-    expect(el.textContent).toContain('Above the towers');
+    expect(el.querySelector('app-page-header')?.textContent).toContain('Standard structure');
     expect(el.textContent).toContain('Mason');
     expect(el.textContent).toContain('Automatic');
     expect(el.textContent).toContain('Not chosen');
@@ -1116,9 +1128,9 @@ describe('ChartSetupPage', () => {
     ];
     const draftStructure = vi.fn(() => of(1));
     const worksUnder = vi.fn(() => of(undefined));
-    setup({ setup: () => of(lists), designations: () => of(list), draftStructure, worksUnder });
-    const { el, button, fixture } = await show(ChartSetupPage);
-    const rows = () => [...el.querySelectorAll('app-card:last-of-type tbody tr')];
+    setup({ designations: () => of(list), draftStructure, worksUnder });
+    const { el, button, fixture } = await show(StandardStructurePage);
+    const rows = () => [...el.querySelectorAll('tbody tr')];
     const labelled = (label: string) =>
       el.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
 
@@ -1149,11 +1161,8 @@ describe('ChartSetupPage', () => {
   });
 
   it('hides the structure buttons from somebody who may only look', async () => {
-    setup(
-      { setup: () => of(lists), designations },
-      { can: ['org-chart.towers.view', 'org-chart.designations.view'] },
-    );
-    const { el, button } = await show(ChartSetupPage);
+    setup({ designations }, { can: ['org-chart.designations.view'] });
+    const { el, button } = await show(StandardStructurePage);
 
     expect(el.textContent).toContain('Normally works under');
     expect(button('Fill in a draft')).toBeUndefined();

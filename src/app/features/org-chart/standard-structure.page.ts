@@ -6,7 +6,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -16,44 +16,33 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { Subscription, filter, switchMap } from 'rxjs';
+import { filter } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
-import { HasPermissionDirective } from '../../core/auth/has-permission.directive';
-import { ProjectContextService } from '../../core/project/project-context.service';
 import { apiErrorMessage } from '../../shared/http/api-error';
 import { Card } from '../../shared/ui/card';
-import { confirmAction } from '../../shared/ui/confirm.dialog';
 import { PageHeader } from '../../shared/ui/page-header';
 import { Pill } from '../../shared/ui/pill';
 import { matchesSearch } from '../../shared/ui/select-search.directive';
 import { Toast } from '../../shared/ui/toast';
-import { projectLabel } from '../../shared/util/project-label';
-import { ChartPartDialog, ChartPartDialogData } from './chart-part.dialog';
-import { OrgChartGateway, PartKind } from './org-chart.gateway';
+import { OrgChartGateway } from './org-chart.gateway';
+import { Designation } from './org-chart.models';
 import { WorksUnderDialog, WorksUnderDialogData } from './works-under.dialog';
-import {
-  ChartSetup,
-  Counted,
-  Designation,
-  SECTION_COLOURS,
-  SECTION_ROWS,
-  Section,
-  Tower,
-} from './org-chart.models';
 
 /** More rows than this are not drawn: the search box finds the rest. */
 const MAX_ROWS = 50;
 
 type Show = 'auto' | 'always' | 'never';
 
-/** Towers and sections of a project, and the designations on all charts (/chart-setup, org-chart.towers.view). */
+/**
+ * The same for the charts of all projects: which designations they show, and under
+ * which designation each one normally works (/standard-structure, org-chart.designations.view).
+ */
 @Component({
-  selector: 'app-chart-setup-page',
+  selector: 'app-standard-structure-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     Card,
-    HasPermissionDirective,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
@@ -65,37 +54,10 @@ type Show = 'auto' | 'always' | 'never';
     PageHeader,
     Pill,
   ],
-  templateUrl: './chart-setup.page.html',
+  templateUrl: './standard-structure.page.html',
   styles: `
     app-card {
-      margin-bottom: 16px;
       overflow: hidden; /* the last row keeps to the round corners */
-    }
-    .swatch {
-      display: inline-block;
-      width: 12px;
-      height: 12px;
-      margin-right: 8px;
-      border-radius: 4px;
-      vertical-align: -1px;
-    }
-    .swatch[data-tone='blue'] {
-      background: #1d4ed8;
-    }
-    .swatch[data-tone='teal'] {
-      background: #0f766e;
-    }
-    .swatch[data-tone='amber'] {
-      background: #b7791f;
-    }
-    .swatch[data-tone='purple'] {
-      background: #6d28d9;
-    }
-    .swatch[data-tone='rose'] {
-      background: #be185d;
-    }
-    .swatch[data-tone='slate'] {
-      background: #475569;
     }
     .show {
       width: 180px;
@@ -113,25 +75,13 @@ type Show = 'auto' | 'always' | 'never';
     }
   `,
 })
-export class ChartSetupPage {
+export class StandardStructurePage {
   private readonly gateway = inject(OrgChartGateway);
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
   private readonly toast = inject(Toast);
-  private readonly context = inject(ProjectContextService);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly projectId = this.context.selectedId;
-  protected readonly subtitle = computed(() => {
-    const p = this.context.selected();
-    return `Towers and sections of a project${p ? ` · ${projectLabel(p)}` : ''}`;
-  });
-  protected readonly setup = signal<ChartSetup | null>(null);
-  protected readonly loading = signal(false);
-  protected readonly error = signal<string | null>(null);
-  private request?: Subscription;
-
-  protected readonly seesDesignations = this.auth.canCompanyWide('org-chart.designations.view');
   protected readonly editsDesignations = this.auth.canCompanyWide('org-chart.designations.edit');
   protected readonly designations = signal<readonly Designation[] | null>(null);
   protected readonly search = signal('');
@@ -152,60 +102,7 @@ export class ChartSetupPage {
   protected readonly more = computed(() => this.matching().length - this.rows().length);
 
   constructor() {
-    toObservable(this.projectId)
-      .pipe(takeUntilDestroyed())
-      .subscribe(() => {
-        this.setup.set(null);
-        this.load();
-      });
-    this.destroyRef.onDestroy(() => this.request?.unsubscribe());
-    if (this.seesDesignations) this.loadDesignations();
-  }
-
-  protected colour(section: Section): string {
-    return SECTION_COLOURS.find((c) => c.value === section.colour)?.label ?? section.colour;
-  }
-
-  protected row(section: Section): string {
-    return SECTION_ROWS.find((r) => r.value === section.row)?.label ?? section.row;
-  }
-
-  protected edit(kind: PartKind, part: Tower | Section | null = null): void {
-    const project = this.projectId();
-    if (!project) return;
-    this.dialog
-      .open<ChartPartDialog, ChartPartDialogData, string>(ChartPartDialog, {
-        data: { kind, project, part },
-      })
-      .afterClosed()
-      .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
-      .subscribe((name) => {
-        this.toast.success(`${name} ${part ? 'saved' : 'added'}.`);
-        this.load();
-      });
-  }
-
-  protected remove(kind: PartKind, part: Counted<Tower | Section>): void {
-    const word = kind === 'towers' ? 'tower' : 'section';
-    confirmAction(this.dialog, {
-      title: `Delete this ${word}?`,
-      message: `${part.name} is removed from the chart of this project.`,
-      confirmLabel: 'Delete',
-      destructive: true,
-    })
-      .pipe(
-        filter(Boolean),
-        switchMap(() => this.gateway.deletePart(kind, part.id)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: () => {
-          this.toast.success(`${part.name} deleted.`);
-          this.load();
-        },
-        error: (err: unknown) =>
-          this.toast.error(apiErrorMessage(err, `Could not delete the ${word}.`)),
-      });
+    this.loadDesignations();
   }
 
   protected showValue(show: boolean | null): Show {
@@ -278,24 +175,6 @@ export class ChartSetupPage {
         this.toast.success(`${designation.title} saved.`);
         this.loadDesignations();
       });
-  }
-
-  private load(): void {
-    this.request?.unsubscribe();
-    this.error.set(null);
-    const project = this.projectId();
-    this.loading.set(!!project);
-    if (!project) return;
-    this.request = this.gateway.setup(project).subscribe({
-      next: (setup) => {
-        this.setup.set(setup);
-        this.loading.set(false);
-      },
-      error: (err: unknown) => {
-        this.error.set(apiErrorMessage(err, 'Could not load the towers.'));
-        this.loading.set(false);
-      },
-    });
   }
 
   private loadDesignations(): void {
