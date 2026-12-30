@@ -14,6 +14,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { Subscription, filter, switchMap } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
@@ -29,6 +31,7 @@ import { Toast } from '../../shared/ui/toast';
 import { projectLabel } from '../../shared/util/project-label';
 import { ChartPartDialog, ChartPartDialogData } from './chart-part.dialog';
 import { OrgChartGateway, PartKind } from './org-chart.gateway';
+import { WorksUnderDialog, WorksUnderDialogData } from './works-under.dialog';
 import {
   ChartSetup,
   Counted,
@@ -57,6 +60,8 @@ type Show = 'auto' | 'always' | 'never';
     MatInputModule,
     MatProgressBarModule,
     MatSelectModule,
+    MatSlideToggleModule,
+    MatTooltipModule,
     PageHeader,
     Pill,
   ],
@@ -93,7 +98,18 @@ type Show = 'auto' | 'always' | 'never';
       background: #475569;
     }
     .show {
-      width: 260px;
+      width: 180px;
+    }
+    .note {
+      margin: 0;
+      padding: 0 16px 12px;
+      color: var(--text-muted);
+    }
+    .muted {
+      color: var(--text-muted);
+    }
+    app-pill {
+      margin-left: 6px;
     }
   `,
 })
@@ -119,8 +135,18 @@ export class ChartSetupPage {
   protected readonly editsDesignations = this.auth.canCompanyWide('org-chart.designations.edit');
   protected readonly designations = signal<readonly Designation[] | null>(null);
   protected readonly search = signal('');
+  protected readonly draftsOnly = signal(false);
+  protected readonly drafting = signal(false);
+  /** How many lines of the structure the app filled in and nobody checked yet. */
+  protected readonly drafts = computed(
+    () => (this.designations() ?? []).filter((d) => d.works_under_source === 'draft').length,
+  );
   private readonly matching = computed(() =>
-    (this.designations() ?? []).filter((d) => matchesSearch(d.title, this.search())),
+    (this.designations() ?? []).filter(
+      (d) =>
+        matchesSearch(d.title, this.search()) &&
+        (!this.draftsOnly() || d.works_under_source === 'draft'),
+    ),
   );
   protected readonly rows = computed(() => this.matching().slice(0, MAX_ROWS));
   protected readonly more = computed(() => this.matching().length - this.rows().length);
@@ -199,6 +225,58 @@ export class ChartSetupPage {
           this.toast.error(apiErrorMessage(err, 'Could not save the designation.'));
           this.loadDesignations();
         },
+      });
+  }
+
+  /** Fills in the standard structure where nobody chose yet. */
+  protected draft(): void {
+    this.drafting.set(true);
+    this.gateway
+      .draftStructure()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (filled) => {
+          this.drafting.set(false);
+          this.toast.success(
+            filled === 0
+              ? 'Nothing new to fill in.'
+              : `${filled} ${filled === 1 ? 'designation' : 'designations'} filled in as a draft. Check each one.`,
+          );
+          if (filled > 0) this.draftsOnly.set(true);
+          this.loadDesignations();
+        },
+        error: (err: unknown) => {
+          this.drafting.set(false);
+          this.toast.error(apiErrorMessage(err, 'Could not fill in the draft.'));
+        },
+      });
+  }
+
+  /** The draft of this line is right. */
+  protected confirm(designation: Designation): void {
+    this.gateway
+      .worksUnder(designation.id, designation.works_under?.id ?? null)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.loadDesignations(),
+        error: (err: unknown) =>
+          this.toast.error(apiErrorMessage(err, 'Could not save the designation.')),
+      });
+  }
+
+  protected worksUnder(designation: Designation): void {
+    this.dialog
+      .open<WorksUnderDialog, WorksUnderDialogData, boolean>(WorksUnderDialog, {
+        data: {
+          designation,
+          options: [...(this.designations() ?? [])].sort((a, b) => a.title.localeCompare(b.title)),
+        },
+      })
+      .afterClosed()
+      .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.toast.success(`${designation.title} saved.`);
+        this.loadDesignations();
       });
   }
 

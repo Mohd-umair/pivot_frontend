@@ -152,9 +152,21 @@
 @if (seesDesignations) {
   <app-card
     title="Designations on the chart"
-    subtitle="For the charts of all projects. Automatic shows staff, foremen and charge hands, but no labour."
+    subtitle="For the charts of all projects. Automatic shows staff, foremen and charge hands, but no labour. Normally works under is the standard structure: the new posts of a chart are placed by it."
     flush
   >
+    @if (editsDesignations) {
+      <button
+        cardActions
+        mat-stroked-button
+        type="button"
+        [disabled]="drafting()"
+        (click)="draft()"
+      >
+        <mat-icon>auto_fix_high</mat-icon>
+        {{ drafting() ? 'Filling in…' : 'Fill in a draft' }}
+      </button>
+    }
     <div class="toolbar">
       <mat-form-field class="toolbar__search" subscriptSizing="dynamic">
         <mat-label>Search a designation</mat-label>
@@ -167,7 +179,16 @@
           (input)="search.set($any($event.target).value)"
         />
       </mat-form-field>
+      <mat-slide-toggle [checked]="draftsOnly()" (change)="draftsOnly.set($event.checked)">
+        Drafts only
+      </mat-slide-toggle>
     </div>
+    @if (drafts() > 0) {
+      <p class="note">
+        {{ drafts() }} {{ drafts() === 1 ? 'line is a draft' : 'lines are a draft' }} from the
+        sample chart. Check each one: the tick says it is right, the pencil changes it.
+      </p>
+    }
     @if (designations() === null) {
       <mat-progress-bar mode="indeterminate" aria-label="Loading designations" />
     } @else {
@@ -182,6 +203,8 @@
               <th scope="col" class="num">People</th>
               <th scope="col" class="num">On the chart</th>
               <th scope="col">Show</th>
+              <th scope="col">Normally works under</th>
+              <th scope="col" class="actions"><span class="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody>
@@ -204,10 +227,48 @@
                     </mat-select>
                   </mat-form-field>
                 </td>
+                <td>
+                  @if (d.works_under; as under) {
+                    {{ under.title }}
+                  } @else {
+                    <span class="muted">{{
+                      d.works_under_source === 'manual' ? 'Nobody (top of the chart)' : 'Not chosen'
+                    }}</span>
+                  }
+                  @if (d.works_under_source === 'draft') {
+                    <app-pill tone="warning">Draft</app-pill>
+                  }
+                </td>
+                <td class="actions">
+                  @if (editsDesignations) {
+                    @if (d.works_under_source === 'draft') {
+                      <button
+                        mat-icon-button
+                        type="button"
+                        (click)="confirm(d)"
+                        [attr.aria-label]="'The draft of ' + d.title + ' is right'"
+                        matTooltip="This is right"
+                      >
+                        <mat-icon>check</mat-icon>
+                      </button>
+                    }
+                    <button
+                      mat-icon-button
+                      type="button"
+                      (click)="worksUnder(d)"
+                      [attr.aria-label]="'Change what ' + d.title + ' works under'"
+                      matTooltip="Change"
+                    >
+                      <mat-icon>edit</mat-icon>
+                    </button>
+                  }
+                </td>
               </tr>
             } @empty {
               <tr>
-                <td colspan="4" class="empty">No designation with this name.</td>
+                <td colspan="6" class="empty">
+                  {{ draftsOnly() ? 'No draft left to check.' : 'No designation with this name.' }}
+                </td>
               </tr>
             }
           </tbody>

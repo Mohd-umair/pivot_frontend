@@ -124,6 +124,8 @@ export type Permission =
   | 'org-chart.towers.add'
   | 'org-chart.towers.edit'
   | 'org-chart.towers.delete'
+  | 'org-chart.requirement.view'
+  | 'org-chart.requirement.edit'
   | 'org-chart.designations.view'
   | 'org-chart.designations.edit'
   | 'admin.users.view'

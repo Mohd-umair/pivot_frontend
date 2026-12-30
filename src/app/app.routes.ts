@@ -72,6 +72,14 @@ export const routes: Routes = [
           import('./features/org-chart/org-chart.page').then((m) => m.OrgChartPage),
       },
       {
+        path: 'staff-requirement',
+        title: 'Staff requirement · Induction Records',
+        data: { help: 'org-chart.requirement' },
+        canMatch: [permissionGuard('org-chart.requirement.view')],
+        loadComponent: () =>
+          import('./features/org-chart/staff-requirement.page').then((m) => m.StaffRequirementPage),
+      },
+      {
         path: 'chart-setup',
         title: 'Chart setup · Induction Records',
         data: { help: 'org-chart.setup' },
