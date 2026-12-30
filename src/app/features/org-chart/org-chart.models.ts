@@ -14,6 +14,14 @@ export const SECTION_COLOURS: readonly { readonly value: SectionColour; readonly
     { value: 'slate', label: 'Grey blue' },
   ];
 
+/** A section stands in the row above the towers, or in the row below them. */
+export type SectionRow = 'above' | 'below';
+
+export const SECTION_ROWS: readonly { readonly value: SectionRow; readonly label: string }[] = [
+  { value: 'above', label: 'Above the towers' },
+  { value: 'below', label: 'Below the towers' },
+];
+
 /** One person as a box of the chart needs them. */
 export interface ChartPerson extends EmployeeSummary {
   readonly id: string;
@@ -32,13 +40,22 @@ export interface Section {
   readonly name: string;
   readonly sort_order: number;
   readonly colour: SectionColour;
+  readonly row: SectionRow;
 }
 
+/** One box of the chart: a person, or a vacant post. */
 export interface ChartMember {
   readonly id: string;
-  readonly person: ChartPerson;
+  /** null = a vacant post. */
+  readonly person: ChartPerson | null;
+  /** What a vacant post is called; null when somebody is in the box. */
+  readonly post: string | null;
   /** Id of another member; null = top of the chart. */
   readonly reports_to: string | null;
+  /** Id of the member they lead a team together with: both stand side by side. */
+  readonly leads_with: string | null;
+  /** Id of a second member, drawn with a dashed line. */
+  readonly coordinates_with: string | null;
   /** null = the whole project. */
   readonly tower: string | null;
   readonly section: string | null;
@@ -49,7 +66,11 @@ export interface ChartMember {
 
 /** Somebody who belongs on the chart but has no place on it. */
 export interface WaitingPerson {
-  readonly person: ChartPerson;
+  /** Id of the box they had; null for somebody new. */
+  readonly id: string | null;
+  /** null = a vacant post that lost its place. */
+  readonly person: ChartPerson | null;
+  readonly post: string | null;
   /** How many people come with them. */
   readonly team: number;
   /** The manager who is gone; null for somebody new. */
@@ -68,15 +89,41 @@ export interface OrgChart {
   readonly waiting: readonly WaitingPerson[];
 }
 
-export interface PlacePayload {
+/** Where a box stands. The ids are those of other boxes of the chart. */
+export interface PlaceLines {
   readonly project: string;
-  readonly people: readonly string[];
-  /** Employee id of the manager; null = top of the chart. */
+  /** null = top of the chart. */
   readonly reports_to: string | null;
+  readonly leads_with: string | null;
+  readonly coordinates_with: string | null;
   readonly tower: string | null;
   readonly section: string | null;
   readonly shift: Shift;
   readonly with_team: boolean;
+}
+
+export interface PlacePayload extends PlaceLines {
+  /** Employee ids. */
+  readonly people: readonly string[];
+  /** The vacant post the one person takes. */
+  readonly post?: string;
+}
+
+export interface PostPayload extends PlaceLines {
+  readonly title: string;
+}
+
+/** The name on a box: the person, or what the vacant post is called. */
+export function boxName(box: Pick<ChartMember, 'person' | 'post'>): string {
+  return box.person?.full_name ?? box.post ?? 'Vacant post';
+}
+
+/** A box in a list to choose from. */
+export function boxLabel(box: Pick<ChartMember, 'person' | 'post'>): string {
+  const p = box.person;
+  return p
+    ? [p.full_name, p.position?.title, p.employee_no].filter(Boolean).join(' · ')
+    : `${box.post ?? ''} · Vacant post`;
 }
 
 export interface ChartImport {
@@ -104,6 +151,7 @@ export interface PartPayload {
   readonly sort_order?: number;
   readonly is_active?: boolean;
   readonly colour?: SectionColour;
+  readonly row?: SectionRow;
 }
 
 export interface Designation {

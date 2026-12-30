@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Type, signal } from '@angular/core';
+import { Type, WritableSignal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { ActivatedRoute, provideRouter } from '@angular/router';
@@ -16,11 +16,14 @@ import {
   NO_CHART_FILTERS,
   buildTree,
   countPeople,
+  linkPath,
   managersOf,
+  pathTo,
+  teamHeads,
   teamOf,
 } from './chart-tree';
 import { OrgChartGateway } from './org-chart.gateway';
-import { ChartMember, OrgChart, WaitingPerson } from './org-chart.models';
+import { ChartMember, ChartPerson, OrgChart, WaitingPerson } from './org-chart.models';
 import { OrgChartPage } from './org-chart.page';
 import { PlaceDialog, PlaceDialogData } from './place.dialog';
 
@@ -46,14 +49,21 @@ function member(id: string, reports_to: string | null, over: Partial<ChartMember
       project,
       has_photo: true,
     },
+    post: null,
     reports_to,
+    leads_with: null,
+    coordinates_with: null,
     tower: null,
     section: null,
     shift: 'day',
     is_shared: false,
     ...over,
-  } as ChartMember;
+  } as ChartMember & { person: ChartPerson };
 }
+
+/** A post nobody holds. */
+const vacantPost = (id: string, reports_to: string | null, over: Partial<ChartMember> = {}) =>
+  ({ ...member(id, reports_to, over), person: null, post: `Post ${id}` }) as ChartMember;
 
 const away = member('hand', 'foreman', { tower: 't1' });
 /** Manager > engineer (tower 1) > foreman > hand on leave; and an office and a night team. */
@@ -63,7 +73,7 @@ const chart: OrgChart = {
     { id: 't1', name: 'Tower 1', sort_order: 1, is_active: true },
     { id: 't2', name: 'Tower 2', sort_order: 2, is_active: false },
   ],
-  sections: [{ id: 's1', name: 'Engineering', sort_order: 1, colour: 'teal' }],
+  sections: [{ id: 's1', name: 'Engineering', sort_order: 1, colour: 'teal', row: 'above' }],
   members: [
     { ...away, person: { ...away.person, status: 'on_leave' } },
     member('foreman', 'engineer', { tower: 't1' }),
@@ -74,6 +84,8 @@ const chart: OrgChart = {
   ],
   waiting: [
     {
+      id: null,
+      post: null,
       person: { ...member('new', null).person },
       team: 0,
       was_under: null,
@@ -83,6 +95,7 @@ const chart: OrgChart = {
     },
   ] as WaitingPerson[],
 };
+const newcomer = member('new', null).person;
 
 const ids = (nodes: readonly ChartNode[]): unknown[] =>
   nodes.map((n) => (n.children.length ? [n.member.id, ids(n.children)] : n.member.id));
@@ -133,14 +146,83 @@ describe('the tree of a chart', () => {
   });
 
   it('counts people and leave, and finds managers and teams', () => {
-    expect(countPeople(chart.members).get(null)).toEqual({ people: 6, onLeave: 1 });
-    expect(countPeople(chart.members).get('t1')).toEqual({ people: 3, onLeave: 1 });
+    expect(countPeople(chart.members).get(null)).toEqual({ people: 6, onLeave: 1, vacant: 0 });
+    expect(countPeople(chart.members).get('t1')).toEqual({ people: 3, onLeave: 1, vacant: 0 });
     expect(managersOf(chart.members, 'hand').map((m) => m.id)).toEqual([
       'foreman',
       'engineer',
       'manager',
     ]);
     expect([...teamOf(chart.members, 'engineer')].sort()).toEqual(['engineer', 'foreman', 'hand']);
+  });
+
+  it('puts the blocks of a big team in rows: sections, towers, sections below, night', () => {
+    const banded: OrgChart = {
+      ...chart,
+      sections: [
+        ...chart.sections,
+        { id: 's2', name: 'BIM', sort_order: 2, colour: 'purple', row: 'below' },
+      ],
+      members: [...chart.members, member('bim', 'manager', { section: 's2' })],
+    };
+    const [top] = buildTree(banded, null);
+
+    expect(top.rows.map((row) => row.map((p) => p.title))).toEqual([
+      ['Engineering'],
+      ['Tower 1'],
+      ['BIM'],
+      ['Night shift'],
+    ]);
+    // A list under one person is one row.
+    expect(top.children[0].rows).toHaveLength(1);
+  });
+
+  it('draws those who lead together side by side, with one team under all of them', () => {
+    const pair: OrgChart = {
+      ...chart,
+      members: [
+        member('boss', null),
+        member('a', 'boss'),
+        member('b', 'boss', { leads_with: 'a' }),
+        member('under-a', 'a'),
+        member('under-b', 'b'),
+        // Not under the same person as "a": stands alone.
+        member('c', 'under-a', { leads_with: 'a' }),
+      ],
+    };
+    const [top] = buildTree(pair, null);
+
+    expect(ids([top])).toEqual([['boss', [['a', [['under-a', ['c']], 'under-b']]]]]);
+    const [a] = top.children;
+    expect(a.partners.map((p) => p.member.id)).toEqual(['b']);
+    expect([top.below, a.below, a.column]).toEqual([5, 3, false]);
+    expect(pathTo([top], 'b')).toEqual(['boss']);
+    expect(pathTo([top], 'c')).toEqual(['boss', 'a', 'under-a']);
+    expect(teamHeads([top])).toEqual(['a', 'under-a']);
+  });
+
+  it('keeps a vacant post on the chart, counts it apart, and hides it under filters', () => {
+    const open: OrgChart = {
+      ...chart,
+      members: [...chart.members, vacantPost('vp', 'engineer', { tower: 't1' })],
+    };
+
+    expect(ids(buildTree(open, 't1'))).toEqual([
+      ['manager', [['engineer', [['foreman', ['hand']], 'vp']]]],
+    ]);
+    expect(countPeople(open.members).get('t1')).toEqual({ people: 3, onLeave: 1, vacant: 1 });
+    const filters = { ...NO_CHART_FILTERS, status: ['active'] as const };
+    expect(JSON.stringify(ids(buildTree(open, null, filters)))).not.toContain('vp');
+  });
+
+  it('runs the dashed line between the boxes, from side to side', () => {
+    const box = (left: number, top: number) => ({ left, right: left + 200, top, bottom: top + 60 });
+    // Side by side: straight across the space between them.
+    expect(linkPath(box(0, 0), box(216, 0), [])).toBe('M200 30H208V30H216');
+    // One above the other: out on the right, down, and in on the right.
+    expect(linkPath(box(0, 0), box(0, 140), [box(0, 70)])).toBe('M200 30H208V170H200');
+    // A box in the way on the right: the line goes round it.
+    expect(linkPath(box(0, 0), box(300, 140), [box(216, 0)])).toBe('M200 30H208V170H300');
   });
 });
 
@@ -295,12 +377,49 @@ describe('OrgChartPage', () => {
     expect(load).toHaveBeenCalledWith('p1');
     expect(el.querySelectorAll('app-chart-node')).toHaveLength(6);
   });
+
+  it('draws vacant posts, people who lead together, and the dashed line', async () => {
+    const lost = { ...chart.waiting[0], id: 'vp2', person: null, post: 'Planner', was_under: 'X' };
+    const members = [
+      ...chart.members,
+      vacantPost('vp', 'engineer', { tower: 't1' }),
+      member('deputy', null, { leads_with: 'manager' }),
+      member('qa', 'manager', { coordinates_with: 'hand' }),
+    ];
+    const load = vi.fn(() => of({ ...chart, members, waiting: [...chart.waiting, lost] }));
+    setup({ ...gateway, chart: load });
+    const { el, button, fixture } = await show(OrgChartPage);
+
+    const post = el.querySelector('#chart-box-vp');
+    expect(post?.classList.contains('vacant')).toBe(true);
+    expect(post?.textContent).toContain('Post vp');
+    expect(post?.textContent).toContain('Vacant');
+    expect(el.querySelector('.towers')?.textContent).toContain('8 people');
+    expect(el.querySelector('.towers')?.textContent).toContain('1 vacant');
+    // The two heads of the project stand in one row; the team is under both.
+    expect(el.querySelectorAll('.heads.joint > .box')).toHaveLength(2);
+    expect(el.querySelectorAll('.drawing > app-chart-node')).toHaveLength(1);
+    expect(el.querySelectorAll('.links .link')).toHaveLength(1);
+    // A vacant post that lost its place waits in the list, without a tick box.
+    const row = [...el.querySelectorAll('.waiting li')].find((li) =>
+      li.textContent?.includes('Planner'),
+    );
+    expect(row?.textContent).toContain('Vacant post');
+    expect(row?.querySelector('mat-checkbox')).toBeNull();
+    expect(button('Add vacant post')).toBeDefined();
+
+    // No line to a box that is not on the screen.
+    el.querySelector<HTMLElement>('#chart-box-foreman .fold')?.click();
+    await fixture.whenStable();
+    expect(el.querySelector('#chart-box-hand')).toBeNull();
+    expect(el.querySelectorAll('.links .link')).toHaveLength(0);
+  });
 });
 
 describe('PlaceDialog', () => {
   const data = (over: Partial<PlaceDialogData> = {}): PlaceDialogData => ({
     chart,
-    people: [chart.waiting[0].person],
+    people: [newcomer],
     member: null,
     canEdit: true,
     ...over,
@@ -308,6 +427,11 @@ describe('PlaceDialog', () => {
   interface Inside {
     setManager(id: string): void;
     managers: readonly ChartMember[];
+    beside(): readonly ChartMember[];
+    leadsWith: WritableSignal<string>;
+    coordinatesWith: WritableSignal<string>;
+    postTitle: WritableSignal<string>;
+    holder: WritableSignal<string>;
   }
 
   it('gives a new person the tower of their manager', async () => {
@@ -323,7 +447,9 @@ describe('PlaceDialog', () => {
     expect(place).toHaveBeenCalledWith({
       project: 'p1',
       people: ['e-new'],
-      reports_to: 'e-foreman',
+      reports_to: 'foreman',
+      leads_with: null,
+      coordinates_with: null,
       tower: 't1',
       section: null,
       shift: 'day',
@@ -337,7 +463,7 @@ describe('PlaceDialog', () => {
       status: 422,
       error: { errors: { reports_to: ['Choose somebody else.'] } },
     });
-    const m = chart.members[2];
+    const m = member('engineer', 'manager', { tower: 't1' });
     setup(
       { place: () => throwError(() => error) },
       { data: data({ people: [m.person], member: m }) },
@@ -353,14 +479,96 @@ describe('PlaceDialog', () => {
   });
 
   it('only shows the place to those who may not change it', async () => {
-    const m = chart.members[1];
+    const m = member('foreman', 'engineer', { tower: 't1', coordinates_with: 'office' });
     setup({}, { data: data({ people: [m.person], member: m, canEdit: false }), can: [] });
     const { el, button } = await show(PlaceDialog);
 
     expect(el.textContent).toContain('Person engineer');
+    expect(el.textContent).toContain('Also coordinates with');
+    expect(el.textContent).toContain('Person office');
+    expect(el.textContent).not.toContain('Leads together with');
     expect(button('Save')).toBeUndefined();
     expect(button('Take off the chart')).toBeUndefined();
     expect(el.textContent).not.toContain('Open profile');
+  });
+
+  it('offers those under the same manager to lead together with, and sends both lines', async () => {
+    const place = vi.fn(() => of(undefined));
+    setup({ place }, { data: data() });
+    const { fixture, button } = await show(PlaceDialog);
+    const inside = fixture.componentInstance as unknown as Inside;
+
+    inside.setManager('manager');
+    expect(inside.beside().map((m) => m.id)).toEqual(['engineer', 'night', 'office']);
+    inside.leadsWith.set('office');
+    inside.coordinatesWith.set('hand');
+    // Under somebody else nobody of the old manager's team stands beside them.
+    inside.setManager('engineer');
+    expect(inside.leadsWith()).toBe('');
+    inside.setManager('top');
+    expect(inside.beside().map((m) => m.id)).toEqual(['manager']);
+    inside.leadsWith.set('manager');
+    await fixture.whenStable();
+    button('Save')?.click();
+
+    expect(place).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reports_to: null,
+        leads_with: 'manager',
+        coordinates_with: 'hand',
+      }),
+    );
+  });
+
+  it('adds a vacant post, changes one, gives it to somebody, and removes it', async () => {
+    const savePost = vi.fn(() => of(undefined));
+    const place = vi.fn(() => of(undefined));
+    const added = setup(
+      { savePost },
+      { data: data({ people: [], post: { id: null, title: '' } }) },
+    );
+    let dialog = await show(PlaceDialog);
+    let inside = dialog.fixture.componentInstance as unknown as Inside;
+    expect(dialog.el.textContent).toContain('Add a vacant post');
+    expect(dialog.el.textContent).not.toContain('Give the post to');
+    expect(dialog.button('Remove the post')).toBeUndefined();
+
+    inside.setManager('engineer');
+    await dialog.fixture.whenStable();
+    expect(dialog.button('Save')?.disabled).toBe(true); // no name yet
+    inside.postTitle.set(' Site Engineer ');
+    await dialog.fixture.whenStable();
+    dialog.button('Save')?.click();
+    expect(savePost).toHaveBeenCalledWith(
+      null,
+      expect.objectContaining({ title: 'Site Engineer', reports_to: 'engineer', tower: 't1' }),
+    );
+    expect(added.close).toHaveBeenCalledWith('saved');
+
+    // A post on the chart: somebody from Not placed yet takes it.
+    TestBed.resetTestingModule();
+    const post = vacantPost('vp', 'engineer', { tower: 't1' });
+    const taken = setup(
+      { savePost, place },
+      {
+        data: data({
+          people: [],
+          member: post,
+          chart: { ...chart, members: [...chart.members, post] },
+        }),
+      },
+    );
+    dialog = await show(PlaceDialog);
+    inside = dialog.fixture.componentInstance as unknown as Inside;
+    expect(dialog.el.textContent).toContain('Give the post to');
+    expect(dialog.button('Remove the post')).toBeDefined();
+    expect(dialog.button('Take off the chart')).toBeUndefined();
+    inside.holder.set('e-new');
+    dialog.button('Save')?.click();
+    expect(place).toHaveBeenCalledWith(
+      expect.objectContaining({ people: ['e-new'], post: 'vp', reports_to: 'engineer' }),
+    );
+    expect(taken.close).toHaveBeenCalledWith('filled');
   });
 });
 
@@ -401,6 +609,7 @@ describe('ChartSetupPage', () => {
     towers: [{ ...chart.towers[0], people: 3 }],
     sections: [{ ...chart.sections[0], people: 1 }],
   };
+
   const designations = vi.fn(() =>
     of([{ id: 'd1', title: 'Mason', show_on_chart: null, people: 9, shown: 0 }]),
   );
@@ -420,6 +629,7 @@ describe('ChartSetupPage', () => {
     const { el, button } = await show(ChartSetupPage);
 
     expect(button('Add section')).toBeDefined();
+    expect(el.textContent).toContain('Above the towers');
     expect(el.textContent).toContain('Mason');
     expect(el.textContent).toContain('Automatic');
   });

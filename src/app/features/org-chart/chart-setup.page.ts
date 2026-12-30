@@ -34,6 +34,7 @@ import {
   Counted,
   Designation,
   SECTION_COLOURS,
+  SECTION_ROWS,
   Section,
   Tower,
 } from './org-chart.models';
@@ -137,6 +138,10 @@ export class ChartSetupPage {
 
   protected colour(section: Section): string {
     return SECTION_COLOURS.find((c) => c.value === section.colour)?.label ?? section.colour;
+  }
+
+  protected row(section: Section): string {
+    return SECTION_ROWS.find((r) => r.value === section.row)?.label ?? section.row;
   }
 
   protected edit(kind: PartKind, part: Tower | Section | null = null): void {

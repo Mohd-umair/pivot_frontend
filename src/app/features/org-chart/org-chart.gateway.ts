@@ -12,6 +12,7 @@ import {
   OrgChart,
   PartPayload,
   PlacePayload,
+  PostPayload,
 } from './org-chart.models';
 
 export type PartKind = 'towers' | 'sections';
@@ -29,6 +30,8 @@ export abstract class OrgChartGateway {
   /** People of other projects who can be added to this chart too. */
   abstract findPeople(project: string, search: string): Observable<readonly ChartPerson[]>;
   abstract place(payload: PlacePayload): Observable<void>;
+  /** A vacant post: adds one when id is null. */
+  abstract savePost(id: string | null, payload: PostPayload): Observable<void>;
   abstract remove(member: string): Observable<void>;
   /** The people of the project with their managers, as the upload reads them. */
   abstract list(project: string): Observable<Blob>;
@@ -73,6 +76,13 @@ export class HttpOrgChartGateway extends OrgChartGateway {
 
   place(payload: PlacePayload): Observable<void> {
     return this.http.post<unknown>(this.to('members'), payload).pipe(map(() => undefined));
+  }
+
+  savePost(id: string | null, payload: PostPayload): Observable<void> {
+    const request = id
+      ? this.http.put<unknown>(this.one('posts', id), payload)
+      : this.http.post<unknown>(this.to('posts'), payload);
+    return request.pipe(map(() => undefined));
   }
 
   remove(member: string): Observable<void> {

@@ -10,7 +10,14 @@ import { FieldError } from '../../shared/forms/field-error';
 import { applyServerErrors } from '../../shared/forms/server-errors';
 import { apiErrorMessage, apiFieldErrors } from '../../shared/http/api-error';
 import { OrgChartGateway, PartKind } from './org-chart.gateway';
-import { SECTION_COLOURS, Section, SectionColour, Tower } from './org-chart.models';
+import {
+  SECTION_COLOURS,
+  SECTION_ROWS,
+  Section,
+  SectionColour,
+  SectionRow,
+  Tower,
+} from './org-chart.models';
 
 export interface ChartPartDialogData {
   readonly kind: PartKind;
@@ -55,6 +62,15 @@ export interface ChartPartDialogData {
                 }
               </mat-select>
             </mat-form-field>
+            <mat-form-field>
+              <mat-label>Row on the chart</mat-label>
+              <mat-select formControlName="row">
+                @for (r of rows; track r.value) {
+                  <mat-option [value]="r.value">{{ r.label }}</mat-option>
+                }
+              </mat-select>
+              <mat-hint>Where the block of this section stands in a big team.</mat-hint>
+            </mat-form-field>
           }
           @if (data.part) {
             <mat-form-field>
@@ -92,10 +108,12 @@ export class ChartPartDialog {
   protected readonly tower = this.data.kind === 'towers';
   protected readonly word = this.tower ? 'tower' : 'section';
   protected readonly colours = SECTION_COLOURS;
+  protected readonly rows = SECTION_ROWS;
 
   protected readonly form = inject(NonNullableFormBuilder).group({
     name: [this.data.part?.name ?? '', [Validators.required, Validators.pattern(/\S/)]],
     colour: [colourOf(this.data.part)],
+    row: [rowOf(this.data.part)],
     sort_order: [
       this.data.part?.sort_order ?? 0,
       [Validators.required, Validators.min(0), Validators.max(999)],
@@ -116,7 +134,7 @@ export class ChartPartDialog {
       .savePart(this.data.kind, this.data.part?.id ?? null, {
         name,
         ...(this.data.part ? { sort_order: v.sort_order } : { project: this.data.project }),
-        ...(this.tower ? { is_active: v.is_active } : { colour: v.colour }),
+        ...(this.tower ? { is_active: v.is_active } : { colour: v.colour, row: v.row }),
       })
       .subscribe({
         next: () => this.ref.close(name),
@@ -135,4 +153,8 @@ export class ChartPartDialog {
 
 function colourOf(part: Tower | Section | null): SectionColour {
   return part && 'colour' in part ? part.colour : 'blue';
+}
+
+function rowOf(part: Tower | Section | null): SectionRow {
+  return part && 'row' in part ? part.row : 'above';
 }
