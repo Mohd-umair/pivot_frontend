@@ -42,7 +42,8 @@ import { ChartMember, ChartPerson, boxName } from './org-chart.models';
         class="box"
         [id]="id(m)"
         [class.away]="m.person?.status === 'on_leave'"
-        [class.vacant]="!m.person"
+        [class.vacant]="!m.person && !m.designation"
+        [class.designation]="!!m.designation"
         [class.aside]="aside"
         [class.found]="view.found() === m.id"
         [class.drop]="view.dropAt() === m.id"
@@ -70,6 +71,21 @@ import { ChartMember, ChartPerson, boxName } from './org-chart.models';
                   }
                   @if (m.is_shared) {
                     <span class="tag">{{ home(person) }}</span>
+                  }
+                </span>
+              }
+            </span>
+          } @else if (m.designation; as d) {
+            <span class="seat" aria-hidden="true"><mat-icon>badge</mat-icon></span>
+            <span class="text">
+              <span class="name">{{ m.post }}</span>
+              @if (d.line) {
+                <span class="title">{{ d.line }}</span>
+              }
+              @if (d.tags.length > 0) {
+                <span class="tags">
+                  @for (tag of d.tags; track tag) {
+                    <span class="tag">{{ tag }}</span>
                   }
                 </span>
               }
@@ -171,6 +187,8 @@ export class ChartNodeBox {
       : null;
 
   protected label(m: ChartMember): string {
+    if (m.designation)
+      return [m.post, m.designation.line, ...m.designation.tags].filter(Boolean).join(', ');
     return m.person
       ? `${m.person.full_name}, ${m.person.position?.title ?? ''}`
       : `Vacant post, ${m.post ?? ''}`;

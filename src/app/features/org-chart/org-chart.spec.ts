@@ -33,10 +33,12 @@ import {
   Designation,
   OrgChart,
   RequirementRow,
+  StructureBox,
   WaitingPerson,
 } from './org-chart.models';
 import { OrgChartPage } from './org-chart.page';
 import { PlaceDialog, PlaceDialogData } from './place.dialog';
+import { structureChart } from './structure-chart';
 import { CandidatesDialog, CandidatesDialogData } from './candidates.dialog';
 import { PostsDialog, PostsDialogData } from './posts.dialog';
 import { changesOf, problemOf, sumOf } from './staff-requirement';
@@ -281,6 +283,14 @@ describe('the tree of a chart', () => {
   });
 });
 
+/** Manager > engineer > foreman; nobody chose a line for the camp boss. */
+const boxes: readonly StructureBox[] = [
+  { id: 'pm', title: 'Project Manager', under: null, people: 1, posts: 1, filled: 1, vacant: 0 },
+  { id: 'se', title: 'Site Engineer', under: 'pm', people: 3, posts: 4, filled: 2, vacant: 2 },
+  { id: 'fm', title: 'Foreman', under: 'se', people: 0, posts: 0, filled: 0, vacant: 0 },
+  { id: 'cb', title: 'Camp Boss', under: null, people: 1, posts: 0, filled: 0, vacant: 0 },
+];
+
 function setup(
   gateway: object,
   options: { data?: unknown; can?: readonly Permission[] | 'all'; project?: string | null } = {},
@@ -316,6 +326,41 @@ async function show<T>(component: Type<T>) {
     [...el.querySelectorAll('button')].find((b) => b.textContent?.includes(text));
   return { fixture, el, button };
 }
+
+describe('the standard structure as a chart', () => {
+  it('makes a box of every designation with a line, and leaves the others beside it', () => {
+    const { chart: drawn, loose } = structureChart(boxes, false);
+    expect(drawn.members.map((m) => [m.post, m.reports_to])).toEqual([
+      ['Project Manager', null],
+      ['Site Engineer', 'pm'],
+      ['Foreman', 'se'],
+    ]);
+    expect(loose.map((b) => b.title)).toEqual(['Camp Boss']);
+    expect(buildTree(drawn, null)).toHaveLength(1);
+    expect(drawn.members[1].designation).toEqual({
+      line: '3 people',
+      tags: ['4 posts', '2 vacant'],
+    });
+  });
+
+  it('says only how many people of the project have a designation, for a sample', () => {
+    const { chart: drawn } = structureChart(boxes, true);
+    expect(drawn.members.map((m) => m.designation)).toEqual([
+      { line: '1 person here', tags: [] },
+      { line: '3 people here', tags: [] },
+      { line: null, tags: [] },
+    ]);
+  });
+
+  it('keeps a designation at the top when the one above it is not in the list', () => {
+    const { chart: drawn, loose } = structureChart(
+      [{ ...boxes[1], under: 'gone' }, boxes[2]],
+      false,
+    );
+    expect(drawn.members.map((m) => m.reports_to)).toEqual([null, 'se']);
+    expect(loose).toEqual([]);
+  });
+});
 
 describe('OrgChartPage', () => {
   const gateway = {
@@ -421,16 +466,88 @@ describe('OrgChartPage', () => {
     expect(button('Upload Excel')).toBeUndefined();
   });
 
-  it('asks for a project first', async () => {
+  it('draws the standard structure of the company until a project is chosen', async () => {
     const load = vi.fn(() => of(chart));
-    setup({ ...gateway, chart: load }, { project: null });
+    const structure = vi.fn<OrgChartGateway['structure']>(() => of(boxes));
+    const open = vi.fn();
+    setup({ ...gateway, chart: load, structure }, { project: null });
+    TestBed.overrideProvider(MatDialog, { useValue: { open } });
     const { el, button, fixture } = await show(OrgChartPage);
     expect(load).not.toHaveBeenCalled();
+    expect(structure).toHaveBeenCalledWith(null);
+
+    expect(el.querySelector('.note')?.textContent).toContain('Standard structure of the company');
+    const labels = [...el.querySelectorAll('.box.designation .person')].map((b) =>
+      b.getAttribute('aria-label'),
+    );
+    expect(labels).toEqual([
+      'Project Manager, 1 person, 1 post, All filled',
+      'Site Engineer, 3 people, 4 posts, 2 vacant',
+      'Foreman, Nobody now, No posts',
+    ]);
+    // A designation without a line stands beside the drawing; no filter, tower or list of people.
+    expect(el.querySelector('.loose')?.textContent).toContain('No line yet (1)');
+    expect(el.querySelector('.loose li')?.textContent).toContain('Camp Boss');
+    expect(el.querySelector('.towers')).toBeNull();
+    expect(el.querySelector('mat-select')).toBeNull();
+    expect(el.querySelector('.drawing.sample')).toBeNull();
+    // A designation is nobody's post: a click opens nothing.
+    el.querySelector<HTMLElement>('.box .person')?.click();
+    expect(open).not.toHaveBeenCalled();
 
     button('P900 · Towers')?.click();
     await fixture.whenStable();
     expect(load).toHaveBeenCalledWith('p1');
+    expect(el.querySelectorAll('.box.designation')).toHaveLength(0);
     expect(el.querySelectorAll('app-chart-node')).toHaveLength(6);
+    expect(el.querySelector('.note')).toBeNull();
+  });
+
+  it('shows the structure as a pale sample for a project without posts', async () => {
+    const waits = { ...chart, members: [], waiting: chart.waiting };
+    const structure = vi.fn<OrgChartGateway['structure']>(() =>
+      of(
+        boxes.map((b) => ({ ...b, people: b.title === 'Camp Boss' ? 2 : 0, posts: 0, vacant: 0 })),
+      ),
+    );
+    setup({ ...gateway, chart: () => of(waits), structure });
+    const { el } = await show(OrgChartPage);
+
+    expect(structure).toHaveBeenCalledWith('p1');
+    expect(el.querySelector('.drawing.sample')).not.toBeNull();
+    expect(el.querySelectorAll('.box.designation')).toHaveLength(3);
+    expect(el.querySelector('.box .tag')).toBeNull();
+    const note = el.querySelector('.note')?.textContent?.replace(/\s+/g, ' ');
+    expect(note).toContain('This chart has no posts yet');
+    expect(note).toContain('Not in the standard structure: Camp Boss (2).');
+    expect(el.querySelector('.note a')?.getAttribute('href')).toBe('/staff-requirement');
+    // The people of the project can still be put on the chart by hand.
+    expect(el.querySelector('.waiting:not(.loose)')).not.toBeNull();
+    expect(el.querySelector('.loose')).toBeNull();
+  });
+
+  it('keeps the page of an empty project when the sample cannot be read', async () => {
+    const empty = { ...chart, members: [], waiting: [] };
+    setup(
+      { ...gateway, chart: () => of(empty), structure: () => throwError(() => new Error('no')) },
+      { can: ['org-chart.chart.view'] },
+    );
+    const { el } = await show(OrgChartPage);
+    expect(el.querySelector('.error-banner')).toBeNull();
+    expect(el.querySelector('.canvas .empty')?.textContent).toContain(
+      'Nobody is on this chart yet',
+    );
+  });
+
+  it('hides the Staff requirement button from somebody who may not open that page', async () => {
+    const empty = { ...chart, members: [], waiting: [] };
+    setup(
+      { ...gateway, chart: () => of(empty), structure: () => of(boxes) },
+      { can: ['org-chart.chart.view'] },
+    );
+    const viewer = await show(OrgChartPage);
+    expect(viewer.el.querySelector('.drawing.sample')).not.toBeNull();
+    expect(viewer.el.querySelector('.note a')).toBeNull();
   });
 
   it('draws vacant posts, people who lead together, and the dashed line', async () => {

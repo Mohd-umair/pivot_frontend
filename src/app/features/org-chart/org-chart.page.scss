@@ -4,6 +4,68 @@
   gap: 8px;
 }
 
+/* Without a project: one row of projects to choose from, so that the chart keeps the screen. */
+.choose {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+}
+.choose h2 {
+  flex: none;
+  margin: 0;
+  font: 600 14px/20px var(--app-font);
+}
+.choose .projects {
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 2px 0;
+}
+.choose .projects button {
+  flex: none;
+}
+
+/* What the drawing is, when it is not a chart of posts. */
+.note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--app-rule);
+  background: var(--app-card-head-bg);
+  font-size: 13px;
+  line-height: 19px;
+}
+.note > mat-icon {
+  flex: none;
+  color: var(--app-label);
+}
+.note > span {
+  flex: 1;
+  min-width: 0;
+}
+.note a {
+  flex: none;
+}
+.unplaced {
+  display: block;
+  color: var(--app-label);
+}
+.sketch-name {
+  padding: 0 8px;
+  font: 600 13px/20px var(--app-font);
+}
+/* Only a sample: nothing of it is on the chart of this project. */
+.drawing.sample {
+  opacity: 0.55;
+}
+.loose li:not(.empty) {
+  padding: 8px 16px;
+}
+
 /* One thin row, so that the chart gets the height of the screen. */
 .head {
   display: flex;

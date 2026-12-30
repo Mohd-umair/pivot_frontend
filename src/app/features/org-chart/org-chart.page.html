@@ -114,8 +114,8 @@
 }
 
 @if (!projectId()) {
-  <section class="panel" aria-label="Choose a project">
-    <h2 class="panel__title">Choose a project</h2>
+  <section class="panel choose" aria-label="Choose a project">
+    <h2>Choose a project</h2>
     @if (projects(); as list) {
       <div class="projects">
         @for (p of list; track p.id) {
@@ -130,14 +130,54 @@
       <mat-progress-bar mode="indeterminate" aria-label="Loading projects" />
     }
   </section>
-} @else {
-  @if (loading() && !chart()) {
-    <mat-progress-bar mode="indeterminate" aria-label="Loading the chart" />
-  }
-  @if (chart(); as c) {
-    <div class="layout" [class.with-list]="canEdit() && listOpen()">
-      <section class="panel panel--flush sheet" aria-label="Chart">
-        <div class="tools">
+}
+@if (loading() && !chart() && !outline()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading the chart" />
+}
+@if (chart() || outline()) {
+  <div class="layout" [class.with-list]="(canEdit() && listOpen()) || looseListed()">
+    <section class="panel panel--flush sheet" aria-label="Chart">
+      @if (outline() && sketch() === 'company') {
+        <p class="note">
+          <mat-icon aria-hidden="true">schema</mat-icon>
+          <span>
+            <strong>Standard structure of the company.</strong>
+            Every box is a designation, under the designation it normally works under. The numbers
+            count the projects whose chart you may open. Choose a project to see its own chart.
+          </span>
+        </p>
+      } @else if (outline()) {
+        <div class="note sample-note">
+          <mat-icon aria-hidden="true">info</mat-icon>
+          <span>
+            <strong>This chart has no posts yet.</strong>
+            The pale drawing is only a sample: the standard structure of the company. Nothing of it
+            is saved for this project. On Staff requirement, type how many posts of each designation
+            the project needs, and its chart is made from the numbers.
+            @if (unplaced().length > 0) {
+              <span class="unplaced">
+                Not in the standard structure:
+                @for (b of unplaced(); track b.id) {
+                  {{ b.title }} ({{ b.people }}){{ $last ? '.' : ',' }}
+                }
+              </span>
+            }
+          </span>
+          <a
+            *appHasPermission="'org-chart.requirement.view'; project: projectId()"
+            mat-flat-button
+            routerLink="/staff-requirement"
+          >
+            Staff requirement
+          </a>
+        </div>
+      }
+      <div class="tools">
+        @if (outline()) {
+          <strong class="sketch-name">{{
+            sketch() === 'company' ? 'Standard structure' : 'Sample: standard structure'
+          }}</strong>
+        } @else {
           <div class="towers" role="group" aria-label="Towers">
             @for (t of towers(); track t.id) {
               <button
@@ -160,135 +200,175 @@
               </button>
             }
           </div>
-          <span class="flex-1"></span>
-          <button mat-button type="button" (click)="openAll()">Open all</button>
-          <button mat-button type="button" (click)="closeAll()">Close all</button>
-          <button mat-icon-button type="button" (click)="zoomBy(-0.1)" aria-label="Smaller">
-            <mat-icon>remove</mat-icon>
-          </button>
-          <span class="percent" aria-live="polite">{{ percent() }}%</span>
-          <button mat-icon-button type="button" (click)="zoomBy(0.1)" aria-label="Bigger">
-            <mat-icon>add</mat-icon>
-          </button>
-          <button mat-button type="button" (click)="fit()">Fit</button>
-        </div>
-        <div #canvas class="canvas" (pointerdown)="press($event)" (wheel)="wheel($event)">
-          @if (tree().length > 0) {
-            <div
-              #drawing
-              class="drawing"
-              role="tree"
-              aria-label="Organisation chart"
-              [style.zoom]="zoom()"
-            >
-              <i #ruler class="ruler" aria-hidden="true"></i>
-              @for (root of tree(); track root.member.id) {
-                <app-chart-node [node]="root" />
-              }
-              @if (links().length > 0) {
-                <svg class="links" aria-hidden="true">
-                  @for (l of links(); track l.id) {
-                    <path class="link" [attr.d]="l.d" />
-                    <circle class="dot" [attr.cx]="l.dot.x" [attr.cy]="l.dot.y" r="5" />
-                    <polygon class="arrow" [attr.points]="l.arrow" />
-                  }
-                </svg>
-              }
-            </div>
-          } @else if (allHidden()) {
-            <p class="empty">Nobody on the chart matches the filters.</p>
-          } @else if (tower()) {
-            <p class="empty">Nobody is in this tower yet.</p>
-          } @else {
-            <p class="empty">
-              Nobody is on this chart yet.
-              @if (canEdit()) {
-                Start with the head of the project: click their name under Not placed yet.
-              }
-            </p>
-          }
-        </div>
-      </section>
-
-      @if (canEdit() && listOpen()) {
-        <section class="panel panel--flush waiting" aria-label="Not placed yet">
-          <div class="waiting-head">
-            <h2>Not placed yet ({{ waitingCount() }})</h2>
-            <p>On this project, but nobody has chosen who they work under.</p>
+        }
+        <span class="flex-1"></span>
+        <button mat-button type="button" (click)="openAll()">Open all</button>
+        <button mat-button type="button" (click)="closeAll()">Close all</button>
+        <button mat-icon-button type="button" (click)="zoomBy(-0.1)" aria-label="Smaller">
+          <mat-icon>remove</mat-icon>
+        </button>
+        <span class="percent" aria-live="polite">{{ percent() }}%</span>
+        <button mat-icon-button type="button" (click)="zoomBy(0.1)" aria-label="Bigger">
+          <mat-icon>add</mat-icon>
+        </button>
+        <button mat-button type="button" (click)="fit()">Fit</button>
+      </div>
+      <div #canvas class="canvas" (pointerdown)="press($event)" (wheel)="wheel($event)">
+        @if (tree().length > 0) {
+          <div
+            #drawing
+            class="drawing"
+            [class.sample]="sketch() === 'sample'"
+            role="tree"
+            aria-label="Organisation chart"
+            [style.zoom]="zoom()"
+          >
+            <i #ruler class="ruler" aria-hidden="true"></i>
+            @for (root of tree(); track root.member.id) {
+              <app-chart-node [node]="root" />
+            }
+            @if (links().length > 0) {
+              <svg class="links" aria-hidden="true">
+                @for (l of links(); track l.id) {
+                  <path class="link" [attr.d]="l.d" />
+                  <circle class="dot" [attr.cx]="l.dot.x" [attr.cy]="l.dot.y" r="5" />
+                  <polygon class="arrow" [attr.points]="l.arrow" />
+                }
+              </svg>
+            }
           </div>
-          <ul>
-            @for (w of waiting(); track w.person?.id ?? w.id) {
-              <li [class.away]="w.person?.status === 'on_leave'">
+        } @else if (outline()) {
+          <p class="empty">
+            The standard structure has no lines yet.
+            @if (seesStructure()) {
+              Open Standard structure in the left menu and click Fill in a draft.
+            } @else {
+              Somebody who manages the standard structure must set them first.
+            }
+          </p>
+        } @else if (allHidden()) {
+          <p class="empty">Nobody on the chart matches the filters.</p>
+        } @else if (tower()) {
+          <p class="empty">Nobody is in this tower yet.</p>
+        } @else {
+          <p class="empty">
+            Nobody is on this chart yet.
+            @if (canEdit()) {
+              Start with the head of the project: click their name under Not placed yet.
+            }
+          </p>
+        }
+      </div>
+    </section>
+
+    @if (looseListed()) {
+      <section class="panel panel--flush waiting loose" aria-label="No line yet">
+        <div class="waiting-head">
+          <h2>No line yet ({{ outline()?.loose?.length }})</h2>
+          <p>
+            Nobody has chosen under whom these designations work, so they are not on the drawing.
+          </p>
+        </div>
+        <ul>
+          @for (b of outline()?.loose; track b.id) {
+            <li>
+              <span class="who">
+                <strong>{{ b.title }}</strong>
+                <span>{{ b.people }} {{ b.people === 1 ? 'person' : 'people' }}</span>
+              </span>
+            </li>
+          }
+        </ul>
+        @if (seesStructure()) {
+          <div class="waiting-foot">
+            <a mat-button routerLink="/standard-structure">
+              <mat-icon>schema</mat-icon>
+              Standard structure
+            </a>
+          </div>
+        }
+      </section>
+    }
+    @if (chart() && canEdit() && listOpen()) {
+      <section class="panel panel--flush waiting" aria-label="Not placed yet">
+        <div class="waiting-head">
+          <h2>Not placed yet ({{ waitingCount() }})</h2>
+          <p>On this project, but nobody has chosen who they work under.</p>
+        </div>
+        <ul>
+          @for (w of waiting(); track w.person?.id ?? w.id) {
+            <li [class.away]="w.person?.status === 'on_leave'">
+              @if (w.person; as p) {
+                <mat-checkbox
+                  [checked]="selected().has(p.id)"
+                  (change)="toggle(p.id)"
+                  [aria-label]="'Choose ' + p.full_name"
+                />
+              } @else {
+                <span class="no-box"></span>
+              }
+              <button type="button" (click)="placeOne(w)" (pointerdown)="grabWaiting($event, w)">
                 @if (w.person; as p) {
-                  <mat-checkbox
-                    [checked]="selected().has(p.id)"
-                    (change)="toggle(p.id)"
-                    [aria-label]="'Choose ' + p.full_name"
+                  <app-person-photo
+                    [contract]="p.contract_type"
+                    [photo]="view.photos()[p.id]"
+                    [away]="p.status === 'on_leave'"
                   />
                 } @else {
-                  <span class="no-box"></span>
+                  <span class="seat" aria-hidden="true"><mat-icon>person_outline</mat-icon></span>
                 }
-                <button type="button" (click)="placeOne(w)" (pointerdown)="grabWaiting($event, w)">
+                <span class="who">
+                  <strong>{{ name(w) }}</strong>
                   @if (w.person; as p) {
-                    <app-person-photo
-                      [contract]="p.contract_type"
-                      [photo]="view.photos()[p.id]"
-                      [away]="p.status === 'on_leave'"
-                    />
+                    <span>{{ p.position?.title }}</span>
+                    @if (p.status === 'on_leave') {
+                      <span>On leave</span>
+                    }
                   } @else {
-                    <span class="seat" aria-hidden="true"><mat-icon>person_outline</mat-icon></span>
+                    <span>Vacant post</span>
                   }
-                  <span class="who">
-                    <strong>{{ name(w) }}</strong>
-                    @if (w.person; as p) {
-                      <span>{{ p.position?.title }}</span>
-                      @if (p.status === 'on_leave') {
-                        <span>On leave</span>
-                      }
-                    } @else {
-                      <span>Vacant post</span>
-                    }
-                    @if (w.was_under) {
-                      <span class="lost"
-                        >{{ w.person ? 'Worked' : 'Was' }} under {{ w.was_under }}, who is not here
-                        any more</span
-                      >
-                    }
-                    @if (w.team > 0) {
-                      <span>{{ w.team }} under {{ w.person ? 'them' : 'it' }}</span>
-                    }
-                  </span>
-                </button>
-              </li>
-            } @empty {
-              <li class="empty">
-                {{
-                  c.waiting.length ? 'Nobody here matches the filters.' : 'Everybody has a place.'
-                }}
-              </li>
-            }
-          </ul>
-          <div class="waiting-foot">
-            <button
-              mat-flat-button
-              type="button"
-              [disabled]="selected().size === 0"
-              (click)="placeSelected()"
-            >
-              Place{{ selected().size > 0 ? ' (' + selected().size + ')' : '' }}
-            </button>
-            <button mat-button type="button" (click)="addFromElsewhere()">
-              From another project
-            </button>
-            <button mat-button type="button" (click)="addPost()">
-              <mat-icon>person_add_alt</mat-icon>
-              Add posts
-            </button>
-          </div>
-        </section>
-      }
-    </div>
-  }
+                  @if (w.was_under) {
+                    <span class="lost"
+                      >{{ w.person ? 'Worked' : 'Was' }} under {{ w.was_under }}, who is not here
+                      any more</span
+                    >
+                  }
+                  @if (w.team > 0) {
+                    <span>{{ w.team }} under {{ w.person ? 'them' : 'it' }}</span>
+                  }
+                </span>
+              </button>
+            </li>
+          } @empty {
+            <li class="empty">
+              {{
+                chart()?.waiting?.length
+                  ? 'Nobody here matches the filters.'
+                  : 'Everybody has a place.'
+              }}
+            </li>
+          }
+        </ul>
+        <div class="waiting-foot">
+          <button
+            mat-flat-button
+            type="button"
+            [disabled]="selected().size === 0"
+            (click)="placeSelected()"
+          >
+            Place{{ selected().size > 0 ? ' (' + selected().size + ')' : '' }}
+          </button>
+          <button mat-button type="button" (click)="addFromElsewhere()">
+            From another project
+          </button>
+          <button mat-button type="button" (click)="addPost()">
+            <mat-icon>person_add_alt</mat-icon>
+            Add posts
+          </button>
+        </div>
+      </section>
+    }
+  </div>
 }
 
 @if (ghost(); as g) {

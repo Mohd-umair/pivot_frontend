@@ -18,6 +18,7 @@ import {
   PostPayload,
   RequirementSaved,
   StaffRequirement,
+  StructureBox,
 } from './org-chart.models';
 
 export type PartKind = 'towers' | 'sections';
@@ -27,6 +28,11 @@ export abstract class OrgChartGateway {
   /** The projects whose chart the user may open. */
   abstract projects(): Observable<readonly Project[]>;
   abstract chart(project: string): Observable<OrgChart>;
+  /**
+   * The standard structure as boxes of a chart. With a project its own people and posts are
+   * counted; with null those of every project whose chart the user may open.
+   */
+  abstract structure(project: string | null): Observable<readonly StructureBox[]>;
   /** Small photos by employee id; at most PHOTOS_AT_ONCE people in one call. */
   abstract photos(
     project: string,
@@ -86,6 +92,10 @@ export class HttpOrgChartGateway extends OrgChartGateway {
 
   chart(project: string): Observable<OrgChart> {
     return this.get('', new HttpParams().set('project', project));
+  }
+
+  structure(project: string | null): Observable<readonly StructureBox[]> {
+    return this.get('structure', project ? new HttpParams().set('project', project) : undefined);
   }
 
   photos(project: string, people: readonly string[]): Observable<Readonly<Record<string, string>>> {

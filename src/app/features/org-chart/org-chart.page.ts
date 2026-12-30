@@ -23,6 +23,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { RouterLink } from '@angular/router';
 import { EMPTY, Subscription, catchError, concatMap, filter, from, of } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
@@ -63,9 +64,11 @@ import {
   ChartMember,
   ChartPerson,
   OrgChart,
+  StructureBox,
   WaitingPerson,
   boxName,
 } from './org-chart.models';
+import { structureChart } from './structure-chart';
 import { PersonPhoto } from '../../shared/employee/person-photo';
 import { PlaceDialog, PlaceDialogData, PlaceResult } from './place.dialog';
 import { PostsDialog, PostsDialogData } from './posts.dialog';
@@ -126,6 +129,7 @@ const CONTRACTS: readonly ContractType[] = ['LABOUR', 'STAFF'];
     MatSelectModule,
     MatTooltipModule,
     PersonPhoto,
+    RouterLink,
     SelectSearch,
   ],
   providers: [ChartView],
@@ -149,6 +153,31 @@ export class OrgChartPage {
   );
 
   protected readonly chart = signal<OrgChart | null>(null);
+  /** The standard structure, asked for when there is no chart of posts to draw. */
+  private readonly structure = signal<readonly StructureBox[] | null>(null);
+  /**
+   * What stands in place of a chart: 'company' = no project is chosen, so the standard structure
+   * of the company; 'sample' = the project has no post yet, so the same structure as a sample.
+   */
+  protected readonly sketch = computed<'company' | 'sample' | null>(() =>
+    !this.projectId() ? 'company' : this.chart()?.members.length === 0 ? 'sample' : null,
+  );
+  protected readonly outline = computed(() => {
+    const boxes = this.structure();
+    const sketch = this.sketch();
+    return boxes && sketch ? structureChart(boxes, sketch === 'sample') : null;
+  });
+  /** Designations of this project's own people that the structure has no place for. */
+  protected readonly unplaced = computed(() =>
+    this.sketch() === 'sample' ? (this.outline()?.loose ?? []).filter((b) => b.people > 0) : [],
+  );
+  /** Without a project the designations that have no line yet are listed beside the drawing. */
+  protected readonly looseListed = computed(
+    () => this.sketch() === 'company' && (this.outline()?.loose.length ?? 0) > 0,
+  );
+  protected readonly seesStructure = computed(() =>
+    this.auth.canCompanyWide('org-chart.designations.view'),
+  );
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
   private request?: Subscription;
@@ -184,6 +213,8 @@ export class OrgChartPage {
   });
 
   protected readonly tree = computed(() => {
+    const outline = this.outline();
+    if (outline) return buildTree(outline.chart, null);
     const chart = this.chart();
     return chart ? buildTree(chart, this.tower(), this.filters()) : [];
   });
@@ -265,6 +296,7 @@ export class OrgChartPage {
       .pipe(takeUntilDestroyed())
       .subscribe(() => {
         this.chart.set(null);
+        this.structure.set(null);
         this.tower.set(null);
         this.filters.set(NO_CHART_FILTERS);
         this.search.set('');
@@ -360,7 +392,9 @@ export class OrgChartPage {
 
   /** On the chart: a box is taken along to another box, the empty space is pulled. */
   protected press(start: PointerEvent): void {
-    const box = (start.target as Element).closest('.box .person')?.closest('.box');
+    // A designation of the standard structure is no post: nothing can be taken along.
+    const box =
+      !this.sketch() && (start.target as Element).closest('.box .person')?.closest('.box');
     const member = box && this.chart()?.members.find((m) => boxId(m.id) === box.id);
     if (member) this.grabBox(start, member);
     else this.pull(start);
@@ -561,6 +595,7 @@ export class OrgChartPage {
   // --- changing the chart ---
 
   protected openMember(member: ChartMember): void {
+    if (member.designation) return;
     this.openPlace({ people: member.person ? [member.person] : [], member });
   }
 
@@ -670,20 +705,41 @@ export class OrgChartPage {
     this.request?.unsubscribe();
     this.error.set(null);
     const project = this.projectId();
+    this.loading.set(true);
     if (!project) {
-      this.loading.set(false);
+      this.loadStructure(null);
       return;
     }
-    this.loading.set(true);
     this.request = this.gateway.chart(project).subscribe({
       next: (chart) => {
         this.chart.set(chart);
-        this.loading.set(false);
         this.loadPhotos(chart);
+        if (chart.members.length === 0 && !this.structure()) {
+          this.loadStructure(project);
+          return;
+        }
+        this.loading.set(false);
         if (fit) this.afterDrawing(() => this.fit(READABLE));
       },
       error: (err: unknown) => {
         this.error.set(apiErrorMessage(err, 'Could not load the chart.'));
+        this.loading.set(false);
+      },
+    });
+  }
+
+  /** The standard structure: for the whole company, or as a sample for a project without posts. */
+  private loadStructure(project: string | null): void {
+    this.request = this.gateway.structure(project).subscribe({
+      next: (boxes) => {
+        this.structure.set(boxes);
+        this.loading.set(false);
+        this.afterDrawing(() => this.fit(READABLE));
+      },
+      error: (err: unknown) => {
+        // A project still has its own page without the sample.
+        if (!project)
+          this.error.set(apiErrorMessage(err, 'Could not load the standard structure.'));
         this.loading.set(false);
       },
     });

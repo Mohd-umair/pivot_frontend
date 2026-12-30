@@ -117,6 +117,16 @@
   border-radius: 50%;
   color: var(--app-label);
 }
+/* A designation of the standard structure: nobody's post, so nothing to click or take along. */
+.box.designation .person {
+  cursor: inherit;
+}
+.box.designation .person:hover {
+  background: none;
+}
+.box.designation .seat {
+  border-style: solid;
+}
 .box.away {
   background: light-dark(#e6e8eb, #34383d);
   color: var(--app-label);
