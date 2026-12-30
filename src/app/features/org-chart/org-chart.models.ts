@@ -78,6 +78,22 @@ export interface ChartMember extends ChartPost {
   readonly shift: Shift;
   /** Belongs to another project, but works here too. */
   readonly is_shared: boolean;
+  /** Set when the box is no post but a designation of the standard structure: what it says under the title. */
+  readonly designation?: { readonly line: string | null; readonly tags: readonly string[] };
+}
+
+/** One designation of the standard structure, with what is counted for it. */
+export interface StructureBox {
+  readonly id: string;
+  readonly title: string;
+  /** Id of the designation it normally works under; null = nobody. */
+  readonly under: string | null;
+  /** People who have the designation now. */
+  readonly people: number;
+  /** Posts of the designation on the charts, and how many of them are filled or vacant. */
+  readonly posts: number;
+  readonly filled: number;
+  readonly vacant: number;
 }
 
 /** Somebody who belongs on the chart but has no place on it. */

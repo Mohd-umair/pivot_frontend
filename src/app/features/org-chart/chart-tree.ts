@@ -75,7 +75,7 @@ const COLUMN_DEPTH = 2;
  * only those people, and the managers above them so that the lines stay whole.
  */
 export function buildTree(
-  chart: OrgChart,
+  chart: Pick<OrgChart, 'members' | 'sections' | 'towers'>,
   tower: string | null,
   filters: ChartFilters = NO_CHART_FILTERS,
 ): readonly ChartNode[] {
@@ -365,7 +365,7 @@ function partsOf(
   manager: ChartMember,
   children: readonly ChartNode[],
   column: boolean,
-  chart: OrgChart,
+  chart: Pick<OrgChart, 'members' | 'sections' | 'towers'>,
   oneTower: boolean,
 ): readonly ChartPart[] {
   const groups = new Map<string, ChartNode[]>();
