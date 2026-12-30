@@ -40,6 +40,8 @@ export interface PlaceDialogData {
   readonly member: ChartMember | null;
   /** A vacant post that has no place: a new one (id null), or one whose manager left. */
   readonly post?: { readonly id: string | null; readonly title: string };
+  /** The box they were dropped on: offered as the manager. */
+  readonly under?: string;
   /** Where they stood before their manager left. */
   readonly before?: { tower: string | null; section: string | null; shift: Shift };
   /** False = only look. */
@@ -333,6 +335,17 @@ export class PlaceDialog {
   protected readonly sectionNow = computed(
     () => this.data.chart.sections.find((s) => s.id === this.section())?.name,
   );
+
+  constructor() {
+    const under = this.members.find((m) => m.id === this.data.under);
+    if (!under || !this.managers.includes(under)) return;
+    if (this.start) {
+      // Somebody who has a place keeps what the new manager does not say.
+      if (this.towers.some((t) => t.id === under.tower)) this.tower.set(under.tower ?? '');
+      if (under.section) this.section.set(under.section);
+    }
+    this.setManager(under.id);
+  }
 
   protected readonly label = boxLabel;
   protected readonly personLabel = (person: ChartPerson): string =>

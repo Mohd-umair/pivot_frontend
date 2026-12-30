@@ -163,7 +163,7 @@
           </button>
           <button mat-button type="button" (click)="fit()">Fit</button>
         </div>
-        <div #canvas class="canvas" (pointerdown)="pull($event)">
+        <div #canvas class="canvas" (pointerdown)="press($event)" (wheel)="wheel($event)">
           @if (tree().length > 0) {
             <div
               #drawing
@@ -244,7 +244,7 @@
                 } @else {
                   <span class="no-box"></span>
                 }
-                <button type="button" (click)="placeOne(w)">
+                <button type="button" (click)="placeOne(w)" (pointerdown)="grabWaiting($event, w)">
                   @if (w.person; as p) {
                     <app-person-photo
                       [contract]="p.contract_type"
@@ -305,4 +305,11 @@
       }
     </div>
   }
+}
+
+@if (ghost(); as g) {
+  <div class="ghost" aria-hidden="true" [style.left.px]="g.x" [style.top.px]="g.y">
+    <mat-icon>open_with</mat-icon>
+    {{ g.label }}
+  </div>
 }

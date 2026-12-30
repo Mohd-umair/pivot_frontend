@@ -25,6 +25,7 @@ import { ChartMember, ChartPerson, boxName } from './org-chart.models';
     <div
       class="heads"
       [class.joint]="node().partners.length > 0"
+      [style.--heads]="node().partners.length + 1"
       [class.top]="!node().member.reports_to"
       [class.led]="shown()"
     >
@@ -44,6 +45,8 @@ import { ChartMember, ChartPerson, boxName } from './org-chart.models';
         [class.vacant]="!m.person"
         [class.aside]="aside"
         [class.found]="view.found() === m.id"
+        [class.drop]="view.dropAt() === m.id"
+        [class.dragged]="view.dragged() === m.id"
       >
         <button
           type="button"
