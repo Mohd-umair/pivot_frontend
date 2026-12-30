@@ -69,6 +69,7 @@ import {
   boxName,
 } from './org-chart.models';
 import { structureChart } from './structure-chart';
+import { worksInOffice } from '../../shared/employee/default-photo';
 import { PersonPhoto } from '../../shared/employee/person-photo';
 import { PlaceDialog, PlaceDialogData, PlaceResult } from './place.dialog';
 import { PostsDialog, PostsDialogData } from './posts.dialog';
@@ -263,6 +264,7 @@ export class OrgChartPage {
   private readonly ruler = viewChild<ElementRef<HTMLElement>>('ruler');
 
   protected readonly name = boxName;
+  protected readonly office = worksInOffice;
   /** What follows the mouse while something is dragged. */
   protected readonly ghost = signal<{ label: string; x: number; y: number } | null>(null);
   private exactZoom = 1;

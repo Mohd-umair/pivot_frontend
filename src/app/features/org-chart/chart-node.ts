@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
+import { worksInOffice } from '../../shared/employee/default-photo';
 import { PersonPhoto } from '../../shared/employee/person-photo';
 import { projectShort } from '../../shared/util/project-label';
 import { ChartNode } from './chart-tree';
@@ -59,6 +60,7 @@ import { ChartMember, ChartPerson, boxName } from './org-chart.models';
           @if (m.person; as person) {
             <app-person-photo
               [contract]="person.contract_type"
+              [office]="office(person)"
               [photo]="view.photos()[person.id]"
               [away]="person.status === 'on_leave'"
             />
@@ -180,6 +182,7 @@ export class ChartNodeBox {
 
   protected readonly id = (m: ChartMember): string => boxId(m.id);
   protected readonly name = boxName;
+  protected readonly office = worksInOffice;
   protected readonly home = (person: ChartPerson): string => projectShort(person.project);
   /** The position of a vacant post, when its own name says something else. */
   protected readonly ownName = (m: ChartMember): string | null =>

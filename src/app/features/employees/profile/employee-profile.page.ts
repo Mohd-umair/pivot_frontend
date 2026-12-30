@@ -20,7 +20,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, map, of } from 'rxjs';
 
-import { defaultPhoto } from '../../../shared/employee/default-photo';
+import { defaultPhoto, worksInOffice } from '../../../shared/employee/default-photo';
 import { apiErrorMessage } from '../../../shared/http/api-error';
 import { displayDate, displayDateTime } from '../../../shared/util/dates';
 import { EmployeesGateway } from '../employees.gateway';
@@ -126,6 +126,7 @@ export class EmployeeProfilePage {
 
   protected readonly contractLabels = CONTRACT_LABELS;
   protected readonly defaultPhoto = defaultPhoto;
+  protected readonly office = worksInOffice;
   protected readonly date = displayDate;
   protected readonly dateTime = displayDateTime;
 

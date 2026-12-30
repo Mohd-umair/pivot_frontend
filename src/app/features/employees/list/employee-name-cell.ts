@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, Signal, computed, signal } from '@a
 import { ICellRendererAngularComp } from 'ag-grid-angular';
 import { ICellRendererParams } from 'ag-grid-community';
 
+import { worksInOffice } from '../../../shared/employee/default-photo';
 import { PersonPhoto } from '../../../shared/employee/person-photo';
 import { EmployeeRow } from '../employees.models';
 
@@ -19,7 +20,7 @@ type Params = ICellRendererParams<EmployeeRow> & NameCellParams;
   imports: [PersonPhoto],
   template: `
     @if (row(); as r) {
-      <app-person-photo [contract]="r.contract_type" [photo]="photo()" />
+      <app-person-photo [contract]="r.contract_type" [office]="office(r)" [photo]="photo()" />
       <span class="wrapped-text" [title]="r.full_name">{{ r.full_name }}</span>
     }
   `,
@@ -39,6 +40,7 @@ type Params = ICellRendererParams<EmployeeRow> & NameCellParams;
 export class EmployeeNameCell implements ICellRendererAngularComp {
   private readonly params = signal<Params | null>(null);
   protected readonly row = computed(() => this.params()?.data);
+  protected readonly office = worksInOffice;
   protected readonly photo = computed(() => this.params()?.photos()[this.row()?.id ?? '']);
 
   agInit(params: Params): void {
