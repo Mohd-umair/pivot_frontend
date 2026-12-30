@@ -73,6 +73,15 @@
         }
       </mat-autocomplete>
     </mat-form-field>
+    <button
+      mat-stroked-button
+      type="button"
+      matTooltip="How many posts are filled and vacant, by position"
+      (click)="openPosts()"
+    >
+      <mat-icon>fact_check</mat-icon>
+      Posts
+    </button>
     @if (canEdit()) {
       <button
         mat-stroked-button
@@ -273,7 +282,7 @@
             </button>
             <button mat-button type="button" (click)="addPost()">
               <mat-icon>person_add_alt</mat-icon>
-              Add vacant post
+              Add posts
             </button>
           </div>
         </section>

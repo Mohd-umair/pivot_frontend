@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import {
@@ -12,7 +13,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
-import { filter, switchMap, tap } from 'rxjs';
+import { Observable, catchError, filter, of, switchMap, tap } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { EmployeeDetails } from '../../shared/employee/employee-details';
@@ -25,6 +26,8 @@ import { OrgChartGateway } from './org-chart.gateway';
 import {
   ChartMember,
   ChartPerson,
+  ChartPosition,
+  ChartPost,
   OrgChart,
   PlaceLines,
   Shift,
@@ -39,7 +42,7 @@ export interface PlaceDialogData {
   /** Their box on the chart now; null for people without one and for a new post. */
   readonly member: ChartMember | null;
   /** A vacant post that has no place: a new one (id null), or one whose manager left. */
-  readonly post?: { readonly id: string | null; readonly title: string };
+  readonly post?: ChartPost & { readonly id: string | null };
   /** The box they were dropped on: offered as the manager. */
   readonly under?: string;
   /** Where they stood before their manager left. */
@@ -48,8 +51,14 @@ export interface PlaceDialogData {
   readonly canEdit: boolean;
 }
 
-/** What happened, for the message on the page. `filled`: somebody took a vacant post. */
-export type PlaceResult = 'saved' | 'removed' | 'filled';
+/**
+ * What happened, for the message on the page. `filled`: somebody took a vacant
+ * post. `emptied`: the person left the post, which stays. `removed`: the post is gone.
+ */
+export type PlaceResult = 'saved' | 'removed' | 'filled' | 'emptied';
+
+/** No more posts than this are added at once. */
+export const POSTS_AT_ONCE = 50;
 
 const TOP = 'top';
 
@@ -84,7 +93,16 @@ const TOP = 'top';
         } @else if (!vacant) {
           <p class="names">{{ names }}</p>
         } @else if (!data.canEdit) {
-          <p class="names">{{ postTitle() }} · Vacant post: nobody holds it yet.</p>
+          <p class="names">{{ postLabel() }} · Vacant post: nobody holds it yet.</p>
+        }
+        @if (heldAs; as post) {
+          <p class="names">Holds the post {{ post }}.</p>
+        }
+        @if (was; as name) {
+          <p class="names">
+            {{ name }} was in this post and is not on this project any more. If they come back
+            before somebody else gets the post, it is theirs again.
+          </p>
         }
         @if (error(); as message) {
           <p class="dialog-error" role="alert">{{ message }}</p>
@@ -92,29 +110,62 @@ const TOP = 'top';
         @if (data.canEdit) {
           @if (vacant) {
             <mat-form-field>
+              <mat-label>Position</mat-label>
+              <mat-select [value]="position()" (valueChange)="position.set($event)">
+                <mat-option value="">Not in the list (type a name below)</mat-option>
+                @for (p of positions(); track p.id) {
+                  <mat-option [value]="p.id">{{ p.title }}</mat-option>
+                }
+              </mat-select>
+              <mat-hint>The designation the post needs, from the list of positions.</mat-hint>
+            </mat-form-field>
+            <mat-form-field>
               <mat-label>Name of the post</mat-label>
               <input
                 matInput
                 maxlength="120"
-                required
                 autocomplete="off"
-                [value]="postTitle()"
-                (input)="postTitle.set($any($event.target).value)"
+                [required]="!position()"
+                [value]="postName()"
+                (input)="postName.set($any($event.target).value)"
               />
               <mat-hint
-                >For example Site Engineer. The box shows it until somebody takes it.</mat-hint
+                >Only when the post has a name of its own, for example Foreman Tower A. Empty = the
+                box shows the position.</mat-hint
               >
             </mat-form-field>
-            @if (postId && candidates.length > 0) {
+            @if (!postId) {
+              <mat-form-field>
+                <mat-label>How many posts</mat-label>
+                <input
+                  matInput
+                  type="number"
+                  min="1"
+                  [max]="most"
+                  step="1"
+                  required
+                  [value]="count()"
+                  (input)="count.set($any($event.target).valueAsNumber)"
+                />
+                <mat-hint
+                  >For ten foremen type 10: the chart gets ten boxes of this post, all under the
+                  same manager.</mat-hint
+                >
+              </mat-form-field>
+            }
+            @if (postId && candidates().length > 0) {
               <mat-form-field>
                 <mat-label>Give the post to</mat-label>
                 <mat-select [value]="holder()" (valueChange)="holder.set($event)">
                   <mat-option value="">Nobody yet (the post stays vacant)</mat-option>
-                  @for (p of candidates; track p.id) {
+                  @for (p of candidates(); track p.id) {
                     <mat-option [value]="p.id">{{ personLabel(p) }}</mat-option>
                   }
                 </mat-select>
-                <mat-hint>People from Not placed yet.</mat-hint>
+                <mat-hint
+                  >People from Not placed yet. Those with the position of the post come
+                  first.</mat-hint
+                >
               </mat-form-field>
             }
           }
@@ -215,12 +266,12 @@ const TOP = 'top';
         </a>
       }
       @if (data.canEdit && data.member && !vacant) {
-        <button mat-button type="button" (click)="remove()" [disabled]="saving()">
+        <button mat-button type="button" (click)="empty()" [disabled]="saving()">
           <mat-icon>person_remove</mat-icon>
-          Take off the chart
+          Empty the post
         </button>
       }
-      @if (data.canEdit && vacant && postId) {
+      @if (data.canEdit && (data.member || postId)) {
         <button mat-button type="button" (click)="remove()" [disabled]="saving()">
           <mat-icon>delete</mat-icon>
           Remove the post
@@ -270,7 +321,7 @@ export class PlaceDialog {
   protected readonly title = this.vacant
     ? this.postId
       ? 'Vacant post'
-      : 'Add a vacant post'
+      : 'Add posts'
     : this.one
       ? this.data.member
         ? 'Place on the chart'
@@ -295,13 +346,44 @@ export class PlaceDialog {
   protected readonly towers = this.data.chart.towers.filter(
     (t) => t.is_active || t.id === this.start?.tower,
   );
-  /** Who can take the vacant post: those who wait for a place. */
-  protected readonly candidates = this.data.chart.waiting
-    .map((w) => w.person)
-    .filter((p) => p !== null)
-    .sort((a, b) => a.full_name.localeCompare(b.full_name));
+  /** The post as it is now: of the box, or of a vacant post without a place. */
+  private readonly post: ChartPost | undefined = this.data.member ?? this.data.post;
+  protected readonly most = POSTS_AT_ONCE;
+  /** The post of somebody whose own designation is another one. */
+  protected readonly heldAs =
+    this.one && this.post?.position && this.post.position.title !== this.one.position?.title
+      ? this.post.position.title
+      : null;
+  /** Who left the post, when that is why it is vacant. */
+  protected readonly was = this.vacant ? (this.post?.was ?? null) : null;
 
-  protected readonly postTitle = signal(this.data.member?.post ?? this.data.post?.title ?? '');
+  /** '' = not in the list: the post has only a name of its own. */
+  protected readonly position = signal(this.post?.position?.id ?? '');
+  protected readonly postName = signal(this.post?.post_name ?? '');
+  protected readonly count = signal(1);
+  /** The list of positions; the one the post has stays in it, even when it is not offered any more. */
+  private readonly offered = toSignal(this.positionList(), { initialValue: [] });
+  protected readonly positions = computed<readonly ChartPosition[]>(() => {
+    const now = this.post?.position;
+    const list = this.offered();
+    return now && !list.some((p) => p.id === now.id) ? [now, ...list] : list;
+  });
+  /** What the box shows. */
+  protected readonly postLabel = computed(
+    () =>
+      this.postName().trim() ||
+      (this.positions().find((p) => p.id === this.position())?.title ?? this.post?.post ?? ''),
+  );
+  /** Who can take the vacant post: those who wait for a place, the ones of its position first. */
+  protected readonly candidates = computed(() => {
+    const wanted = this.positions().find((p) => p.id === this.position())?.title;
+    const fits = (p: ChartPerson): number => (wanted && p.position?.title === wanted ? 0 : 1);
+    return this.data.chart.waiting
+      .map((w) => w.person)
+      .filter((p) => p !== null)
+      .sort((a, b) => fits(a) - fits(b) || a.full_name.localeCompare(b.full_name));
+  });
+
   /** Employee id of the one who takes the vacant post; '' = nobody yet. */
   protected readonly holder = signal('');
   protected readonly manager = signal<string | null>(
@@ -327,7 +409,13 @@ export class PlaceDialog {
     return manager ? this.managers.filter((m) => m.reports_to === under) : [];
   });
   protected readonly ready = computed(
-    () => !!this.manager() && (!this.vacant || this.postTitle().trim() !== ''),
+    () =>
+      !!this.manager() &&
+      (!this.vacant ||
+        ((this.position() !== '' || this.postName().trim() !== '') &&
+          Number.isInteger(this.count()) &&
+          this.count() >= 1 &&
+          this.count() <= POSTS_AT_ONCE)),
   );
   protected readonly towerNow = computed(
     () => this.data.chart.towers.find((t) => t.id === this.tower())?.name,
@@ -388,40 +476,84 @@ export class PlaceDialog {
       ? this.gateway.place({ ...lines, people: this.data.people.map((p) => p.id) })
       : holder && this.postId
         ? this.gateway.place({ ...lines, people: [holder], post: this.postId })
-        : this.gateway.savePost(this.postId, { ...lines, title: this.postTitle().trim() });
+        : this.gateway.savePost(this.postId, {
+            ...lines,
+            position: this.position() || null,
+            title: this.postName().trim() || null,
+            ...(this.postId ? {} : { count: this.count() }),
+          });
     request.subscribe({
       next: () => this.ref.close(this.vacant && holder ? 'filled' : 'saved'),
       error: (err: unknown) => this.failed(err, 'Could not save the place.'),
     });
   }
 
+  /** The person leaves the post; the post stays on the chart. */
+  protected empty(): void {
+    const id = this.data.member?.id;
+    if (!id) return;
+    const stays =
+      this.below > 0
+        ? `The post stays on the chart as a vacant post, and the ${this.below} under it stay where they are.`
+        : 'The post stays on the chart as a vacant post.';
+    this.confirmed(
+      {
+        title: 'Empty the post?',
+        message: `${this.names} goes back to Not placed yet. ${stays}`,
+        confirmLabel: 'Empty the post',
+      },
+      this.gateway.vacate(id),
+      'emptied',
+      'Could not empty the post.',
+    );
+  }
+
+  /** The post goes off the chart, with whoever is in it. */
   protected remove(): void {
     const id = this.data.member?.id ?? this.postId;
     if (!id) return;
-    const name = this.vacant ? `The vacant post ${this.postTitle().trim()}` : this.names;
-    const goes = this.vacant ? 'is removed from the chart' : 'goes back to Not placed yet';
-    confirmAction(this.dialog, {
-      title: this.vacant ? 'Remove the vacant post?' : 'Take off the chart?',
-      message:
-        this.below > 0
-          ? `${name} ${goes}. The ${this.below} under ${this.vacant ? 'it' : 'them'} wait in Not placed yet, until somebody gives them a place again.`
-          : `${name} ${goes}.`,
-      confirmLabel: this.vacant ? 'Remove the post' : 'Take off the chart',
-      destructive: true,
-    })
+    const what = this.vacant
+      ? `The vacant post ${this.postLabel()} is removed from the chart.`
+      : `The post of ${this.names} is removed from the chart, and ${this.names} goes back to Not placed yet.`;
+    const team =
+      this.below > 0
+        ? ` The ${this.below} under ${this.vacant ? 'it' : 'them'} wait in Not placed yet, until somebody gives them a place again.`
+        : '';
+    this.confirmed(
+      {
+        title: this.vacant ? 'Remove the vacant post?' : 'Remove the post?',
+        message: what + team,
+        confirmLabel: 'Remove the post',
+      },
+      this.gateway.remove(id),
+      'removed',
+      'Could not remove the post.',
+    );
+  }
+
+  private confirmed(
+    ask: { title: string; message: string; confirmLabel: string },
+    request: Observable<void>,
+    done: PlaceResult,
+    fallback: string,
+  ): void {
+    confirmAction(this.dialog, { ...ask, destructive: true })
       .pipe(
         filter(Boolean),
         tap(() => this.saving.set(true)),
-        switchMap(() => this.gateway.remove(id)),
+        switchMap(() => request),
       )
       .subscribe({
-        next: () => this.ref.close('removed'),
-        error: (err: unknown) =>
-          this.failed(
-            err,
-            this.vacant ? 'Could not remove the post.' : 'Could not take them off the chart.',
-          ),
+        next: () => this.ref.close(done),
+        error: (err: unknown) => this.failed(err, fallback),
       });
+  }
+
+  /** Only a vacant post that can be changed needs the list. */
+  private positionList(): Observable<readonly ChartPosition[]> {
+    return this.vacant && this.data.canEdit
+      ? this.gateway.positions().pipe(catchError(() => of([])))
+      : of([]);
   }
 
   private failed(err: unknown, fallback: string): void {

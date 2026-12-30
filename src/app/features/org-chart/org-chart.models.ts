@@ -43,13 +43,29 @@ export interface Section {
   readonly row: SectionRow;
 }
 
-/** One box of the chart: a person, or a vacant post. */
-export interface ChartMember {
+/** A designation from the list of positions. */
+export interface ChartPosition {
+  readonly id: string;
+  readonly title: string;
+}
+
+/** What every box says about its post. */
+export interface ChartPost {
+  /** What a vacant post is called; null when somebody is in the box. */
+  readonly post: string | null;
+  /** The own name of the post, when it has one beside its position. */
+  readonly post_name: string | null;
+  /** The designation of the post, whoever is in it. */
+  readonly position: ChartPosition | null;
+  /** Whose post it was, when they left the project or the company. */
+  readonly was: string | null;
+}
+
+/** One box of the chart: a post, with a person in it or vacant. */
+export interface ChartMember extends ChartPost {
   readonly id: string;
   /** null = a vacant post. */
   readonly person: ChartPerson | null;
-  /** What a vacant post is called; null when somebody is in the box. */
-  readonly post: string | null;
   /** Id of another member; null = top of the chart. */
   readonly reports_to: string | null;
   /** Id of the member they lead a team together with: both stand side by side. */
@@ -65,12 +81,11 @@ export interface ChartMember {
 }
 
 /** Somebody who belongs on the chart but has no place on it. */
-export interface WaitingPerson {
+export interface WaitingPerson extends ChartPost {
   /** Id of the box they had; null for somebody new. */
   readonly id: string | null;
   /** null = a vacant post that lost its place. */
   readonly person: ChartPerson | null;
-  readonly post: string | null;
   /** How many people come with them. */
   readonly team: number;
   /** The manager who is gone; null for somebody new. */
@@ -110,7 +125,12 @@ export interface PlacePayload extends PlaceLines {
 }
 
 export interface PostPayload extends PlaceLines {
-  readonly title: string;
+  /** Id of the position; null = the post has only an own name. */
+  readonly position: string | null;
+  /** The own name of the post; null = the box shows the position. */
+  readonly title: string | null;
+  /** How many of the same to add; only for new posts. */
+  readonly count?: number;
 }
 
 /** The name on a box: the person, or what the vacant post is called. */
