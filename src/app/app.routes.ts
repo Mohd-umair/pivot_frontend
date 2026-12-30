@@ -72,20 +72,41 @@ export const routes: Routes = [
           import('./features/org-chart/org-chart.page').then((m) => m.OrgChartPage),
       },
       {
+        path: 'standard-structure',
+        title: 'Standard structure · Induction Records',
+        data: { help: 'org-chart.structure' },
+        canMatch: [companyWideGuard('org-chart.designations.view')],
+        loadComponent: () =>
+          import('./features/org-chart/standard-structure.page').then(
+            (m) => m.StandardStructurePage,
+          ),
+      },
+      {
+        path: 'towers',
+        title: 'Towers & sections · Induction Records',
+        data: { help: 'org-chart.setup' },
+        canMatch: [permissionGuard('org-chart.towers.view')],
+        loadComponent: () => import('./features/org-chart/towers.page').then((m) => m.TowersPage),
+      },
+      {
+        // The list of projects: its own menu now, the page and its API permission are the admin ones.
+        path: 'projects',
+        title: 'Projects · Induction Records',
+        data: { help: 'admin.projects' },
+        canMatch: [permissionGuard('admin.projects.view')],
+        loadChildren: () =>
+          import('./features/admin/projects/projects.routes').then((m) => m.PROJECT_ROUTES),
+      },
+      // Where these pages were before the Projects menu.
+      { path: 'admin/projects', pathMatch: 'full', redirectTo: 'projects' },
+      { path: 'chart-setup', pathMatch: 'full', redirectTo: 'towers' },
+      {
         path: 'staff-requirement',
         title: 'Staff requirement · Induction Records',
         data: { help: 'org-chart.requirement' },
         canMatch: [permissionGuard('org-chart.requirement.view')],
         loadComponent: () =>
           import('./features/org-chart/staff-requirement.page').then((m) => m.StaffRequirementPage),
-      },
-      {
-        path: 'chart-setup',
-        title: 'Chart setup · Induction Records',
-        data: { help: 'org-chart.setup' },
-        canMatch: [permissionGuard('org-chart.towers.view')],
-        loadComponent: () =>
-          import('./features/org-chart/chart-setup.page').then((m) => m.ChartSetupPage),
       },
       {
         path: 'attendance/daily',

@@ -23,7 +23,6 @@ export interface NavSection {
 export const ADMIN_PERMISSIONS: readonly Permission[] = [
   'admin.users.view',
   'admin.roles.view',
-  'admin.projects.view',
   'admin.settings.view',
   'admin.alert-rules.view',
   'admin.menu.view',
@@ -55,6 +54,30 @@ export const NAVIGATION: readonly NavSection[] = [
     ],
   },
   {
+    title: 'Projects',
+    items: [
+      {
+        label: 'Projects',
+        icon: 'apartment',
+        route: '/projects',
+        permissions: ['admin.projects.view'],
+        companyWide: true,
+      },
+      {
+        label: 'Staff requirement',
+        icon: 'groups',
+        route: '/staff-requirement',
+        permissions: ['org-chart.requirement.view'],
+      },
+      {
+        label: 'Towers & sections',
+        icon: 'domain',
+        route: '/towers',
+        permissions: ['org-chart.towers.view'],
+      },
+    ],
+  },
+  {
     title: 'Organisation',
     items: [
       {
@@ -64,10 +87,11 @@ export const NAVIGATION: readonly NavSection[] = [
         permissions: ['org-chart.chart.view'],
       },
       {
-        label: 'Chart setup',
-        icon: 'domain',
-        route: '/chart-setup',
-        permissions: ['org-chart.towers.view'],
+        label: 'Standard structure',
+        icon: 'schema',
+        route: '/standard-structure',
+        permissions: ['org-chart.designations.view'],
+        companyWide: true,
       },
     ],
   },
