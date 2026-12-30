@@ -311,6 +311,7 @@
                 @if (w.person; as p) {
                   <app-person-photo
                     [contract]="p.contract_type"
+                    [office]="office(p)"
                     [photo]="view.photos()[p.id]"
                     [away]="p.status === 'on_leave'"
                   />

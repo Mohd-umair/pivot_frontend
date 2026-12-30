@@ -421,6 +421,42 @@ describe('OrgChartPage', () => {
     expect(el.querySelector('.waiting')?.textContent).toContain('Not placed yet (1)');
   });
 
+  it('draws staff of a department in a suit and tie, on the chart and in the list', async () => {
+    const office = { ...project, group: 'department' } as const;
+    const inOffice = (m: ChartMember) => ({
+      ...m,
+      person: m.person && { ...m.person, project: office },
+    });
+    const labourer = { ...inOffice(chart.members[2]), id: 'labourer' };
+    setup({
+      ...gateway,
+      photos: () => of({}),
+      chart: () =>
+        of({
+          ...chart,
+          members: [
+            ...chart.members.slice(0, 3),
+            inOffice(chart.members[3]),
+            {
+              ...labourer,
+              person: labourer.person && { ...labourer.person, contract_type: 'LABOUR' },
+            },
+          ],
+          waiting: chart.waiting.map((w) => ({
+            ...w,
+            person: w.person && { ...w.person, project: office },
+          })),
+        }),
+    });
+    const { el } = await show(OrgChartPage);
+
+    const drawn = [...el.querySelectorAll('.drawing img')].map((i) => i.getAttribute('src'));
+    expect(drawn.filter((src) => src === 'people/default-office.svg')).toHaveLength(1);
+    expect(drawn.filter((src) => src === 'people/default-staff.svg')).toHaveLength(3);
+    expect(drawn.filter((src) => src === 'people/default-labour.svg')).toHaveLength(1);
+    expect(el.querySelector('.waiting img')?.getAttribute('src')).toBe('people/default-office.svg');
+  });
+
   it('shows one tower, and closes a team', async () => {
     setup(gateway);
     const { el, button, fixture } = await show(OrgChartPage);

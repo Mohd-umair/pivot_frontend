@@ -32,5 +32,9 @@ export class PersonPhoto {
   readonly contract = input.required<ContractType>();
   readonly photo = input<string | null | undefined>(null);
   readonly away = input(false);
-  protected readonly shown = computed(() => this.photo() || defaultPhoto(this.contract()));
+  /** Staff of a department: the default drawing wears a suit and tie, not a helmet. */
+  readonly office = input(false);
+  protected readonly shown = computed(
+    () => this.photo() || defaultPhoto(this.contract(), this.office()),
+  );
 }

@@ -33,6 +33,8 @@ export interface ProjectRef {
   readonly id: string;
   readonly code: string;
   readonly name: string;
+  /** A department (Head Office, Finance...) or a site; only the current project of an employee has it. */
+  readonly group?: 'department' | 'project';
 }
 
 /** A part the user may not see on the worker's project is null. */

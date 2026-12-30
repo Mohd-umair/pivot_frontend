@@ -3,6 +3,8 @@ import { Pipe, PipeTransform } from '@angular/core';
 export interface ProjectLike {
   readonly code: string;
   readonly name: string;
+  /** A department (Head Office, Finance...) or a site; not every list sends it. */
+  readonly group?: 'department' | 'project';
 }
 
 const slug = (text: string): string =>

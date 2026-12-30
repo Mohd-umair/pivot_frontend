@@ -20,6 +20,7 @@ import {
 
 import { Project } from '../../core/project/project.models';
 import { EmployeeStatusChip } from '../../shared/employee/employee-status';
+import { worksInOffice } from '../../shared/employee/default-photo';
 import { PersonPhoto } from '../../shared/employee/person-photo';
 import { apiErrorMessage } from '../../shared/http/api-error';
 import { Pill } from '../../shared/ui/pill';
@@ -116,6 +117,7 @@ export interface CandidatesDialogData {
                     <span class="person">
                       <app-person-photo
                         [contract]="p.contract_type"
+                        [office]="office(p)"
                         [photo]="photos()[p.id]"
                         [away]="p.status === 'on_leave'"
                       />
@@ -218,6 +220,7 @@ export class CandidatesDialog {
   protected readonly data = inject<CandidatesDialogData>(MAT_DIALOG_DATA);
   private readonly gateway = inject(OrgChartGateway);
   protected readonly label = projectLabel;
+  protected readonly office = worksInOffice;
 
   protected readonly search = signal('');
   protected readonly others = signal(false);

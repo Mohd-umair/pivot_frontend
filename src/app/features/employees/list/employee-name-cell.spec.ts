@@ -22,6 +22,22 @@ describe('EmployeeNameCell', () => {
     expect(src()).toBe('data:image/png;base64,AA==');
   });
 
+  it('draws staff of a department in a suit and tie', async () => {
+    const fixture = TestBed.createComponent(EmployeeNameCell);
+    const data = {
+      id: 'e1',
+      full_name: 'Test Person',
+      contract_type: 'STAFF',
+      project: { id: 'p', code: 'HO', name: 'Head Office', group: 'department' },
+    };
+    fixture.componentInstance.agInit({ data, photos: signal({}) } as unknown as Parameters<
+      EmployeeNameCell['agInit']
+    >[0]);
+    await fixture.whenStable();
+    const src = (fixture.nativeElement as HTMLElement).querySelector('img')?.getAttribute('src');
+    expect(src).toBe('people/default-office.svg');
+  });
+
   it('is empty while the row is still loading', async () => {
     const fixture = TestBed.createComponent(EmployeeNameCell);
     await fixture.whenStable();
