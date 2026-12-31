@@ -27,13 +27,20 @@ import { OrgChartGateway, PartKind } from './org-chart.gateway';
 import {
   ChartSetup,
   Counted,
+  Package,
   SECTION_COLOURS,
   SECTION_ROWS,
   Section,
   Tower,
 } from './org-chart.models';
 
-/** Towers and sections of a project (/towers, org-chart.towers.view). */
+const WORDS: Readonly<Record<PartKind, string>> = {
+  packages: 'package',
+  towers: 'tower',
+  sections: 'department',
+};
+
+/** Packages, towers and departments of a project (/towers, org-chart.towers.view). */
 @Component({
   selector: 'app-towers-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -90,7 +97,7 @@ export class TowersPage {
   protected readonly projectId = this.context.selectedId;
   protected readonly subtitle = computed(() => {
     const p = this.context.selected();
-    return `For the organisation chart of a project${p ? ` · ${projectLabel(p)}` : ''}`;
+    return `The packages, towers and departments of a project${p ? ` · ${projectLabel(p)}` : ''}`;
   });
   protected readonly setup = signal<ChartSetup | null>(null);
   protected readonly loading = signal(false);
@@ -115,12 +122,25 @@ export class TowersPage {
     return SECTION_ROWS.find((r) => r.value === section.row)?.label ?? section.row;
   }
 
-  protected edit(kind: PartKind, part: Tower | Section | null = null): void {
+  /** The names of the towers that are part of the package. */
+  protected towersOf(id: string): string {
+    return (this.setup()?.towers ?? [])
+      .filter((t) => t.package === id)
+      .map((t) => t.name)
+      .join(', ');
+  }
+
+  protected packageOf(tower: Tower): string | undefined {
+    return this.setup()?.packages.find((p) => p.id === tower.package)?.name;
+  }
+
+  protected edit(kind: PartKind, part: Package | Tower | Section | null = null): void {
     const project = this.projectId();
-    if (!project) return;
+    const setup = this.setup();
+    if (!project || !setup) return;
     this.dialog
       .open<ChartPartDialog, ChartPartDialogData, string>(ChartPartDialog, {
-        data: { kind, project, part },
+        data: { kind, project, part, packages: setup.packages, towers: setup.towers },
       })
       .afterClosed()
       .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
@@ -130,11 +150,11 @@ export class TowersPage {
       });
   }
 
-  protected remove(kind: PartKind, part: Counted<Tower | Section>): void {
-    const word = kind === 'towers' ? 'tower' : 'department';
+  protected remove(kind: PartKind, part: Counted<Package | Tower | Section>): void {
+    const word = WORDS[kind];
     confirmAction(this.dialog, {
       title: `Delete this ${word}?`,
-      message: `${part.name} is removed from the chart of this project.`,
+      message: `${part.name} is removed from this project.`,
       confirmLabel: 'Delete',
       destructive: true,
     })
@@ -165,7 +185,7 @@ export class TowersPage {
         this.loading.set(false);
       },
       error: (err: unknown) => {
-        this.error.set(apiErrorMessage(err, 'Could not load the towers.'));
+        this.error.set(apiErrorMessage(err, 'Could not load the project setup.'));
         this.loading.set(false);
       },
     });

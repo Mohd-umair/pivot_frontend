@@ -10,6 +10,8 @@ import { OrgChart } from './org-chart.models';
 
 export interface PostsDialogData {
   readonly chart: OrgChart;
+  /** The package chosen on the page; null = all packages. */
+  readonly package: string | null;
   /** The tower chosen on the page; null = the whole project. */
   readonly tower: string | null;
   /** Only those who change the chart are told who waits in Not placed yet. */
@@ -33,12 +35,23 @@ export interface PostsDialogData {
         chart: <strong>{{ total().filled }}</strong> filled,
         <strong>{{ total().vacant }}</strong> vacant.
       </p>
-      @if (towers.length > 0) {
+      @if (packages.length > 0) {
+        <mat-form-field class="tower">
+          <mat-label>Package</mat-label>
+          <mat-select [value]="pack()" (valueChange)="pack.set($event); tower.set('')">
+            <mat-option value="">All packages</mat-option>
+            @for (p of packages; track p.id) {
+              <mat-option [value]="p.id">{{ p.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      }
+      @if (towers().length > 0) {
         <mat-form-field class="tower">
           <mat-label>Tower</mat-label>
           <mat-select [value]="tower()" (valueChange)="tower.set($event)">
             <mat-option value="">All towers</mat-option>
-            @for (t of towers; track t.id) {
+            @for (t of towers(); track t.id) {
               <mat-option [value]="t.id">{{ t.name }}</mat-option>
             }
           </mat-select>
@@ -100,6 +113,7 @@ export interface PostsDialogData {
     .tower {
       width: 280px;
       max-width: 100%;
+      margin-right: 12px;
     }
     .note {
       margin: 12px 0 0;
@@ -115,19 +129,34 @@ export interface PostsDialogData {
 export class PostsDialog {
   protected readonly data = inject<PostsDialogData>(MAT_DIALOG_DATA);
 
-  /** Towers that have a post, or are still in use. */
-  protected readonly towers = this.data.chart.towers.filter(
-    (t) => t.is_active || this.data.chart.members.some((m) => m.tower === t.id),
+  /** Packages that have a post, or are still in use. */
+  protected readonly packages = this.data.chart.packages.filter(
+    (p) => p.is_active || this.data.chart.members.some((m) => m.package === p.id),
+  );
+  /** '' = all packages. */
+  protected readonly pack = signal(
+    this.packages.some((p) => p.id === this.data.package) ? (this.data.package ?? '') : '',
+  );
+  /** Towers that have a post, or are still in use; with a package chosen, only its towers. */
+  protected readonly towers = computed(() =>
+    this.data.chart.towers.filter(
+      (t) =>
+        (!this.pack() || t.package === this.pack()) &&
+        (t.is_active || this.data.chart.members.some((m) => m.tower === t.id)),
+    ),
   );
   /** '' = all towers. */
   protected readonly tower = signal(
-    this.towers.some((t) => t.id === this.data.tower) ? (this.data.tower ?? '') : '',
+    this.towers().some((t) => t.id === this.data.tower) ? (this.data.tower ?? '') : '',
   );
 
   protected readonly rows = computed(() => {
     const tower = this.tower();
+    const pack = this.pack();
     return countPosts(
-      this.data.chart.members.filter((m) => !tower || m.tower === tower),
+      this.data.chart.members.filter(
+        (m) => (!tower || m.tower === tower) && (!pack || m.package === pack),
+      ),
       this.data.chart.waiting,
     );
   });

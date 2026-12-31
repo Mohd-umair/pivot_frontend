@@ -21,9 +21,9 @@ import {
   StructureBox,
 } from './org-chart.models';
 
-export type PartKind = 'towers' | 'sections';
+export type PartKind = 'packages' | 'towers' | 'sections';
 
-/** The organisation chart of a project, and its towers and sections. */
+/** The organisation chart of a project, and its packages, towers and departments. */
 export abstract class OrgChartGateway {
   /** The projects whose chart the user may open. */
   abstract projects(): Observable<readonly Project[]>;

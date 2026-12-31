@@ -28,11 +28,21 @@ export interface ChartPerson extends EmployeeSummary {
   readonly has_photo: boolean;
 }
 
+/** A part of the project that one team builds: one tower, or several buildings together. */
+export interface Package {
+  readonly id: string;
+  readonly name: string;
+  readonly sort_order: number;
+  readonly is_active: boolean;
+}
+
 export interface Tower {
   readonly id: string;
   readonly name: string;
   readonly sort_order: number;
   readonly is_active: boolean;
+  /** The package it is part of; null = none. */
+  readonly package: string | null;
 }
 
 export interface Section {
@@ -72,6 +82,8 @@ export interface ChartMember extends ChartPost {
   readonly leads_with: string | null;
   /** Id of a second member, drawn with a dashed line. */
   readonly coordinates_with: string | null;
+  /** The package of its tower; a box without a tower can have one of its own. null = none. */
+  readonly package: string | null;
   /** null = the whole project. */
   readonly tower: string | null;
   readonly section: string | null;
@@ -111,6 +123,7 @@ export interface WaitingPerson extends ChartPost {
   readonly team: number;
   /** The manager who is gone; null for somebody new. */
   readonly was_under: string | null;
+  readonly package: string | null;
   readonly tower: string | null;
   readonly section: string | null;
   readonly shift: Shift;
@@ -118,6 +131,7 @@ export interface WaitingPerson extends ChartPost {
 
 export interface OrgChart {
   readonly project: Project;
+  readonly packages: readonly Package[];
   readonly towers: readonly Tower[];
   readonly sections: readonly Section[];
   readonly members: readonly ChartMember[];
@@ -132,6 +146,8 @@ export interface PlaceLines {
   readonly reports_to: string | null;
   readonly leads_with: string | null;
   readonly coordinates_with: string | null;
+  /** Counts for a box without a tower; in a tower the box is in the package of that tower. */
+  readonly package: string | null;
   readonly tower: string | null;
   readonly section: string | null;
   readonly shift: Shift;
@@ -181,6 +197,8 @@ export interface ChartImport {
 export type Counted<T> = T & { readonly people: number };
 
 export interface ChartSetup {
+  /** `towers` is how many towers are part of the package. */
+  readonly packages: readonly (Counted<Package> & { readonly towers: number })[];
   readonly towers: readonly Counted<Tower>[];
   readonly sections: readonly Counted<Section>[];
 }
@@ -191,6 +209,10 @@ export interface PartPayload {
   readonly name: string;
   readonly sort_order?: number;
   readonly is_active?: boolean;
+  /** Of a tower: the package it is part of (null = none). */
+  readonly package?: string | null;
+  /** Of a package: the towers that are part of it from now on. */
+  readonly towers?: readonly string[];
   readonly colour?: SectionColour;
   readonly row?: SectionRow;
 }
@@ -213,6 +235,8 @@ export interface HeldPost {
   /** The code of the project. */
   readonly project: string;
   readonly post: string;
+  /** The name of the package the post is in; null = none. */
+  readonly package: string | null;
 }
 
 /**

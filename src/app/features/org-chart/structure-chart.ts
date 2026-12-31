@@ -91,6 +91,7 @@ export function structureChart(boxes: readonly StructureBox[], sample: boolean):
     reports_to: above(b),
     leads_with: null,
     coordinates_with: null,
+    package: null,
     tower: null,
     section: null,
     shift: 'day',

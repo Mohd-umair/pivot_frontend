@@ -16,6 +16,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
+import { Router } from '@angular/router';
 import { filter } from 'rxjs';
 
 import { HasPermissionDirective } from '../../../core/auth/has-permission.directive';
@@ -67,6 +68,7 @@ export class ProjectsPage {
   private readonly dialog = inject(MatDialog);
   private readonly toast = inject(Toast);
   private readonly context = inject(ProjectContextService);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly typeLabel = PROJECT_TYPE_LABEL;
@@ -113,6 +115,17 @@ export class ProjectsPage {
     this.search.set('');
     this.type.set(null);
     this.status.set(null);
+  }
+
+  /** Only a project of the list at the top of the app can be chosen there. */
+  protected inPicker(project: AdminProject): boolean {
+    return this.context.projects().some((p) => p.id === project.id);
+  }
+
+  /** Opens Project setup (packages, towers, departments) for this project. */
+  protected setUp(project: AdminProject): void {
+    this.context.select(project.id);
+    void this.router.navigate(['/towers']);
   }
 
   protected edit(project?: AdminProject): void {

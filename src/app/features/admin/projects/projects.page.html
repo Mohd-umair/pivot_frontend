@@ -105,6 +105,17 @@
                   <app-pill [tone]="statusTone[p.status]" dot>{{ statusLabel[p.status] }}</app-pill>
                 </td>
                 <td class="actions">
+                  @if (inPicker(p)) {
+                    <button
+                      *appHasPermission="'org-chart.towers.view'; project: p.id"
+                      mat-button
+                      type="button"
+                      (click)="setUp(p)"
+                      [attr.aria-label]="'Set up ' + p.name"
+                    >
+                      Set up
+                    </button>
+                  }
                   <button
                     *appHasPermission="'admin.projects.edit'"
                     mat-icon-button

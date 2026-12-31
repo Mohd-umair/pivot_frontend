@@ -27,8 +27,8 @@ import { ChartImport } from './org-chart.models';
         <p class="m-0">
           Download the list first: it has everybody of this project. In
           <strong>Reports to</strong> write the employee number of the manager, or
-          <strong>TOP</strong> for the head of the project. Tower, Department and Shift can stay
-          empty. People without a number in Reports to stay as they are.
+          <strong>TOP</strong> for the head of the project. Package, Tower, Department and Shift can
+          stay empty. People without a number in Reports to stay as they are.
         </p>
         <button mat-button type="button" class="self-start" (click)="download()">
           <mat-icon>download</mat-icon>
