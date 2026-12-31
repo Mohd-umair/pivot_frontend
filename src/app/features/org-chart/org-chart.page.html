@@ -178,27 +178,50 @@
             sketch() === 'company' ? 'Standard structure' : 'Sample: standard structure'
           }}</strong>
         } @else {
-          <div class="towers" role="group" aria-label="Towers">
-            @for (t of towers(); track t.id) {
-              <button
-                type="button"
-                class="tower"
-                [class.on]="tower() === t.id"
-                [attr.aria-pressed]="tower() === t.id"
-                (click)="pickTower(t.id)"
-              >
-                <strong>{{ t.name }}</strong>
-                <span>
-                  {{ t.people }} {{ t.people === 1 ? 'person' : 'people' }}
-                  @if (t.onLeave > 0) {
-                    · {{ t.onLeave }} on leave
-                  }
-                  @if (t.vacant > 0) {
-                    · {{ t.vacant }} vacant
-                  }
-                </span>
-              </button>
+          <div class="scope">
+            @if (packages().length > 0) {
+              <div class="towers" role="group" aria-label="Packages">
+                @for (p of packages(); track p.id) {
+                  <button
+                    type="button"
+                    class="tower"
+                    [class.on]="pack() === p.id"
+                    [attr.aria-pressed]="pack() === p.id"
+                    (click)="pickPackage(p.id)"
+                  >
+                    <strong>{{ p.name }}</strong>
+                    <span>
+                      {{ p.people }} {{ p.people === 1 ? 'person' : 'people' }}
+                      @if (p.vacant > 0) {
+                        · {{ p.vacant }} vacant
+                      }
+                    </span>
+                  </button>
+                }
+              </div>
             }
+            <div class="towers" role="group" aria-label="Towers">
+              @for (t of towers(); track t.id) {
+                <button
+                  type="button"
+                  class="tower"
+                  [class.on]="tower() === t.id"
+                  [attr.aria-pressed]="tower() === t.id"
+                  (click)="pickTower(t.id)"
+                >
+                  <strong>{{ t.name }}</strong>
+                  <span>
+                    {{ t.people }} {{ t.people === 1 ? 'person' : 'people' }}
+                    @if (t.onLeave > 0) {
+                      · {{ t.onLeave }} on leave
+                    }
+                    @if (t.vacant > 0) {
+                      · {{ t.vacant }} vacant
+                    }
+                  </span>
+                </button>
+              }
+            </div>
           </div>
         }
         <span class="flex-1"></span>
@@ -250,6 +273,8 @@
           <p class="empty">Nobody on the chart matches the filters.</p>
         } @else if (tower()) {
           <p class="empty">Nobody is in this tower yet.</p>
+        } @else if (pack()) {
+          <p class="empty">Nobody is in this package yet.</p>
         } @else {
           <p class="empty">
             Nobody is on this chart yet.

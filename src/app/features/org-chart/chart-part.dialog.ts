@@ -11,6 +11,7 @@ import { applyServerErrors } from '../../shared/forms/server-errors';
 import { apiErrorMessage, apiFieldErrors } from '../../shared/http/api-error';
 import { OrgChartGateway, PartKind } from './org-chart.gateway';
 import {
+  Package,
   SECTION_COLOURS,
   SECTION_ROWS,
   Section,
@@ -22,11 +23,26 @@ import {
 export interface ChartPartDialogData {
   readonly kind: PartKind;
   readonly project: string;
-  /** The tower or section to change; null to add one. */
-  readonly part: Tower | Section | null;
+  /** The package, tower or department to change; null to add one. */
+  readonly part: Package | Tower | Section | null;
+  /** The packages and towers of the project: a tower chooses its package, a package its towers. */
+  readonly packages: readonly Package[];
+  readonly towers: readonly Tower[];
 }
 
-/** Add a tower or a section to a project, or change it. Closes with its name. */
+const WORDS: Readonly<Record<PartKind, string>> = {
+  packages: 'package',
+  towers: 'tower',
+  sections: 'department',
+};
+
+const EXAMPLES: Readonly<Record<PartKind, string>> = {
+  packages: 'Package T1, or GF to B5',
+  towers: 'Tower 1',
+  sections: 'QA/QC, HSE or Planning',
+};
+
+/** Add a package, a tower or a department to a project, or change it. Closes with its name. */
 @Component({
   selector: 'app-chart-part-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -47,20 +63,52 @@ export interface ChartPartDialogData {
           @if (error(); as message) {
             <p class="dialog-error" role="alert">{{ message }}</p>
           }
-          @if (!tower) {
+          @if (department) {
             <p class="what">
               A department is a group of people of this project who work together. The chart draws
               it as a coloured block with its name on top. It is not a designation: Project Manager
               or Secretary are posts on the chart, not departments.
             </p>
           }
+          @if (pack) {
+            <p class="what">
+              A package is a part of the project that one team builds: one tower, or several
+              buildings together. A post on the chart can belong to a package.
+            </p>
+          }
           <mat-form-field>
             <mat-label>Name</mat-label>
             <input matInput formControlName="name" maxlength="100" autocomplete="off" />
-            <mat-hint>For example {{ tower ? 'Tower 1' : 'QA/QC, HSE or Planning' }}.</mat-hint>
+            <mat-hint>For example {{ example }}.</mat-hint>
             <mat-error appFieldError [messages]="{ required: 'Type the name.' }" />
           </mat-form-field>
-          @if (!tower) {
+          @if (pack && data.towers.length > 0) {
+            <mat-form-field>
+              <mat-label>Towers of this package</mat-label>
+              <mat-select formControlName="towers" multiple>
+                @for (t of data.towers; track t.id) {
+                  <mat-option [value]="t.id">{{ towerLabel(t) }}</mat-option>
+                }
+              </mat-select>
+              <mat-hint
+                >A tower is part of one package only: a tower you tick here leaves the package it
+                was in.</mat-hint
+              >
+            </mat-form-field>
+          }
+          @if (tower && packages.length > 0) {
+            <mat-form-field>
+              <mat-label>Package</mat-label>
+              <mat-select formControlName="package">
+                <mat-option value="">No package</mat-option>
+                @for (p of packages; track p.id) {
+                  <mat-option [value]="p.id">{{ p.name }}</mat-option>
+                }
+              </mat-select>
+              <mat-hint>The posts of this tower are in this package too.</mat-hint>
+            </mat-form-field>
+          }
+          @if (department) {
             <mat-form-field>
               <mat-label>Colour</mat-label>
               <mat-select formControlName="colour">
@@ -86,7 +134,7 @@ export interface ChartPartDialogData {
               <mat-hint>1 comes first.</mat-hint>
               <mat-error appFieldError="Type a number from 0 to 999." />
             </mat-form-field>
-            @if (tower) {
+            @if (!department) {
               <mat-form-field>
                 <mat-label>Status</mat-label>
                 <mat-select formControlName="is_active">
@@ -107,9 +155,13 @@ export interface ChartPartDialogData {
     </form>
   `,
   styles: `
-    /* What a department is, above the first field. */
+    /* What a department or a package is, above the first field. */
     .what {
       margin: 0 0 12px;
+    }
+    /* A hint must not touch the label of the next field. */
+    mat-form-field:has(mat-hint) {
+      margin-bottom: 10px;
     }
   `,
 })
@@ -118,8 +170,15 @@ export class ChartPartDialog {
   private readonly gateway = inject(OrgChartGateway);
   private readonly ref = inject<MatDialogRef<ChartPartDialog, string>>(MatDialogRef);
 
+  protected readonly pack = this.data.kind === 'packages';
   protected readonly tower = this.data.kind === 'towers';
-  protected readonly word = this.tower ? 'tower' : 'department';
+  protected readonly department = this.data.kind === 'sections';
+  protected readonly word = WORDS[this.data.kind];
+  protected readonly example = EXAMPLES[this.data.kind];
+  /** A package that is not in use stays only for the tower that is in it. */
+  protected readonly packages = this.data.packages.filter(
+    (p) => p.is_active || p.id === packageOf(this.data.part),
+  );
   protected readonly colours = SECTION_COLOURS;
   protected readonly rows = SECTION_ROWS;
 
@@ -132,9 +191,26 @@ export class ChartPartDialog {
       [Validators.required, Validators.min(0), Validators.max(999)],
     ],
     is_active: [this.data.part && 'is_active' in this.data.part ? this.data.part.is_active : true],
+    /** Of a tower; '' = no package. */
+    package: [packageOf(this.data.part) ?? ''],
+    /** Of a package: the towers that are part of it. */
+    towers: [
+      this.pack && this.data.part
+        ? this.data.towers.filter((t) => t.package === this.data.part?.id).map((t) => t.id)
+        : ([] as string[]),
+    ],
   });
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
+
+  /** A tower in the list of a package: with the package it is in now, when that is another one. */
+  protected towerLabel(tower: Tower): string {
+    const other =
+      tower.package && tower.package !== this.data.part?.id
+        ? this.data.packages.find((p) => p.id === tower.package)
+        : undefined;
+    return other ? `${tower.name} (now in ${other.name})` : tower.name;
+  }
 
   protected submit(): void {
     this.form.markAllAsTouched();
@@ -147,7 +223,9 @@ export class ChartPartDialog {
       .savePart(this.data.kind, this.data.part?.id ?? null, {
         name,
         ...(this.data.part ? { sort_order: v.sort_order } : { project: this.data.project }),
-        ...(this.tower ? { is_active: v.is_active } : { colour: v.colour, row: v.row }),
+        ...(this.department ? { colour: v.colour, row: v.row } : { is_active: v.is_active }),
+        ...(this.tower ? { package: v.package || null } : {}),
+        ...(this.pack ? { towers: v.towers } : {}),
       })
       .subscribe({
         next: () => this.ref.close(name),
@@ -164,10 +242,14 @@ export class ChartPartDialog {
   }
 }
 
-function colourOf(part: Tower | Section | null): SectionColour {
+function colourOf(part: Package | Tower | Section | null): SectionColour {
   return part && 'colour' in part ? part.colour : 'blue';
 }
 
-function rowOf(part: Tower | Section | null): SectionRow {
+function rowOf(part: Package | Tower | Section | null): SectionRow {
   return part && 'row' in part ? part.row : 'above';
+}
+
+function packageOf(part: Package | Tower | Section | null): string | null {
+  return part && 'package' in part ? part.package : null;
 }

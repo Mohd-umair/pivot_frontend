@@ -131,7 +131,10 @@ export interface CandidatesDialogData {
                   <td><app-employee-status [status]="p.status" /></td>
                   <td>
                     @for (h of p.holds; track $index) {
-                      <span class="held">{{ h.project }} · {{ h.post }}</span>
+                      <span class="held"
+                        >{{ h.project }}{{ h.package ? ' · ' + h.package : '' }} ·
+                        {{ h.post }}</span
+                      >
                     } @empty {
                       @if (p.group === 'here') {
                         <app-pill tone="info">Waits for a post here</app-pill>

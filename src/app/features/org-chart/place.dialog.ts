@@ -49,7 +49,12 @@ export interface PlaceDialogData {
   /** The box they were dropped on: offered as the manager. */
   readonly under?: string;
   /** Where they stood before their manager left. */
-  readonly before?: { tower: string | null; section: string | null; shift: Shift };
+  readonly before?: {
+    package: string | null;
+    tower: string | null;
+    section: string | null;
+    shift: Shift;
+  };
   /** False = only look. */
   readonly canEdit: boolean;
 }
@@ -67,7 +72,7 @@ const TOP = 'top';
 
 /**
  * Where a box of the chart stands: who it works under, who it leads together
- * with, who it also coordinates with, its tower, section and shift. For one or
+ * with, who it also coordinates with, its package, tower, department and shift. For one or
  * more people, or for a vacant post. Also shows one box to those who may only look.
  */
 @Component({
@@ -230,10 +235,30 @@ const TOP = 'top';
               <mat-hint>A second manager: the chart shows a red dashed line.</mat-hint>
             </mat-form-field>
           }
+          @if (packages.length > 0) {
+            <mat-form-field>
+              <mat-label>Package</mat-label>
+              <mat-select
+                [value]="pack()"
+                (valueChange)="pack.set($event); touched = true"
+                [disabled]="!!tower()"
+              >
+                <mat-option value="">No package</mat-option>
+                @for (p of packages; track p.id) {
+                  <mat-option [value]="p.id">{{ p.name }}</mat-option>
+                }
+              </mat-select>
+              @if (tower()) {
+                <mat-hint>The package of the tower chosen below.</mat-hint>
+              } @else {
+                <mat-hint>Choose it here for a post without a tower.</mat-hint>
+              }
+            </mat-form-field>
+          }
           @if (towers.length > 0) {
             <mat-form-field>
               <mat-label>Tower</mat-label>
-              <mat-select [value]="tower()" (valueChange)="tower.set($event); touched = true">
+              <mat-select [value]="tower()" (valueChange)="setTower($event); touched = true">
                 <mat-option value="">Whole project</mat-option>
                 @for (t of towers; track t.id) {
                   <mat-option [value]="t.id">{{ t.name }}</mat-option>
@@ -261,8 +286,8 @@ const TOP = 'top';
           </mat-form-field>
           @if (below > 0) {
             <mat-checkbox [checked]="withTeam()" (change)="withTeam.set($event.checked)">
-              Also for everybody under {{ vacant ? 'it' : 'them' }} ({{ below }}): the same tower,
-              department and shift
+              Also for everybody under {{ vacant ? 'it' : 'them' }} ({{ below }}): the same
+              {{ packages.length > 0 ? 'package, tower' : 'tower' }}, department and shift
             </mat-checkbox>
           }
         } @else {
@@ -278,6 +303,9 @@ const TOP = 'top';
             }
             @if (coordinatesWith()) {
               <app-field label="Also coordinates with" [value]="nameOf(coordinatesWith())" />
+            }
+            @if (data.chart.packages.length > 0) {
+              <app-field label="Package" [value]="packageNow()" emptyText="No package" />
             }
             <app-field label="Tower" [value]="towerNow()" emptyText="Whole project" />
             <app-field label="Department" [value]="sectionNow()" emptyText="No department" />
@@ -390,6 +418,10 @@ export class PlaceDialog {
   protected readonly towers = this.data.chart.towers.filter(
     (t) => t.is_active || t.id === this.start?.tower,
   );
+  /** The same for a package. */
+  protected readonly packages = this.data.chart.packages.filter(
+    (p) => p.is_active || p.id === this.start?.package,
+  );
   /** The post as it is now: of the box, or of a vacant post without a place. */
   private readonly post: ChartPost | undefined = this.data.member ?? this.data.post;
   protected readonly most = POSTS_AT_ONCE;
@@ -444,11 +476,13 @@ export class PlaceDialog {
   /** '' = nobody; the same for the whole project and for no section. */
   protected readonly leadsWith = signal(this.data.member?.leads_with ?? '');
   protected readonly coordinatesWith = signal(this.data.member?.coordinates_with ?? '');
+  /** '' = no package. With a tower it is the package of that tower. */
+  protected readonly pack = signal(this.start?.package ?? '');
   protected readonly tower = signal(this.start?.tower ?? '');
   protected readonly section = signal(this.start?.section ?? '');
   protected readonly shift = signal<Shift>(this.start?.shift ?? 'day');
   protected readonly withTeam = signal(false);
-  /** The user chose a tower, section or shift, so a new manager does not change them. */
+  /** The user chose a package, tower, department or shift, so a new manager does not change them. */
   protected touched = !!this.start;
 
   protected readonly saving = signal(false);
@@ -469,6 +503,9 @@ export class PlaceDialog {
           this.count() >= 1 &&
           this.count() <= POSTS_AT_ONCE)),
   );
+  protected readonly packageNow = computed(
+    () => this.data.chart.packages.find((p) => p.id === this.pack())?.name,
+  );
   protected readonly towerNow = computed(
     () => this.data.chart.towers.find((t) => t.id === this.tower())?.name,
   );
@@ -481,7 +518,10 @@ export class PlaceDialog {
     if (!under || !this.managers.includes(under)) return;
     if (this.start) {
       // Somebody who has a place keeps what the new manager does not say.
-      if (this.towers.some((t) => t.id === under.tower)) this.tower.set(under.tower ?? '');
+      if (this.towers.some((t) => t.id === under.tower)) this.setTower(under.tower ?? '');
+      else if (!this.tower() && this.packages.some((p) => p.id === under.package)) {
+        this.pack.set(under.package ?? '');
+      }
       if (under.section) this.section.set(under.section);
     }
     this.setManager(under.id);
@@ -503,9 +543,19 @@ export class PlaceDialog {
     const manager = this.members.find((m) => m.id === id);
     if (this.touched || !manager) return;
     // Most people work where their manager does.
-    this.tower.set(this.towers.some((t) => t.id === manager.tower) ? (manager.tower ?? '') : '');
+    this.pack.set(
+      this.packages.some((p) => p.id === manager.package) ? (manager.package ?? '') : '',
+    );
+    this.setTower(this.towers.some((t) => t.id === manager.tower) ? (manager.tower ?? '') : '');
     this.section.set(manager.section ?? '');
     this.shift.set(manager.shift);
+  }
+
+  /** A box in a tower is in the package of that tower. Out of a tower, it keeps the package. */
+  protected setTower(id: string): void {
+    this.tower.set(id);
+    const tower = this.data.chart.towers.find((t) => t.id === id);
+    if (tower) this.pack.set(tower.package ?? '');
   }
 
   protected openCandidates(): void {
@@ -533,7 +583,9 @@ export class PlaceDialog {
   /** What the user should know about somebody who is not simply waiting on this project. */
   protected elsewhere(person: Candidate): string | null {
     const here = this.data.chart.project;
-    const held = person.holds.map((h) => `${h.post} on the chart of ${h.project}`).join(', ');
+    const held = person.holds
+      .map((h) => `${h.post} on the chart of ${h.project}${h.package ? ` (${h.package})` : ''}`)
+      .join(', ');
     const own =
       person.project && person.project.code !== here.code
         ? `Their project stays ${person.project.code} until the transfer is made in the ERP; the box shows that code.`
@@ -554,6 +606,7 @@ export class PlaceDialog {
       reports_to: manager === TOP ? null : manager,
       leads_with: this.leadsWith() || null,
       coordinates_with: this.coordinatesWith() || null,
+      package: this.pack() || null,
       tower: this.tower() || null,
       section: this.section() || null,
       shift: this.shift(),

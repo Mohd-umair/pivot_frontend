@@ -70,7 +70,7 @@ export const NAVIGATION: readonly NavSection[] = [
         permissions: ['org-chart.requirement.view'],
       },
       {
-        label: 'Towers & departments',
+        label: 'Project setup',
         icon: 'domain',
         route: '/towers',
         permissions: ['org-chart.towers.view'],

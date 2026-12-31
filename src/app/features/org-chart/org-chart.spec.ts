@@ -9,6 +9,7 @@ import { Permission } from '../../core/auth/auth.models';
 import { signedInWith } from '../../core/auth/auth.testing';
 import { ProjectContextService } from '../../core/project/project-context.service';
 import { ChartImportDialog } from './chart-import.dialog';
+import { ChartPartDialog, ChartPartDialogData } from './chart-part.dialog';
 import { StandardStructurePage } from './standard-structure.page';
 import { TowersPage } from './towers.page';
 import {
@@ -75,6 +76,7 @@ function member(id: string, reports_to: string | null, over: Partial<ChartMember
     reports_to,
     leads_with: null,
     coordinates_with: null,
+    package: null,
     tower: null,
     section: null,
     shift: 'day',
@@ -91,9 +93,10 @@ const away = member('hand', 'foreman', { tower: 't1' });
 /** Manager > engineer (tower 1) > foreman > hand on leave; and an office and a night team. */
 const chart: OrgChart = {
   project,
+  packages: [],
   towers: [
-    { id: 't1', name: 'Tower 1', sort_order: 1, is_active: true },
-    { id: 't2', name: 'Tower 2', sort_order: 2, is_active: false },
+    { id: 't1', name: 'Tower 1', sort_order: 1, is_active: true, package: null },
+    { id: 't2', name: 'Tower 2', sort_order: 2, is_active: false, package: null },
   ],
   sections: [{ id: 's1', name: 'Engineering', sort_order: 1, colour: 'teal', row: 'above' }],
   members: [
@@ -114,6 +117,7 @@ const chart: OrgChart = {
       person: { ...member('new', null).person },
       team: 0,
       was_under: null,
+      package: null,
       tower: null,
       section: null,
       shift: 'day',
@@ -121,6 +125,21 @@ const chart: OrgChart = {
   ] as WaitingPerson[],
 };
 const newcomer = member('new', null).person;
+
+/** The same chart with packages: tower 1 is part of Package T1, the office works for GF to B5. */
+const packed: OrgChart = {
+  ...chart,
+  packages: [
+    { id: 'k1', name: 'Package T1', sort_order: 1, is_active: true },
+    { id: 'k2', name: 'GF to B5', sort_order: 2, is_active: true },
+    { id: 'k3', name: 'Old package', sort_order: 3, is_active: false },
+  ],
+  towers: [{ ...chart.towers[0], package: 'k1' }, chart.towers[1]],
+  members: chart.members.map((m) => ({
+    ...m,
+    package: m.tower === 't1' ? 'k1' : m.id === 'office' ? 'k2' : null,
+  })),
+};
 
 const ids = (nodes: readonly ChartNode[]): unknown[] =>
   nodes.map((n) => (n.children.length ? [n.member.id, ids(n.children)] : n.member.id));
@@ -168,6 +187,23 @@ describe('the tree of a chart', () => {
       members: [...chart.members, member('a', 'manager'), member('b', 'manager')],
     };
     expect(buildTree(wide, null)[0].parts[0].columns.map((c) => c.length)).toEqual([2]);
+  });
+
+  it('shows one package, or one tower of it, with the managers above', () => {
+    expect(ids(buildTree(packed, { package: 'k2', tower: null }))).toEqual([
+      ['manager', ['office']],
+    ]);
+    expect(ids(buildTree(packed, { package: 'k1', tower: 't1' }))).toEqual([
+      ['manager', [['engineer', [['foreman', ['hand']]]]]],
+    ]);
+    expect(buildTree(packed, { package: 'k2', tower: 't1' })).toEqual([]);
+    expect(buildTree(packed, { package: null, tower: null })).toEqual(buildTree(packed, null));
+    expect(countPeople(packed.members, 'package').get('k1')).toEqual({
+      people: 3,
+      onLeave: 1,
+      vacant: 0,
+    });
+    expect(countPeople(packed.members, 'package').has('k3')).toBe(false);
   });
 
   it('counts people and leave, and finds managers and teams', () => {
@@ -548,6 +584,41 @@ describe('OrgChartPage', () => {
     el.querySelector<HTMLElement>('#chart-box-engineer .fold')?.click();
     await fixture.whenStable();
     expect(el.querySelectorAll('app-chart-node')).toHaveLength(2);
+  });
+
+  it('shows the buttons of the packages above the towers, and one package at a time', async () => {
+    setup({ ...gateway, chart: () => of(packed) });
+    const { el, button, fixture } = await show(OrgChartPage);
+    const groups = () =>
+      [...el.querySelectorAll('.towers')].map((g) =>
+        [...g.querySelectorAll('strong')].map((b) => b.textContent),
+      );
+
+    // A package that is not in use and has no posts gets no button.
+    expect(groups()).toEqual([
+      ['All packages', 'Package T1', 'GF to B5'],
+      ['All towers', 'Tower 1'],
+    ]);
+    expect(button('Package T1')?.textContent).toContain('3 people');
+
+    button('GF to B5')?.click();
+    await fixture.whenStable();
+    expect(el.querySelectorAll('app-chart-node')).toHaveLength(2);
+    // It has no towers, so there is only the whole package to see.
+    expect(groups()[1]).toEqual(['Whole package']);
+
+    button('Package T1')?.click();
+    await fixture.whenStable();
+    expect(el.querySelectorAll('app-chart-node')).toHaveLength(4);
+    expect(groups()[1]).toEqual(['All towers', 'Tower 1']);
+  });
+
+  it('shows no package buttons for a project without packages', async () => {
+    setup(gateway);
+    const { el, button } = await show(OrgChartPage);
+
+    expect(button('All packages')).toBeUndefined();
+    expect(el.querySelectorAll('.towers')).toHaveLength(1);
   });
 
   it('filters the chart and the list, and never places somebody who is hidden', async () => {
@@ -1002,12 +1073,56 @@ describe('PlaceDialog', () => {
       reports_to: 'foreman',
       leads_with: null,
       coordinates_with: null,
+      package: null,
       tower: 't1',
       section: null,
       shift: 'day',
       with_team: false,
     });
     expect(close).toHaveBeenCalledWith('saved');
+  });
+
+  it('puts a box in the package of its tower, or in a package chosen without a tower', async () => {
+    const place = vi.fn(() => of(undefined));
+    setup({ place }, { data: data({ chart: packed }) });
+    const { fixture, el, button } = await show(PlaceDialog);
+    const inside = fixture.componentInstance as unknown as Inside & {
+      pack: WritableSignal<string>;
+      setTower(id: string): void;
+    };
+    const sent = () =>
+      (place.mock.lastCall as unknown as [{ package: unknown; tower: unknown }])[0];
+
+    // Under the foreman of tower 1: his tower, and so the package of that tower.
+    inside.setManager('foreman');
+    await fixture.whenStable();
+    expect([inside.tower(), inside.pack()]).toEqual(['t1', 'k1']);
+    expect(el.textContent).toContain('The package of the tower chosen below.');
+    button('Save')?.click();
+    expect(sent()).toMatchObject({ package: 'k1', tower: 't1' });
+
+    // Out of the tower, the package can be chosen. An unused package is not offered.
+    inside.saving.set(false);
+    inside.setTower('');
+    inside.pack.set('k2');
+    await fixture.whenStable();
+    expect(el.textContent).toContain('Choose it here for a post without a tower.');
+    button('Save')?.click();
+    expect(sent()).toMatchObject({ package: 'k2', tower: null });
+    expect(
+      (
+        fixture.componentInstance as unknown as { packages: readonly { id: string }[] }
+      ).packages.map((p) => p.id),
+    ).toEqual(['k1', 'k2']);
+  });
+
+  it('shows no Package field on a chart without packages', async () => {
+    setup({}, { data: data() });
+    const { el } = await show(PlaceDialog);
+
+    expect([...el.querySelectorAll('mat-label')].map((l) => l.textContent)).not.toContain(
+      'Package',
+    );
   });
 
   it('never offers the own team as manager, and shows what the server says', async () => {
@@ -1194,7 +1309,7 @@ describe('PlaceDialog', () => {
       full_name: 'Person far',
       project: { code: 'P902', name: 'Villas' },
       group: 'placed',
-      holds: [{ project: 'P902', post: 'Foreman' }],
+      holds: [{ project: 'P902', post: 'Foreman', package: null }],
     };
     const done = setup(
       { place, positions: () => of([]) },
@@ -1268,6 +1383,7 @@ describe('PostsDialog', () => {
   ];
   const data = (over: Partial<PostsDialogData> = {}): PostsDialogData => ({
     chart: { ...chart, members },
+    package: null,
     tower: null,
     canEdit: true,
     ...over,
@@ -1336,32 +1452,118 @@ describe('ChartImportDialog', () => {
 
 describe('TowersPage', () => {
   const lists = {
-    towers: [{ ...chart.towers[0], people: 3 }],
+    packages: [
+      { id: 'k1', name: 'Package T1', sort_order: 1, is_active: true, towers: 1, people: 3 },
+    ],
+    towers: [
+      { ...chart.towers[0], package: 'k1', people: 3 },
+      { ...chart.towers[1], people: 0 },
+    ],
     sections: [{ ...chart.sections[0], people: 1 }],
   };
 
-  it('lists the towers and departments of the project, and nothing of the designations', async () => {
+  it('lists the packages, towers and departments of the project, and nothing of the designations', async () => {
     setup({ setup: () => of(lists) }, { can: ['org-chart.towers.view'] });
     const { el, button } = await show(TowersPage);
 
-    expect(el.querySelector('app-page-header')?.textContent).toContain('Towers & departments');
-    // The page says what a department is, so that nobody adds a designation as one.
+    expect(el.querySelector('app-page-header')?.textContent).toContain('Project setup');
+    // The page says what a package and a department are.
+    expect(el.textContent).toContain('A package is a part of the project that one team builds');
     expect(el.textContent).toContain('A department is a group of people of this project');
     expect(el.textContent).toContain('It is not a designation');
     expect(el.textContent).not.toMatch(/section/i);
-    expect(el.textContent).toContain('Tower 1');
+    const rows = [...el.querySelectorAll('tbody tr')].map((r) =>
+      [...r.querySelectorAll('td')].slice(0, 2).map((c) => c.textContent?.trim()),
+    );
+    // The package with its towers, then each tower with its package.
+    expect(rows.slice(0, 3)).toEqual([
+      ['Package T1', 'Tower 1'],
+      ['Tower 1', 'Package T1'],
+      ['Tower 2', 'No package'],
+    ]);
     expect(el.textContent).toContain('Engineering');
     expect(el.textContent).toContain('Above the towers');
     expect(el.textContent).not.toContain('Normally works under');
     expect(button('Add tower')).toBeUndefined();
   });
 
-  it('offers Add tower and Add department to somebody who may add them', async () => {
+  it('shows no Package column for a project without packages', async () => {
+    setup({ setup: () => of({ ...lists, packages: [] }) }, { can: ['org-chart.towers.view'] });
+    const { el } = await show(TowersPage);
+
+    expect(el.textContent).toContain(
+      'No packages. A project that is built as one piece needs none.',
+    );
+    expect([...el.querySelectorAll('th')].map((h) => h.textContent?.trim())).not.toContain(
+      'Package',
+    );
+  });
+
+  it('offers Add package, Add tower and Add department to somebody who may add them', async () => {
     setup({ setup: () => of(lists) });
     const { button } = await show(TowersPage);
 
+    expect(button('Add package')).toBeDefined();
     expect(button('Add tower')).toBeDefined();
     expect(button('Add department')).toBeDefined();
+  });
+});
+
+describe('ChartPartDialog', () => {
+  const k1 = { id: 'k1', name: 'Package T1', sort_order: 1, is_active: true };
+  const k2 = { id: 'k2', name: 'GF to B5', sort_order: 2, is_active: true };
+  const towers = [
+    { ...chart.towers[0], package: 'k1' },
+    { ...chart.towers[1], package: null },
+  ];
+  const data = (over: Partial<ChartPartDialogData>): ChartPartDialogData => ({
+    kind: 'packages',
+    project: 'p1',
+    part: null,
+    packages: [k1, k2],
+    towers,
+    ...over,
+  });
+  interface Inside {
+    form: { patchValue(value: object): void };
+    towerLabel(tower: (typeof towers)[number]): string;
+  }
+
+  it('saves a package with the towers that are ticked', async () => {
+    const savePart = vi.fn(() => of(undefined));
+    const { close } = setup({ savePart }, { data: data({ part: k2 }) });
+    const { fixture, el, button } = await show(ChartPartDialog);
+    const inside = fixture.componentInstance as unknown as Inside;
+
+    expect(el.textContent).toContain('A package is a part of the project that one team builds');
+    // A tower of another package says so: ticking it here takes it out of that one.
+    expect(inside.towerLabel(towers[0])).toBe('Tower 1 (now in Package T1)');
+    expect(inside.towerLabel(towers[1])).toBe('Tower 2');
+
+    inside.form.patchValue({ towers: ['t1', 't2'] });
+    button('Save')?.click();
+    expect(savePart).toHaveBeenCalledWith('packages', 'k2', {
+      name: 'GF to B5',
+      sort_order: 2,
+      is_active: true,
+      towers: ['t1', 't2'],
+    });
+    expect(close).toHaveBeenCalledWith('GF to B5');
+  });
+
+  it('lets a tower choose its package', async () => {
+    const savePart = vi.fn(() => of(undefined));
+    setup({ savePart }, { data: data({ kind: 'towers', part: towers[0] }) });
+    const { fixture, button } = await show(ChartPartDialog);
+
+    (fixture.componentInstance as unknown as Inside).form.patchValue({ package: '' });
+    button('Save')?.click();
+    expect(savePart).toHaveBeenCalledWith('towers', 't1', {
+      name: 'Tower 1',
+      sort_order: 1,
+      is_active: true,
+      package: null,
+    });
   });
 });
 
@@ -1466,7 +1668,10 @@ describe('CandidatesDialog', () => {
   const people = [
     person('here', 'here', { has_photo: true }),
     person('free', 'free', { project: far }),
-    person('busy', 'placed', { project: far, holds: [{ project: 'P902', post: 'Foreman' }] }),
+    person('busy', 'placed', {
+      project: far,
+      holds: [{ project: 'P902', post: 'Foreman', package: 'Package T1' }],
+    }),
   ];
   /** The search waits a moment before it asks. */
   const settled = async (fixture: { whenStable(): Promise<unknown> }) => {
@@ -1488,7 +1693,8 @@ describe('CandidatesDialog', () => {
     expect(rows[0]).toContain('Waits for a post here');
     expect(rows[1]).toContain('P902');
     expect(rows[1]).toContain('Not on any chart');
-    expect(rows[2]).toContain('P902 · Foreman');
+    // The post they hold now, with its package.
+    expect(rows[2]).toContain('P902 · Package T1 · Foreman');
     expect(el.textContent).toContain('The first 3 of 57.');
     expect(el.querySelector('button[aria-label="Choose Person free"]')).not.toBeNull();
 
@@ -1622,7 +1828,8 @@ describe('the staff requirement', () => {
   });
 
   describe('StaffRequirementPage', () => {
-    const requirement = (can_edit = true) => of({ rows: all, can_edit, most: 200 });
+    const requirement = (can_edit = true) =>
+      of({ rows: all, packages: [], outside: 4, can_edit, most: 200 });
     const type = (el: HTMLElement, title: string, value: string) => {
       const input = el.querySelector<HTMLInputElement>(`input[aria-label="Needed: ${title}"]`);
       if (!input) throw new Error(`no box for ${title}`);
@@ -1672,10 +1879,14 @@ describe('the staff requirement', () => {
       expect(el.textContent).toContain('9 to add.');
 
       button('Save and make the chart')?.click();
-      expect(saveRequirement).toHaveBeenCalledWith('p1', [
-        { position: 'Foreman', count: 8 },
-        { position: 'Store Keeper', count: 1 },
-      ]);
+      expect(saveRequirement).toHaveBeenCalledWith(
+        'p1',
+        [
+          { position: 'Foreman', count: 8 },
+          { position: 'Store Keeper', count: 1 },
+        ],
+        null,
+      );
       expect(navigate).toHaveBeenCalledWith('/org-chart');
     });
 
@@ -1700,9 +1911,75 @@ describe('the staff requirement', () => {
       expect((open.mock.lastCall?.[1] as { data: { title: string } }).data.title).toBe(
         'Take 1 vacant post off the chart?',
       );
-      expect(saveRequirement).toHaveBeenCalledWith('p1', [{ position: 'Site Engineer', count: 2 }]);
+      expect(saveRequirement).toHaveBeenCalledWith(
+        'p1',
+        [{ position: 'Site Engineer', count: 2 }],
+        null,
+      );
       // Nothing was added: the page stays and reads the numbers again.
       expect(again).toHaveBeenCalledTimes(2);
+    });
+
+    it('has the numbers per package when the project is divided into packages', async () => {
+      const packages = [
+        { id: 'k1', name: 'Package T1', posts: 3 },
+        { id: 'k2', name: 'Towers 2 and 3', posts: 0 },
+      ];
+      const read = vi.fn((_project: string, pack: string | null = null) =>
+        of({
+          rows: pack === 'k2' ? all.map((r) => ({ ...r, posts: 0, filled: 0, vacant: 0 })) : all,
+          packages,
+          outside: 1,
+          can_edit: true,
+          most: 200,
+        }),
+      );
+      const saveRequirement = vi.fn(() => of({ added: 2, removed: 0 }));
+      setup({ requirement: read, saveRequirement });
+      const { el, button, fixture } = await show(StaffRequirementPage);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      const choices = () =>
+        [...el.querySelectorAll('.pack')].map((b) =>
+          [...b.children].map((part) => part.textContent?.trim()).join(' '),
+        );
+
+      // The whole project is the sum: it is read, not typed.
+      expect(choices()).toEqual([
+        'Whole project 4 posts',
+        'Package T1 3 posts',
+        'Towers 2 and 3 0 posts',
+        'No package 1 post',
+      ]);
+      expect(el.querySelector('.pack.on')?.textContent).toContain('Whole project');
+      expect(el.querySelector('input[type="number"]')).toBeNull();
+      expect(button('Save and make the chart')).toBeUndefined();
+      expect(el.textContent).toContain('To type numbers, choose a package above');
+
+      button('Towers 2 and 3')?.click();
+      await fixture.whenStable();
+      expect(read).toHaveBeenLastCalledWith('p1', 'k2');
+      expect(el.textContent).toContain('Posts needed in Towers 2 and 3');
+      type(el, 'Foreman', '2');
+      await fixture.whenStable();
+      expect(el.textContent).toContain('2 posts needed in Towers 2 and 3.');
+      button('Save and make the chart')?.click();
+      expect(saveRequirement).toHaveBeenCalledWith('p1', [{ position: 'Foreman', count: 2 }], 'k2');
+      // The next package is typed next: the page stays and reads the numbers again.
+      expect(navigate).not.toHaveBeenCalled();
+      expect(read).toHaveBeenCalledTimes(3);
+
+      // Numbers typed and not saved are asked about before another package opens.
+      const open = vi
+        .spyOn(TestBed.inject(MatDialog), 'open')
+        .mockReturnValue({ afterClosed: () => of(false) } as never);
+      type(el, 'Foreman', '5');
+      await fixture.whenStable();
+      button('No package')?.click();
+      await fixture.whenStable();
+      expect((open.mock.lastCall?.[1] as { data: { title: string } }).data.title).toBe(
+        'Leave without saving?',
+      );
+      expect(el.querySelector('.pack.on')?.textContent).toContain('Towers 2 and 3');
     });
 
     it('shows every designation the server refused', async () => {

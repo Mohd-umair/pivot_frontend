@@ -198,6 +198,8 @@ export class OrgChartPage {
   private request?: Subscription;
   private photoRequest?: Subscription;
 
+  /** The package chosen above the chart; null = all packages. */
+  protected readonly pack = signal<string | null>(null);
   protected readonly tower = signal<string | null>(null);
   protected readonly zoom = signal(1);
   protected readonly percent = computed(() => Math.round(this.zoom() * 100));
@@ -234,25 +236,53 @@ export class OrgChartPage {
         perRow: partsPerRow(this.room()),
       });
     const chart = this.chart();
-    return chart ? buildTree(chart, this.tower(), this.filters()) : [];
+    return chart
+      ? buildTree(chart, { package: this.pack(), tower: this.tower() }, this.filters())
+      : [];
   });
-  private readonly everybody = computed(() => countPeople(this.chart()?.members ?? []));
-  private readonly counts = computed(() =>
-    countPeople(
-      (this.chart()?.members ?? []).filter((m) => matchesFilters(m.person, this.filters())),
-    ),
+  private readonly filtered = computed(() =>
+    (this.chart()?.members ?? []).filter((m) => matchesFilters(m.person, this.filters())),
   );
+  /** The boxes of the package that is chosen; of all of them when none is. */
+  private readonly inPackage = computed(() => {
+    const pack = this.pack();
+    return (this.chart()?.members ?? []).filter((m) => !pack || m.package === pack);
+  });
+  private readonly everybody = computed(() => countPeople(this.inPackage()));
+  private readonly counts = computed(() =>
+    countPeople(this.inPackage().filter((m) => matchesFilters(m.person, this.filters()))),
+  );
+  /**
+   * The buttons of the packages, above those of the towers: all packages, then each package with
+   * posts or still in use. Empty for a project without packages.
+   */
+  protected readonly packages = computed(() => {
+    const none = { people: 0, onLeave: 0, vacant: 0 };
+    const counts = countPeople(this.filtered(), 'package');
+    const used = countPeople(this.chart()?.members ?? [], 'package');
+    const packages = (this.chart()?.packages ?? [])
+      .map((p) => ({ ...p, ...(counts.get(p.id) ?? none) }))
+      .filter((p) => p.is_active || used.has(p.id));
+    if (packages.length === 0) return [];
+    return [{ id: null, name: 'All packages', ...(counts.get(null) ?? none) }, ...packages];
+  });
   /** There are people here, but the filters hide all of them. */
   protected readonly allHidden = computed(
     () => this.tree().length === 0 && this.everybody().has(this.tower()),
   );
-  /** The buttons above the chart: the whole project, then each tower with people or still in use. */
+  /**
+   * The buttons above the chart: the whole project, then each tower with people or still in use.
+   * With a package chosen: the whole package, then its towers.
+   */
   protected readonly towers = computed(() => {
     const none = { people: 0, onLeave: 0, vacant: 0 };
+    const pack = this.pack();
     const towers = (this.chart()?.towers ?? [])
+      .filter((t) => !pack || t.package === pack)
       .map((t) => ({ ...t, ...(this.counts().get(t.id) ?? none) }))
       .filter((t) => t.is_active || this.everybody().has(t.id));
-    const all = { id: null, name: towers.length > 0 ? 'All towers' : 'Whole project' };
+    const whole = pack ? 'Whole package' : 'Whole project';
+    const all = { id: null, name: towers.length > 0 ? 'All towers' : whole };
     return [{ ...all, ...(this.counts().get(null) ?? none) }, ...towers];
   });
   protected readonly matches = computed(() => {
@@ -318,6 +348,7 @@ export class OrgChartPage {
       .subscribe(() => {
         this.chart.set(null);
         this.structure.set(null);
+        this.pack.set(null);
         this.tower.set(null);
         this.filters.set(NO_CHART_FILTERS);
         this.search.set('');
@@ -335,6 +366,13 @@ export class OrgChartPage {
 
   protected pickProject(id: string): void {
     this.context.select(id);
+  }
+
+  /** The towers shown are those of the package, so the tower that was chosen goes. */
+  protected pickPackage(id: string | null): void {
+    this.pack.set(id);
+    this.tower.set(null);
+    this.afterDrawing(() => this.fit(READABLE));
   }
 
   protected pickTower(id: string | null): void {
@@ -605,6 +643,7 @@ export class OrgChartPage {
   protected show(member: ChartMember): void {
     if (!this.chart()) return;
     this.search.set('');
+    if (this.pack() && this.pack() !== member.package) this.pack.set(null);
     if (this.tower() && this.tower() !== member.tower) this.tower.set(null);
     if (!matchesFilters(member.person, this.filters())) this.filters.set(NO_CHART_FILTERS);
     const above = pathTo(this.tree(), member.id) ?? [];
@@ -675,7 +714,7 @@ export class OrgChartPage {
     const chart = this.chart();
     if (!chart) return;
     this.dialog.open<PostsDialog, PostsDialogData>(PostsDialog, {
-      data: { chart, tower: this.tower(), canEdit: this.canEdit() },
+      data: { chart, package: this.pack(), tower: this.tower(), canEdit: this.canEdit() },
     });
   }
 

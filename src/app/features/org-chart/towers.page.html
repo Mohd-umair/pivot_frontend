@@ -1,4 +1,4 @@
-<app-page-header title="Towers &amp; departments" [subtitle]="subtitle()" />
+<app-page-header title="Project setup" [subtitle]="subtitle()" />
 
 @if (error(); as message) {
   <div class="error-banner" role="alert">
@@ -9,14 +9,85 @@
 @if (!projectId()) {
   <div class="info-banner">
     <mat-icon aria-hidden="true">info</mat-icon>
-    Choose a project at the top of the app to see its towers and departments.
+    Choose a project at the top of the app to see its packages, towers and departments.
   </div>
 }
 @if (loading() && !setup()) {
-  <mat-progress-bar mode="indeterminate" aria-label="Loading towers" />
+  <mat-progress-bar mode="indeterminate" aria-label="Loading the project setup" />
 }
 
 @if (setup(); as s) {
+  <app-card
+    title="Packages"
+    subtitle="A package is a part of the project that one team builds: one tower, or several buildings together, for example the retail blocks and the basements. A post on the chart can belong to a package. A project that is built as one piece needs no packages."
+    flush
+  >
+    <button
+      *appHasPermission="'org-chart.towers.add'; project: projectId()"
+      cardActions
+      mat-flat-button
+      type="button"
+      (click)="edit('packages')"
+    >
+      <mat-icon>add</mat-icon>
+      Add package
+    </button>
+    @if (s.packages.length > 0) {
+      <div class="table-wrap">
+        <table class="data-table">
+          <caption class="sr-only">
+            Packages
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Package</th>
+              <th scope="col">Towers</th>
+              <th scope="col" class="num">People</th>
+              <th scope="col">Status</th>
+              <th scope="col" class="actions"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of s.packages; track p.id) {
+              <tr>
+                <td>{{ p.name }}</td>
+                <td>{{ towersOf(p.id) || 'No towers' }}</td>
+                <td class="num">{{ p.people }}</td>
+                <td>
+                  <app-pill [tone]="p.is_active ? 'success' : 'neutral'" dot>{{
+                    p.is_active ? 'In use' : 'Not in use'
+                  }}</app-pill>
+                </td>
+                <td class="actions">
+                  <button
+                    *appHasPermission="'org-chart.towers.edit'; project: projectId()"
+                    mat-icon-button
+                    type="button"
+                    (click)="edit('packages', p)"
+                    [attr.aria-label]="'Edit ' + p.name"
+                  >
+                    <mat-icon>edit</mat-icon>
+                  </button>
+                  <button
+                    *appHasPermission="'org-chart.towers.delete'; project: projectId()"
+                    mat-icon-button
+                    type="button"
+                    (click)="remove('packages', p)"
+                    [attr.aria-label]="'Delete ' + p.name"
+                  >
+                    <mat-icon>delete</mat-icon>
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="empty">No packages. A project that is built as one piece needs none.</p>
+    }
+  </app-card>
+
   <app-card title="Towers" flush>
     <button
       *appHasPermission="'org-chart.towers.add'; project: projectId()"
@@ -37,6 +108,9 @@
           <thead>
             <tr>
               <th scope="col">Tower</th>
+              @if (s.packages.length > 0) {
+                <th scope="col">Package</th>
+              }
               <th scope="col" class="num">People</th>
               <th scope="col">Status</th>
               <th scope="col" class="actions"><span class="sr-only">Actions</span></th>
@@ -46,6 +120,9 @@
             @for (t of s.towers; track t.id) {
               <tr>
                 <td>{{ t.name }}</td>
+                @if (s.packages.length > 0) {
+                  <td>{{ packageOf(t) || 'No package' }}</td>
+                }
                 <td class="num">{{ t.people }}</td>
                 <td>
                   <app-pill [tone]="t.is_active ? 'success' : 'neutral'" dot>{{

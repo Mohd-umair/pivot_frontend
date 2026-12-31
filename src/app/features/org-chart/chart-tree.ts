@@ -80,19 +80,33 @@ export interface OutlineShape {
   readonly perRow: number;
 }
 
+/** The part of the project the chart shows: one package, one tower, or (both null) all of it. */
+export interface ChartScope {
+  readonly package: string | null;
+  readonly tower: string | null;
+}
+
 /**
- * The chart as trees, one for each person at the top. With a tower or filters:
- * only those people, and the managers above them so that the lines stay whole.
+ * The chart as trees, one for each person at the top. With a package, a tower or
+ * filters: only those people, and the managers above them so that the lines stay whole.
+ *
+ * @param where the id of a tower, a package and a tower together, or null for the whole project
  */
 export function buildTree(
   chart: Pick<OrgChart, 'members' | 'sections' | 'towers'>,
-  tower: string | null,
+  where: string | null | ChartScope,
   filters: ChartFilters = NO_CHART_FILTERS,
   outline?: OutlineShape,
 ): readonly ChartNode[] {
+  const scope =
+    typeof where === 'string' || where === null ? { package: null, tower: where } : where;
+  const tower = scope.tower;
   const byId = new Map(chart.members.map((m) => [m.id, m]));
   const wanted = chart.members.filter(
-    (m) => (!tower || m.tower === tower) && matchesFilters(m.person, filters),
+    (m) =>
+      (!tower || m.tower === tower) &&
+      (!scope.package || m.package === scope.package) &&
+      matchesFilters(m.person, filters),
   );
   const shown = withManagers(wanted, byId);
 
@@ -157,13 +171,17 @@ export interface ChartCount {
   readonly vacant: number;
 }
 
-/** People in each tower, how many of them are on leave, and the vacant posts; key null = the whole chart. */
+/**
+ * People in each tower (or each package), how many of them are on leave, and the vacant posts;
+ * key null = all of the members given.
+ */
 export function countPeople(
   members: readonly ChartMember[],
+  by: 'tower' | 'package' = 'tower',
 ): ReadonlyMap<string | null, ChartCount> {
   const counts = new Map<string | null, { people: number; onLeave: number; vacant: number }>();
   for (const m of members) {
-    for (const key of m.tower ? [null, m.tower] : [null]) {
+    for (const key of m[by] ? [null, m[by]] : [null]) {
       const c = counts.get(key) ?? { people: 0, onLeave: 0, vacant: 0 };
       if (!m.person) c.vacant++;
       else c.people++;

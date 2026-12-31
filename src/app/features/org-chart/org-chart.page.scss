@@ -93,6 +93,13 @@
   flex-basis: 190px;
 }
 
+/* The buttons of the packages stand above those of the towers. */
+.scope {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
 .towers {
   display: flex;
   gap: 6px;

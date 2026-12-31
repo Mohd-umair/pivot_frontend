@@ -17,13 +17,25 @@
 }
 
 @if (requirement(); as r) {
+  @if (choices().length > 0) {
+    <div class="packs" role="group" aria-label="Packages">
+      @for (c of choices(); track c.id) {
+        <button
+          type="button"
+          class="pack"
+          [class.on]="scope() === c.id"
+          [attr.aria-pressed]="scope() === c.id"
+          (click)="pick(c.id)"
+        >
+          <strong>{{ c.name }}</strong>
+          <span>{{ c.posts }} {{ c.posts === 1 ? 'post' : 'posts' }}</span>
+        </button>
+      }
+    </div>
+  }
   <app-card
-    title="Posts the project needs"
-    [subtitle]="
-      r.can_edit
-        ? 'Type how many of each designation the project needs. Saving adds a vacant post for each one to the chart, under the designation it normally works under.'
-        : 'How many posts of each designation the chart of the project has.'
-    "
+    [title]="scope() === null ? 'Posts the project needs' : 'Posts needed ' + where()"
+    [subtitle]="cardSubtitle()"
     flush
   >
     <div class="toolbar">
@@ -91,7 +103,7 @@
               <td class="num">{{ row.people }}</td>
               <td class="num">{{ row.free }}</td>
               <td class="num need">
-                @if (r.can_edit) {
+                @if (canType()) {
                   <input
                     type="number"
                     min="0"
@@ -130,8 +142,8 @@
     </div>
     <div class="foot">
       <p class="sum">
-        <strong>{{ sum().needed }}</strong> {{ sum().needed === 1 ? 'post' : 'posts' }} needed in
-        all.
+        <strong>{{ sum().needed }}</strong> {{ sum().needed === 1 ? 'post' : 'posts' }} needed
+        {{ where() }}.
         @if (sum().add > 0) {
           {{ sum().add }} to add.
         }
@@ -139,7 +151,7 @@
           {{ sum().takeOff }} to take off.
         }
       </p>
-      @if (r.can_edit) {
+      @if (canType()) {
         <button
           mat-flat-button
           type="button"
