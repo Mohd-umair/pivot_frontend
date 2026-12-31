@@ -27,6 +27,7 @@ import {
   teamHeads,
   teamOf,
 } from './chart-tree';
+import { ManpowerGateway } from '../manpower/manpower.gateway';
 import { OrgChartGateway } from './org-chart.gateway';
 import {
   Candidate,
@@ -330,7 +331,12 @@ const boxes: readonly StructureBox[] = [
 
 function setup(
   gateway: object,
-  options: { data?: unknown; can?: readonly Permission[] | 'all'; project?: string | null } = {},
+  options: {
+    data?: unknown;
+    can?: readonly Permission[] | 'all';
+    project?: string | null;
+    manpower?: object;
+  } = {},
 ) {
   const close = vi.fn();
   const selectedId = signal(options.project === undefined ? 'p1' : options.project);
@@ -342,6 +348,7 @@ function setup(
       { provide: MAT_DIALOG_DATA, useValue: options.data },
       { provide: MatDialogRef, useValue: { close } },
       { provide: OrgChartGateway, useValue: { projects: () => of([project]), ...gateway } },
+      { provide: ManpowerGateway, useValue: { zones: () => of([]), ...options.manpower } },
       {
         provide: ProjectContextService,
         useValue: {
@@ -1485,6 +1492,8 @@ describe('TowersPage', () => {
     expect(el.textContent).toContain('Above the towers');
     expect(el.textContent).not.toContain('Normally works under');
     expect(button('Add tower')).toBeUndefined();
+    // Work areas need their own permission.
+    expect(el.querySelector('app-work-areas-card')).toBeNull();
   });
 
   it('shows no Package column for a project without packages', async () => {
@@ -1506,6 +1515,47 @@ describe('TowersPage', () => {
     expect(button('Add package')).toBeDefined();
     expect(button('Add tower')).toBeDefined();
     expect(button('Add department')).toBeDefined();
+  });
+
+  it('lists the work areas of the project too, for somebody who may see them', async () => {
+    const area = (id: string, name: string, over: object = {}) => ({
+      id,
+      project,
+      name,
+      package: null,
+      tower: null,
+      is_active: true,
+      ...over,
+    });
+    const zones = [
+      area('z1', 'Level 5', {
+        package: { id: 'k1', name: 'Package T1' },
+        tower: { id: 't1', name: 'Tower 1' },
+      }),
+      area('z2', 'Yard'),
+      area('z3', 'Elsewhere', { project: { ...project, id: 'p2' } }),
+    ];
+    setup(
+      { setup: () => of(lists) },
+      {
+        can: ['org-chart.towers.view', 'manpower.zones.view', 'manpower.zones.add'],
+        manpower: { zones: () => of(zones) },
+      },
+    );
+    const { el, button } = await show(TowersPage);
+
+    const card = el.querySelector('app-work-areas-card');
+    expect(card?.textContent).toContain('A work area is a place on site');
+    expect(
+      [...(card?.querySelectorAll('tbody tr') ?? [])].map((r) =>
+        [...r.querySelectorAll('td')].slice(0, 3).map((c) => c.textContent?.trim()),
+      ),
+    ).toEqual([
+      ['Level 5', 'Package T1', 'Tower 1'],
+      ['Yard', '—', '—'],
+    ]);
+    expect(button('Add work area')).toBeDefined();
+    expect(card?.querySelector('button[aria-label="Edit Level 5"]')).toBeNull();
   });
 });
 

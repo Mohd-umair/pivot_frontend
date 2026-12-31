@@ -31,7 +31,7 @@ export interface TeamChoiceData {
 /** Longest period of one choice, the first day included (backend ForemanTeam::MAX_DAYS). */
 const MAX_DAYS = 31;
 
-/** Zone, category and last day for the chosen workers. */
+/** Work area, category and last day for the chosen workers. */
 @Component({
   selector: 'app-team-choice-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -58,13 +58,13 @@ const MAX_DAYS = 31;
           }
           @if (data.zones.length > 0) {
             <mat-form-field>
-              <mat-label>Zone</mat-label>
+              <mat-label>Work area</mat-label>
               <mat-select formControlName="zone">
                 @for (z of data.zones; track z.id) {
                   <mat-option [value]="z.id">{{ z.name }}</mat-option>
                 }
               </mat-select>
-              <mat-error appFieldError="Choose the zone." />
+              <mat-error appFieldError="Choose the work area." />
             </mat-form-field>
           }
           <mat-form-field>

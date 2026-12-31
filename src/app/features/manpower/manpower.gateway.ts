@@ -12,12 +12,15 @@ import {
   SupplierWorkerQuery,
   Zone,
   ZonePayload,
+  ZonePlaces,
 } from './manpower.models';
 
-/** Zones of a project and workers of labour suppliers. */
+/** Work areas (zones) of a project and workers of labour suppliers. */
 export abstract class ManpowerGateway {
   abstract options(): Observable<ManpowerOptions>;
   abstract zones(): Observable<readonly Zone[]>;
+  /** The packages and towers of a project, for the Package and Tower boxes of a work area. */
+  abstract zonePlaces(project: string): Observable<ZonePlaces>;
   abstract createZone(payload: ZonePayload): Observable<Zone>;
   abstract updateZone(id: string, payload: ZonePayload): Observable<Zone>;
   abstract deleteZone(id: string): Observable<void>;
@@ -59,6 +62,14 @@ export class HttpManpowerGateway extends ManpowerGateway {
 
   zones(): Observable<readonly Zone[]> {
     return this.http.get<Envelope<readonly Zone[]>>(this.url.to(ZONES)).pipe(map((r) => r.data));
+  }
+
+  zonePlaces(project: string): Observable<ZonePlaces> {
+    return this.http
+      .get<Envelope<ZonePlaces>>(this.url.to(`${ZONES}/places`), {
+        params: new HttpParams().set('project', project),
+      })
+      .pipe(map((r) => r.data));
   }
 
   createZone(payload: ZonePayload): Observable<Zone> {

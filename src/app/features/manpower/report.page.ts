@@ -193,13 +193,13 @@ const STEP = 50;
           <div class="table-wrap">
             <table class="data-table stack">
               <caption class="sr-only">
-                People and hours by foreman, zone, category and trade
+                People and hours by foreman, work area, category and trade
               </caption>
               <thead>
                 <tr>
                   <th scope="col">Foreman</th>
                   <th scope="col">Labour</th>
-                  <th scope="col">Zone</th>
+                  <th scope="col">Work area</th>
                   <th scope="col">Category</th>
                   @for (t of trades; track t.key) {
                     <th scope="col" class="num">{{ t.label }}</th>
@@ -219,7 +219,7 @@ const STEP = 50;
                       }
                     </td>
                     <td class="wrap" data-label="Labour">{{ row.supplier ?? 'Pivot' }}</td>
-                    <td class="wrap" data-label="Zone">{{ row.zone ?? '—' }}</td>
+                    <td class="wrap" data-label="Work area">{{ row.zone ?? '—' }}</td>
                     <td class="wrap" data-label="Category">{{ row.category ?? '—' }}</td>
                     @for (t of trades; track t.key) {
                       <ng-container
@@ -527,6 +527,16 @@ export class ManpowerReportPage {
         first: 'Category',
         total: 'Total',
         rows: r.categories.map((c) => ({ ...c, name: c.category ?? 'Not given (in no team)' })),
+      },
+      {
+        // Only for a project whose work areas are part of packages.
+        title: 'By package',
+        first: 'Package',
+        total: 'Total',
+        rows: (r.packages ?? []).map((p) => ({
+          ...p,
+          name: p.package ?? 'No package (or in no team)',
+        })),
       },
       {
         title: 'Month so far',

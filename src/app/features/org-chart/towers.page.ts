@@ -22,6 +22,7 @@ import { PageHeader } from '../../shared/ui/page-header';
 import { Pill } from '../../shared/ui/pill';
 import { Toast } from '../../shared/ui/toast';
 import { projectLabel } from '../../shared/util/project-label';
+import { WorkAreasCard } from '../manpower/work-areas.card';
 import { ChartPartDialog, ChartPartDialogData } from './chart-part.dialog';
 import { OrgChartGateway, PartKind } from './org-chart.gateway';
 import {
@@ -40,7 +41,7 @@ const WORDS: Readonly<Record<PartKind, string>> = {
   sections: 'department',
 };
 
-/** Packages, towers and departments of a project (/towers, org-chart.towers.view). */
+/** Packages, towers, departments and work areas of a project (/towers, org-chart.towers.view). */
 @Component({
   selector: 'app-towers-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,6 +53,7 @@ const WORDS: Readonly<Record<PartKind, string>> = {
     MatProgressBarModule,
     PageHeader,
     Pill,
+    WorkAreasCard,
   ],
   templateUrl: './towers.page.html',
   styles: `
@@ -95,9 +97,10 @@ export class TowersPage {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly projectId = this.context.selectedId;
+  protected readonly project = this.context.selected;
   protected readonly subtitle = computed(() => {
     const p = this.context.selected();
-    return `The packages, towers and departments of a project${p ? ` · ${projectLabel(p)}` : ''}`;
+    return `The packages, towers, departments and work areas of a project${p ? ` · ${projectLabel(p)}` : ''}`;
   });
   protected readonly setup = signal<ChartSetup | null>(null);
   protected readonly loading = signal(false);

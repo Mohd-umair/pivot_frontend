@@ -126,7 +126,7 @@ export const routes: Routes = [
       },
       {
         path: 'manpower/zones',
-        title: 'Project zones · Induction Records',
+        title: 'Work areas · Induction Records',
         data: { help: 'manpower.zones' },
         canMatch: [permissionGuard('manpower.zones.view')],
         loadComponent: () => import('./features/manpower/zones.page').then((m) => m.ZonesPage),

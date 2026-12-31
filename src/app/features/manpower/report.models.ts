@@ -43,6 +43,8 @@ export interface OwnAndSupplier {
 export interface ManpowerReport extends OwnAndSupplier {
   readonly rows: readonly ReportRow[];
   readonly categories: readonly (OwnAndSupplier & { readonly category: string | null })[];
+  /** Empty when no work area of the project is part of a package. null: an area in no package, or no team. */
+  readonly packages?: readonly (OwnAndSupplier & { readonly package: string | null })[];
   readonly trades: Readonly<Record<Trade, Sum>>;
   readonly teams: Readonly<Record<TeamState, number>>;
   /** Who is not in the numbers. */
