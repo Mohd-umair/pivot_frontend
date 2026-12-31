@@ -187,6 +187,11 @@ import { MenuNode, containsUrl, railNodes, groupPath } from '../core/menu/menu.m
       padding-inline-end: 8px; /* room for the longest labels inside a group */
       border-radius: 8px;
     }
+    /* A long label goes on two lines; it is never cut off with dots. */
+    mat-nav-list a[mat-list-item] [matListItemTitle] {
+      white-space: normal;
+      line-height: 18px;
+    }
     .nav-section-title {
       padding: 16px 24px 6px;
       font: 600 11px/16px var(--app-font);

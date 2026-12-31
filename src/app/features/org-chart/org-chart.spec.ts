@@ -1340,11 +1340,15 @@ describe('TowersPage', () => {
     sections: [{ ...chart.sections[0], people: 1 }],
   };
 
-  it('lists the towers and sections of the project, and nothing of the designations', async () => {
+  it('lists the towers and departments of the project, and nothing of the designations', async () => {
     setup({ setup: () => of(lists) }, { can: ['org-chart.towers.view'] });
     const { el, button } = await show(TowersPage);
 
-    expect(el.querySelector('app-page-header')?.textContent).toContain('Towers & sections');
+    expect(el.querySelector('app-page-header')?.textContent).toContain('Towers & departments');
+    // The page says what a department is, so that nobody adds a designation as one.
+    expect(el.textContent).toContain('A department is a group of people of this project');
+    expect(el.textContent).toContain('It is not a designation');
+    expect(el.textContent).not.toMatch(/section/i);
     expect(el.textContent).toContain('Tower 1');
     expect(el.textContent).toContain('Engineering');
     expect(el.textContent).toContain('Above the towers');
@@ -1352,12 +1356,12 @@ describe('TowersPage', () => {
     expect(button('Add tower')).toBeUndefined();
   });
 
-  it('offers Add tower and Add section to somebody who may add them', async () => {
+  it('offers Add tower and Add department to somebody who may add them', async () => {
     setup({ setup: () => of(lists) });
     const { button } = await show(TowersPage);
 
     expect(button('Add tower')).toBeDefined();
-    expect(button('Add section')).toBeDefined();
+    expect(button('Add department')).toBeDefined();
   });
 });
 

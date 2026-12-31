@@ -131,7 +131,7 @@ export class TowersPage {
   }
 
   protected remove(kind: PartKind, part: Counted<Tower | Section>): void {
-    const word = kind === 'towers' ? 'tower' : 'section';
+    const word = kind === 'towers' ? 'tower' : 'department';
     confirmAction(this.dialog, {
       title: `Delete this ${word}?`,
       message: `${part.name} is removed from the chart of this project.`,

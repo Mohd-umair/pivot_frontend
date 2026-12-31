@@ -243,9 +243,9 @@ const TOP = 'top';
           }
           @if (data.chart.sections.length > 0) {
             <mat-form-field>
-              <mat-label>Section</mat-label>
+              <mat-label>Department</mat-label>
               <mat-select [value]="section()" (valueChange)="section.set($event); touched = true">
-                <mat-option value="">No section</mat-option>
+                <mat-option value="">No department</mat-option>
                 @for (s of data.chart.sections; track s.id) {
                   <mat-option [value]="s.id">{{ s.name }}</mat-option>
                 }
@@ -262,7 +262,7 @@ const TOP = 'top';
           @if (below > 0) {
             <mat-checkbox [checked]="withTeam()" (change)="withTeam.set($event.checked)">
               Also for everybody under {{ vacant ? 'it' : 'them' }} ({{ below }}): the same tower,
-              section and shift
+              department and shift
             </mat-checkbox>
           }
         } @else {
@@ -280,7 +280,7 @@ const TOP = 'top';
               <app-field label="Also coordinates with" [value]="nameOf(coordinatesWith())" />
             }
             <app-field label="Tower" [value]="towerNow()" emptyText="Whole project" />
-            <app-field label="Section" [value]="sectionNow()" emptyText="No section" />
+            <app-field label="Department" [value]="sectionNow()" emptyText="No department" />
             <app-field label="Shift" [value]="shift() === 'night' ? 'Night' : 'Day'" />
           </app-field-grid>
         }
