@@ -9,7 +9,7 @@
 @if (!projectId()) {
   <div class="info-banner">
     <mat-icon aria-hidden="true">info</mat-icon>
-    Choose a project at the top of the app to see its packages, towers and departments.
+    Choose a project at the top of the app to see its packages, towers, departments and work areas.
   </div>
 }
 @if (loading() && !setup()) {
@@ -231,4 +231,8 @@
       </p>
     }
   </app-card>
+
+  @if (project(); as p) {
+    <app-work-areas-card *appHasPermission="'manpower.zones.view'; project: p.id" [project]="p" />
+  }
 }

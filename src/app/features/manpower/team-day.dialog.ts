@@ -57,7 +57,7 @@ const STEP_NAMES: Record<TeamDayStatus, string> = {
             <thead>
               <tr>
                 <th scope="col">Worker</th>
-                <th scope="col">Zone</th>
+                <th scope="col">Work area</th>
                 <th scope="col">Category</th>
                 <th scope="col">In</th>
                 <th scope="col">Out</th>
@@ -74,7 +74,7 @@ const STEP_NAMES: Record<TeamDayStatus, string> = {
                       <div class="muted">Supplier: {{ p.supplier }}</div>
                     }
                   </td>
-                  <td data-label="Zone">{{ p.zone ?? '—' }}</td>
+                  <td data-label="Work area">{{ p.zone ?? '—' }}</td>
                   <td class="wrap">{{ p.category }}</td>
                   @if (p.in_at) {
                     <td data-label="In">{{ time(p.in_at) }}</td>

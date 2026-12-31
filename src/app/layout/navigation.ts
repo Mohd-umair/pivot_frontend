@@ -126,7 +126,7 @@ export const NAVIGATION: readonly NavSection[] = [
         permissions: ['manpower.supplier-workers.view'],
       },
       {
-        label: 'Project zones',
+        label: 'Work areas',
         icon: 'grid_view',
         route: '/manpower/zones',
         permissions: ['manpower.zones.view'],

@@ -76,11 +76,14 @@ const absent: AbsentList = {
   },
 };
 
-async function render(permissions: readonly Permission[] = ['manpower.absent.view']) {
+async function render(
+  permissions: readonly Permission[] = ['manpower.absent.view'],
+  over: Partial<ManpowerReport> = {},
+) {
   const confirmAbsent = vi.fn(() => of(absent));
   const gateway = {
     options: () => of({ projects: [project] }),
-    report: () => of(report),
+    report: () => of({ ...report, ...over }),
     absent: () => of(absent),
     confirmAbsent,
   };
@@ -105,6 +108,27 @@ async function render(permissions: readonly Permission[] = ['manpower.absent.vie
 }
 
 describe('ManpowerReportPage', () => {
+  it('adds the people up by package only when work areas are part of a package', async () => {
+    const parts = (el: HTMLElement) =>
+      [...el.querySelectorAll('section.part h2')].map((h) => h.textContent?.trim());
+    const plain = await render();
+    expect(parts(plain.el)).toEqual(['By foreman', 'By category', 'Month so far']);
+    expect(plain.text()).toContain('Work area');
+    TestBed.resetTestingModule();
+
+    const { el } = await render(['manpower.absent.view'], {
+      packages: [
+        { package: 'Package T1', own: two, supplier: none },
+        { package: null, own: none, supplier: two },
+      ],
+    });
+    expect(parts(el)).toEqual(['By foreman', 'By category', 'By package', 'Month so far']);
+    const rows = [...el.querySelectorAll('section[aria-label="By package"] tbody tr')].map((tr) =>
+      tr.querySelector('td')?.textContent?.trim(),
+    );
+    expect(rows).toEqual(['Package T1', 'No package (or in no team)', 'Total']);
+  });
+
   it('shows the teams, the trades and the month with its total', async () => {
     const { el, text } = await render();
     expect(text()).toContain('Teams: 1 approved, 1 with the engineer.');

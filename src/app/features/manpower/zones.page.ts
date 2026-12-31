@@ -27,7 +27,7 @@ import { ManpowerGateway } from './manpower.gateway';
 import { EMPTY_MANPOWER_OPTIONS, Zone } from './manpower.models';
 import { ZoneDialog, ZoneDialogData } from './zone.dialog';
 
-/** Project zones (/manpower/zones, manpower.zones.view). All zones are loaded once; the top bar's project filters them here. */
+/** Work areas (/manpower/zones, manpower.zones.view). All are loaded once; the top bar's project filters them here. */
 @Component({
   selector: 'app-zones-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -41,7 +41,7 @@ import { ZoneDialog, ZoneDialogData } from './zone.dialog';
     Pill,
   ],
   template: `
-    <app-page-header title="Project zones" [subtitle]="subtitle()">
+    <app-page-header title="Work areas" [subtitle]="subtitle()">
       <button
         *appHasPermission="'manpower.zones.add'"
         mat-flat-button
@@ -49,7 +49,7 @@ import { ZoneDialog, ZoneDialogData } from './zone.dialog';
         (click)="edit()"
       >
         <mat-icon>add</mat-icon>
-        Add zone
+        Add work area
       </button>
     </app-page-header>
 
@@ -62,9 +62,9 @@ import { ZoneDialog, ZoneDialogData } from './zone.dialog';
       </div>
     }
 
-    <section class="panel panel--flush" aria-label="Project zones">
+    <section class="panel panel--flush" aria-label="Work areas">
       @if (loading()) {
-        <mat-progress-bar mode="indeterminate" aria-label="Loading zones" />
+        <mat-progress-bar mode="indeterminate" aria-label="Loading the work areas" />
       } @else if (rows().length === 0) {
         <p class="empty">{{ emptyText() }}</p>
       }
@@ -72,12 +72,16 @@ import { ZoneDialog, ZoneDialogData } from './zone.dialog';
         <div class="table-wrap">
           <table class="data-table">
             <caption class="sr-only">
-              Project zones
+              Work areas
             </caption>
             <thead>
               <tr>
-                <th scope="col">Zone</th>
+                <th scope="col">Work area</th>
                 <th scope="col">Project</th>
+                @if (placed()) {
+                  <th scope="col">Package</th>
+                  <th scope="col">Tower</th>
+                }
                 <th scope="col">Status</th>
                 <th scope="col" class="actions"><span class="sr-only">Actions</span></th>
               </tr>
@@ -87,6 +91,10 @@ import { ZoneDialog, ZoneDialogData } from './zone.dialog';
                 <tr>
                   <td>{{ z.name }}</td>
                   <td>{{ label(z.project) }}</td>
+                  @if (placed()) {
+                    <td>{{ z.package?.name ?? '—' }}</td>
+                    <td>{{ z.tower?.name ?? '—' }}</td>
+                  }
                   <td>
                     <app-pill [tone]="z.is_active ? 'success' : 'neutral'" dot>{{
                       z.is_active ? 'In use' : 'Not in use'
@@ -143,11 +151,13 @@ export class ZonesPage {
     const project = this.context.selectedId();
     return (this.zones() ?? []).filter((z) => !project || z.project.id === project);
   });
+  /** The Package and Tower columns show once a work area in the list has one. */
+  protected readonly placed = computed(() => this.rows().some((z) => z.package || z.tower));
   protected readonly cards = computed<readonly CountCard[]>(() => {
     const rows = this.zones() ? this.rows() : null;
     return [
       {
-        label: 'Zones in use',
+        label: 'Work areas in use',
         value: rows?.filter((z) => z.is_active).length ?? null,
         icon: 'grid_view',
       },
@@ -160,13 +170,13 @@ export class ZonesPage {
   });
   protected readonly subtitle = computed(() => {
     const p = this.context.selected();
-    return `The parts of a site where people work · ${p ? projectLabel(p) : 'all your projects'}`;
+    return `The places on site where the teams work · ${p ? projectLabel(p) : 'all your projects'}`;
   });
 
   protected readonly emptyText = computed(() =>
     this.auth.can('manpower.zones.add')
-      ? 'No zones yet. Click Add zone to add the first one.'
-      : 'No zones yet.',
+      ? 'No work areas yet. Click Add work area to add the first one.'
+      : 'No work areas yet.',
   );
 
   constructor() {
@@ -190,7 +200,7 @@ export class ZonesPage {
 
   protected remove(zone: Zone): void {
     confirmAction(this.dialog, {
-      title: 'Delete this zone?',
+      title: 'Delete this work area?',
       message: `${zone.name} of ${projectLabel(zone.project)} is removed from the list. If the work there is finished, edit it and choose Not in use instead.`,
       confirmLabel: 'Delete',
       destructive: true,
@@ -206,7 +216,7 @@ export class ZonesPage {
           this.load();
         },
         error: (err: unknown) =>
-          this.toast.error(apiErrorMessage(err, 'Could not delete the zone.')),
+          this.toast.error(apiErrorMessage(err, 'Could not delete the work area.')),
       });
   }
 
@@ -222,7 +232,7 @@ export class ZonesPage {
           this.loading.set(false);
         },
         error: (err: unknown) => {
-          this.error.set(apiErrorMessage(err, 'Could not load the zones.'));
+          this.error.set(apiErrorMessage(err, 'Could not load the work areas.'));
           this.loading.set(false);
         },
       });
