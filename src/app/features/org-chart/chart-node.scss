@@ -126,7 +126,15 @@
 .box[data-tone] .seat {
   color: var(--tone);
 }
-/* A designation of the standard structure: nobody's post, so nothing to click or take along. */
+/*
+ * A designation of the standard structure. All boxes are the same width and a long name goes
+ * on two lines: a box as wide as its name would make every part, and so the whole drawing,
+ * wider than the screen.
+ */
+.box.designation .text {
+  width: 172px;
+}
+/* Nobody's post, so nothing to click or take along. */
 .box.designation .person {
   cursor: inherit;
 }

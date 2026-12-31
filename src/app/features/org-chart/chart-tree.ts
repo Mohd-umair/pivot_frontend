@@ -71,6 +71,16 @@ export interface ChartPart {
 const COLUMN_DEPTH = 2;
 
 /**
+ * How the standard structure is drawn. A company has many departments side by side, far more
+ * than a screen is wide, so its drawing is an outline: the designations at the top stand in
+ * the middle, the parts under them stand in rows of at most `perRow`, and every part is one
+ * list from top to bottom. The drawing is then as wide as the screen and grows downwards.
+ */
+export interface OutlineShape {
+  readonly perRow: number;
+}
+
+/**
  * The chart as trees, one for each person at the top. With a tower or filters:
  * only those people, and the managers above them so that the lines stay whole.
  */
@@ -78,6 +88,7 @@ export function buildTree(
   chart: Pick<OrgChart, 'members' | 'sections' | 'towers'>,
   tower: string | null,
   filters: ChartFilters = NO_CHART_FILTERS,
+  outline?: OutlineShape,
 ): readonly ChartNode[] {
   const byId = new Map(chart.members.map((m) => [m.id, m]));
   const wanted = chart.members.filter(
@@ -102,16 +113,19 @@ export function buildTree(
     teams.set(m.reports_to, [...(teams.get(m.reports_to) ?? []), m]);
   }
 
-  const build = (member: ChartMember): ChartNode => {
+  /** `trunk`, in an outline: at the top of the drawing, above the place where it splits. */
+  const build = (member: ChartMember, trunk = false): ChartNode => {
     const heads = [member, ...(beside.get(member.id) ?? [])];
     // The team of all of them hangs under the group.
-    const children = heads
-      .flatMap((h) => teams.get(h.id) ?? [])
-      .map(build)
-      .sort(order);
+    const team = heads.flatMap((h) => teams.get(h.id) ?? []);
+    // The trunk goes on down while there is only one below; where there are more, the parts start.
+    const children = team.map((m) => build(m, trunk && team.length === 1)).sort(order);
     const depth = children.length ? 1 + Math.max(...children.map((c) => c.depth)) : 0;
-    const column = heads.length === 1 && depth <= COLUMN_DEPTH;
-    const parts = partsOf(member, children, column, chart, tower !== null);
+    const split = !!outline && trunk && children.length > 1;
+    const column = outline ? !trunk : heads.length === 1 && depth <= COLUMN_DEPTH;
+    const parts = split
+      ? inRows(children, outline.perRow)
+      : partsOf(member, children, column, chart, tower !== null);
     return {
       member,
       partners: heads
@@ -124,12 +138,16 @@ export function buildTree(
       depth,
       column,
       parts,
-      rows: column
-        ? [parts]
-        : [0, 1, 2, 3, 4].map((row) => parts.filter((p) => p.row === row)).filter((r) => r.length),
+      rows: split
+        ? parts.map((p) => [p])
+        : column
+          ? [parts]
+          : [0, 1, 2, 3, 4]
+              .map((row) => parts.filter((p) => p.row === row))
+              .filter((r) => r.length),
     };
   };
-  return (teams.get(null) ?? []).map(build).sort(order);
+  return (teams.get(null) ?? []).map((m) => build(m, !!outline)).sort(order);
 }
 
 export interface ChartCount {
@@ -355,6 +373,34 @@ function countOf(nodes: readonly ChartNode[]): number {
 /** Big teams first, then by name. */
 function order(a: ChartNode, b: ChartNode): number {
   return b.depth - a.depth || boxName(a.member).localeCompare(boxName(b.member));
+}
+
+/**
+ * The parts of an outline in rows of about the same length, as few rows as `perRow` allows:
+ * eleven parts with room for five become 4 + 4 + 3. Those without anybody under them
+ * share one list, the last part.
+ */
+function inRows(children: readonly ChartNode[], perRow: number): readonly ChartPart[] {
+  const alone = children.filter((n) => n.depth === 0);
+  const columns = [
+    ...children.filter((n) => n.depth > 0).map((n) => [n]),
+    ...(alone.length ? [alone] : []),
+  ];
+  const rows = Math.ceil(columns.length / Math.max(1, perRow));
+  const each = Math.floor(columns.length / rows);
+  const longer = columns.length % rows; // the first rows have one more
+  return Array.from({ length: rows }, (_, row) => {
+    const from = row * each + Math.min(row, longer);
+    const mine = columns.slice(from, from + each + (row < longer ? 1 : 0));
+    return {
+      key: `row:${row}`,
+      title: null,
+      tone: null,
+      row,
+      people: countOf(mine.flat()),
+      columns: mine,
+    };
+  });
 }
 
 /**

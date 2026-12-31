@@ -23,9 +23,11 @@ export const STRUCTURE_TONES = [
 export type StructureTone = (typeof STRUCTURE_TONES)[number];
 
 /**
- * A part of the structure is a designation right under the top one that has others under it,
- * with everything below it: a department. Each part gets a colour of its own, by itself.
- * The top designation, and those under it that stand alone, keep the plain colour.
+ * A part of the structure is a designation that has others under it, right under the place
+ * where the structure first splits, with everything below it: a department. The split is the
+ * top designation, or the one further down when each one above has only one under it (a chief
+ * executive above the director). Each part gets a colour of its own, by itself. The
+ * designations above the split, and those under it that stand alone, keep the plain colour.
  *
  * @returns id of the designation => its colour
  */
@@ -49,9 +51,20 @@ function tonesOf(
       : Math.max(0, ...(under.get(b.id) ?? []).map((c) => 1 + depth(c, new Set([...seen, b.id]))));
   const asDrawn = (list: readonly StructureBox[]): StructureBox[] =>
     [...list].sort((a, b) => depth(b) - depth(a) || a.title.localeCompare(b.title));
+  // Down from the top while there is only one below: the same rule as the drawing's trunk.
+  const split = (top: StructureBox): StructureBox => {
+    const seen = new Set([top.id]);
+    let at = top;
+    for (;;) {
+      const below = under.get(at.id) ?? [];
+      if (below.length !== 1 || seen.has(below[0].id)) return at;
+      at = below[0];
+      seen.add(at.id);
+    }
+  };
   let next = 0;
   for (const top of asDrawn(under.get(null) ?? []))
-    for (const head of asDrawn(under.get(top.id) ?? []))
+    for (const head of asDrawn(under.get(split(top).id) ?? []))
       if (under.has(head.id)) paint(head, STRUCTURE_TONES[next++ % STRUCTURE_TONES.length]);
   return tones;
 }

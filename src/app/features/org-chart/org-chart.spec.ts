@@ -15,6 +15,7 @@ import {
   ChartFilters,
   ChartNode,
   NO_CHART_FILTERS,
+  ChartPart,
   buildTree,
   countPeople,
   countPosts,
@@ -36,7 +37,7 @@ import {
   StructureBox,
   WaitingPerson,
 } from './org-chart.models';
-import { OrgChartPage } from './org-chart.page';
+import { OrgChartPage, partsPerRow } from './org-chart.page';
 import { PlaceDialog, PlaceDialogData } from './place.dialog';
 import { STRUCTURE_TONES, structureChart } from './structure-chart';
 import { CandidatesDialog, CandidatesDialogData } from './candidates.dialog';
@@ -337,10 +338,11 @@ describe('the standard structure as a chart', () => {
     ]);
     expect(loose.map((b) => b.title)).toEqual(['Camp Boss']);
     expect(buildTree(drawn, null)).toHaveLength(1);
+    // One under the other, nowhere a split: no parts, so no colours.
     expect(drawn.members[1].designation).toEqual({
       line: '3 people',
       tags: ['4 posts', '2 vacant'],
-      tone: 'blue',
+      tone: null,
     });
   });
 
@@ -348,8 +350,8 @@ describe('the standard structure as a chart', () => {
     const { chart: drawn } = structureChart(boxes, true);
     expect(drawn.members.map((m) => m.designation)).toEqual([
       { line: '1 person here', tags: [], tone: null },
-      { line: '3 people here', tags: [], tone: 'blue' },
-      { line: null, tags: [], tone: 'blue' },
+      { line: '3 people here', tags: [], tone: null },
+      { line: null, tags: [], tone: null },
     ]);
   });
 
@@ -385,6 +387,84 @@ describe('the standard structure as a chart', () => {
     const inOrder = ['site', 'bim', 'cost', 'hse', 'mep', 'qa', 'qs', 'store', 'time'].map(tone);
     expect(inOrder).toEqual([...STRUCTURE_TONES, 'blue', 'amber']);
     expect(inOrder.every((t, i) => t !== inOrder[i + 1])).toBe(true);
+  });
+
+  it('starts the parts where the structure first splits, also under a chief above the director', () => {
+    const box = (id: string, under: string | null): StructureBox => ({
+      ...boxes[0],
+      id,
+      title: id,
+      under,
+    });
+    const { chart: drawn } = structureChart(
+      [
+        box('chief', null),
+        box('director', 'chief'),
+        ...['hse', 'qa', 'site'].flatMap((p) => [box(p, 'director'), box(`${p}-engineer`, p)]),
+      ],
+      false,
+    );
+    const tone = (id: string) => drawn.members.find((m) => m.id === id)?.designation?.tone;
+
+    expect([tone('chief'), tone('director')]).toEqual([null, null]);
+    expect(['hse', 'qa', 'site'].map(tone)).toEqual(['blue', 'amber', 'teal']);
+    expect(tone('qa-engineer')).toBe('amber');
+  });
+
+  it('draws the structure as an outline: the top in the middle, the parts in rows, each part a list', () => {
+    const box = (id: string, under: string | null): StructureBox => ({
+      ...boxes[0],
+      id,
+      title: id,
+      under,
+    });
+    // Eleven departments under the director; "site" is four deep, "alone" has nobody under it.
+    const parts = ['bim', 'cost', 'hse', 'it', 'mep', 'plant', 'qa', 'qs', 'site', 'store'];
+    const { chart: drawn } = structureChart(
+      [
+        box('chief', null),
+        box('director', 'chief'),
+        ...parts.flatMap((p) => [box(p, 'director'), box(`${p}-engineer`, p)]),
+        box('site-foreman', 'site-engineer'),
+        box('site-charge-hand', 'site-foreman'),
+        box('alone', 'director'),
+      ],
+      false,
+    );
+    const [chief] = buildTree(drawn, null, undefined, { perRow: 5 });
+    const director = chief.children[0];
+    const ids = (row: readonly ChartPart[]) =>
+      row.flatMap((p) => p.columns.map((c) => c.map((n) => n.member.id).join('+')));
+
+    // The chief has only the director below: one line straight down, no rows yet.
+    expect([chief.column, chief.rows.length]).toEqual([false, 1]);
+    // Eleven parts with room for five: 4 + 4 + 3, the deepest first, those alone last.
+    expect(director.column).toBe(false);
+    expect(director.rows.map(ids)).toEqual([
+      ['site', 'bim', 'cost', 'hse'],
+      ['it', 'mep', 'plant', 'qa'],
+      ['qs', 'store', 'alone'],
+    ]);
+    // A part is one list all the way down, however deep it is.
+    const site = director.children.find((n) => n.member.id === 'site');
+    expect(site?.depth).toBe(3);
+    expect([site?.column, site?.children[0].column]).toEqual([true, true]);
+
+    // Room for all of them: one row, side by side.
+    const wide = buildTree(drawn, null, undefined, { perRow: 12 })[0].children[0];
+    expect(wide.rows).toHaveLength(1);
+    // Without the outline, as a chart of posts is drawn: one row, a deep team side by side.
+    const plain = buildTree(drawn, null)[0].children[0];
+    expect(plain.rows).toHaveLength(1);
+    expect(plain.children.find((n) => n.member.id === 'site')?.column).toBe(false);
+  });
+
+  it('puts as many parts side by side as can be read on the screen', () => {
+    expect(partsPerRow(0)).toBe(4); // not measured yet
+    expect(partsPerRow(1495)).toBe(5); // a wide screen with the list beside the chart
+    expect(partsPerRow(900)).toBe(3);
+    expect(partsPerRow(320)).toBe(2); // a phone: never one under the other only
+    expect(partsPerRow(6000)).toBe(8);
   });
 
   it('keeps a designation at the top when the one above it is not in the list', () => {
@@ -565,7 +645,7 @@ describe('OrgChartPage', () => {
     // The part under the top designation has its colour; the top one stays plain.
     expect(
       [...el.querySelectorAll('.box.designation')].map((b) => b.getAttribute('data-tone')),
-    ).toEqual([null, 'blue', 'blue']);
+    ).toEqual([null, null, null]);
     // A designation is nobody's post: a click opens nothing.
     el.querySelector<HTMLElement>('.box .person')?.click();
     expect(open).not.toHaveBeenCalled();
