@@ -1828,7 +1828,8 @@ describe('the staff requirement', () => {
   });
 
   describe('StaffRequirementPage', () => {
-    const requirement = (can_edit = true) => of({ rows: all, can_edit, most: 200 });
+    const requirement = (can_edit = true) =>
+      of({ rows: all, packages: [], outside: 4, can_edit, most: 200 });
     const type = (el: HTMLElement, title: string, value: string) => {
       const input = el.querySelector<HTMLInputElement>(`input[aria-label="Needed: ${title}"]`);
       if (!input) throw new Error(`no box for ${title}`);
@@ -1878,10 +1879,14 @@ describe('the staff requirement', () => {
       expect(el.textContent).toContain('9 to add.');
 
       button('Save and make the chart')?.click();
-      expect(saveRequirement).toHaveBeenCalledWith('p1', [
-        { position: 'Foreman', count: 8 },
-        { position: 'Store Keeper', count: 1 },
-      ]);
+      expect(saveRequirement).toHaveBeenCalledWith(
+        'p1',
+        [
+          { position: 'Foreman', count: 8 },
+          { position: 'Store Keeper', count: 1 },
+        ],
+        null,
+      );
       expect(navigate).toHaveBeenCalledWith('/org-chart');
     });
 
@@ -1906,9 +1911,75 @@ describe('the staff requirement', () => {
       expect((open.mock.lastCall?.[1] as { data: { title: string } }).data.title).toBe(
         'Take 1 vacant post off the chart?',
       );
-      expect(saveRequirement).toHaveBeenCalledWith('p1', [{ position: 'Site Engineer', count: 2 }]);
+      expect(saveRequirement).toHaveBeenCalledWith(
+        'p1',
+        [{ position: 'Site Engineer', count: 2 }],
+        null,
+      );
       // Nothing was added: the page stays and reads the numbers again.
       expect(again).toHaveBeenCalledTimes(2);
+    });
+
+    it('has the numbers per package when the project is divided into packages', async () => {
+      const packages = [
+        { id: 'k1', name: 'Package T1', posts: 3 },
+        { id: 'k2', name: 'Towers 2 and 3', posts: 0 },
+      ];
+      const read = vi.fn((_project: string, pack: string | null = null) =>
+        of({
+          rows: pack === 'k2' ? all.map((r) => ({ ...r, posts: 0, filled: 0, vacant: 0 })) : all,
+          packages,
+          outside: 1,
+          can_edit: true,
+          most: 200,
+        }),
+      );
+      const saveRequirement = vi.fn(() => of({ added: 2, removed: 0 }));
+      setup({ requirement: read, saveRequirement });
+      const { el, button, fixture } = await show(StaffRequirementPage);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      const choices = () =>
+        [...el.querySelectorAll('.pack')].map((b) =>
+          [...b.children].map((part) => part.textContent?.trim()).join(' '),
+        );
+
+      // The whole project is the sum: it is read, not typed.
+      expect(choices()).toEqual([
+        'Whole project 4 posts',
+        'Package T1 3 posts',
+        'Towers 2 and 3 0 posts',
+        'No package 1 post',
+      ]);
+      expect(el.querySelector('.pack.on')?.textContent).toContain('Whole project');
+      expect(el.querySelector('input[type="number"]')).toBeNull();
+      expect(button('Save and make the chart')).toBeUndefined();
+      expect(el.textContent).toContain('To type numbers, choose a package above');
+
+      button('Towers 2 and 3')?.click();
+      await fixture.whenStable();
+      expect(read).toHaveBeenLastCalledWith('p1', 'k2');
+      expect(el.textContent).toContain('Posts needed in Towers 2 and 3');
+      type(el, 'Foreman', '2');
+      await fixture.whenStable();
+      expect(el.textContent).toContain('2 posts needed in Towers 2 and 3.');
+      button('Save and make the chart')?.click();
+      expect(saveRequirement).toHaveBeenCalledWith('p1', [{ position: 'Foreman', count: 2 }], 'k2');
+      // The next package is typed next: the page stays and reads the numbers again.
+      expect(navigate).not.toHaveBeenCalled();
+      expect(read).toHaveBeenCalledTimes(3);
+
+      // Numbers typed and not saved are asked about before another package opens.
+      const open = vi
+        .spyOn(TestBed.inject(MatDialog), 'open')
+        .mockReturnValue({ afterClosed: () => of(false) } as never);
+      type(el, 'Foreman', '5');
+      await fixture.whenStable();
+      button('No package')?.click();
+      await fixture.whenStable();
+      expect((open.mock.lastCall?.[1] as { data: { title: string } }).data.title).toBe(
+        'Leave without saving?',
+      );
+      expect(el.querySelector('.pack.on')?.textContent).toContain('Towers 2 and 3');
     });
 
     it('shows every designation the server refused', async () => {

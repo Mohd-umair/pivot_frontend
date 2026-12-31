@@ -273,8 +273,26 @@ export interface RequirementRow {
   readonly vacant: number;
 }
 
+/** A package the numbers can be typed for, with the posts it has now. */
+export interface RequirementPackage {
+  readonly id: string;
+  readonly name: string;
+  readonly posts: number;
+}
+
+/**
+ * Which posts the Staff requirement page counts: null = the whole project,
+ * 'none' = the posts in no package, else the id of a package.
+ */
+export type RequirementScope = string | null;
+
 export interface StaffRequirement {
+  /** The numbers of the whole project, or of the package that was asked for. */
   readonly rows: readonly RequirementRow[];
+  /** Empty: the project is not divided into packages, and the numbers are typed for the whole project. */
+  readonly packages: readonly RequirementPackage[];
+  /** Posts of the project that are in no package. */
+  readonly outside: number;
   readonly can_edit: boolean;
   /** The highest number one designation takes. */
   readonly most: number;

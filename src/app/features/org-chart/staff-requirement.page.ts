@@ -29,13 +29,14 @@ import { matchesSearch } from '../../shared/ui/select-search.directive';
 import { Toast } from '../../shared/ui/toast';
 import { projectLabel } from '../../shared/util/project-label';
 import { OrgChartGateway } from './org-chart.gateway';
-import { RequirementRow, StaffRequirement } from './org-chart.models';
+import { RequirementRow, RequirementScope, StaffRequirement } from './org-chart.models';
 import { Typed, changesOf, needOf, posts, problemOf, sumOf } from './staff-requirement';
 
 /**
  * How many posts of each designation a project needs (/staff-requirement,
  * org-chart.requirement.view). Saving the numbers makes the chart: a vacant post
- * for each one, placed by the standard structure.
+ * for each one, placed by the standard structure. A project that is divided into
+ * packages has its numbers per package; the whole project then shows their sum.
  */
 @Component({
   selector: 'app-staff-requirement-page',
@@ -55,6 +56,41 @@ import { Typed, changesOf, needOf, posts, problemOf, sumOf } from './staff-requi
   styles: `
     .muted {
       color: var(--text-muted);
+    }
+    /* The same buttons as the packages on the chart. */
+    .packs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+      overflow-x: auto;
+    }
+    .pack {
+      display: flex;
+      flex: none;
+      gap: 6px;
+      align-items: baseline;
+      padding: 5px 10px;
+      border: 1px solid var(--app-card-border);
+      border-radius: 8px;
+      background: var(--app-card-bg);
+      color: inherit;
+      font: 400 12px/18px var(--app-font);
+      cursor: pointer;
+    }
+    .pack strong {
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .pack span {
+      color: var(--app-label);
+    }
+    .pack:hover {
+      background: var(--mat-sys-surface-container);
+    }
+    .pack.on {
+      border-color: var(--app-link);
+      background: var(--app-card-head-bg);
+      box-shadow: inset 0 0 0 1px var(--app-link);
     }
     .legend {
       margin: 0;
@@ -140,6 +176,44 @@ export class StaffRequirementPage {
   protected readonly error = signal<string | null>(null);
   private request?: Subscription;
 
+  /** Whose numbers are shown: the whole project, one package, or the posts in no package. */
+  protected readonly scope = signal<RequirementScope>(null);
+  protected readonly choices = computed<readonly Choice[]>(() => {
+    const r = this.requirement();
+    if (!r || r.packages.length === 0) return [];
+    const inPackages = r.packages.reduce((sum, p) => sum + p.posts, 0);
+    return [
+      { id: null, name: 'Whole project', posts: inPackages + r.outside },
+      ...r.packages,
+      { id: 'none', name: 'No package', posts: r.outside },
+    ];
+  });
+  /** The words for the posts that are counted: "in all", "in Package T1". */
+  protected readonly where = computed(() => {
+    const scope = this.scope();
+    if (scope === null) return 'in all';
+    if (scope === 'none') return 'in no package';
+    return `in ${this.choices().find((c) => c.id === scope)?.name ?? 'this package'}`;
+  });
+  /** The numbers of the whole project are the sum of its packages: they are typed per package. */
+  protected readonly canType = computed(() => {
+    const r = this.requirement();
+    return !!r && r.can_edit && (r.packages.length === 0 || this.scope() !== null);
+  });
+  protected readonly cardSubtitle = computed(() => {
+    const r = this.requirement();
+    if (!r?.can_edit) return 'How many posts of each designation the chart of the project has.';
+    if (!this.canType())
+      return 'The total of the packages. To type numbers, choose a package above, or No package for posts of the whole project such as the Project Director.';
+    const posts =
+      this.scope() === null
+        ? ''
+        : this.scope() === 'none'
+          ? ' These posts are in no package.'
+          : ' These posts are in this package.';
+    return `Type how many of each designation ${this.scope() === null ? 'the project' : this.scope() === 'none' ? 'the whole project' : 'the package'} needs. Saving adds a vacant post for each one to the chart, under the designation it normally works under.${posts}`;
+  });
+
   protected readonly search = signal('');
   protected readonly onlyNumbers = signal(false);
   /** The numbers typed and not saved yet. */
@@ -168,6 +242,7 @@ export class StaffRequirementPage {
       .subscribe(() => {
         this.requirement.set(null);
         this.typed.set({});
+        this.scope.set(null);
         this.load();
       });
     this.destroyRef.onDestroy(() => this.request?.unsubscribe());
@@ -194,10 +269,31 @@ export class StaffRequirementPage {
     }));
   }
 
+  /** Another package, or the whole project. Numbers that were typed and not saved are asked about first. */
+  protected pick(scope: RequirementScope): void {
+    if (scope === this.scope() || this.saving()) return;
+    const sure =
+      this.changes().length === 0
+        ? of(true)
+        : confirmAction(this.dialog, {
+            title: 'Leave without saving?',
+            message: 'The numbers you typed here are not saved yet. They are lost when you leave.',
+            confirmLabel: 'Leave',
+            destructive: true,
+          });
+    sure.pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.scope.set(scope);
+      this.typed.set({});
+      this.load();
+    });
+  }
+
   protected save(): void {
     const project = this.projectId();
     const needs = this.changes();
-    if (!project || needs.length === 0 || this.invalid() || this.saving()) return;
+    const scope = this.scope();
+    if (!project || needs.length === 0 || this.invalid() || this.saving() || !this.canType())
+      return;
     const takeOff = this.sum().takeOff;
     const sure =
       takeOff === 0
@@ -215,7 +311,7 @@ export class StaffRequirementPage {
         switchMap(() => {
           this.saving.set(true);
           this.error.set(null);
-          return this.gateway.saveRequirement(project, needs);
+          return this.gateway.saveRequirement(project, needs, scope);
         }),
         takeUntilDestroyed(this.destroyRef),
       )
@@ -231,8 +327,9 @@ export class StaffRequirementPage {
               .filter(Boolean)
               .join(' ') || 'Saved.',
           );
-          // New posts are best seen on the chart: that is where they get their people.
-          if (added > 0 && this.auth.can('org-chart.chart.view', project)) {
+          // New posts are best seen on the chart: that is where they get their people. With
+          // packages the next package is typed first, so the page stays.
+          if (added > 0 && scope === null && this.auth.can('org-chart.chart.view', project)) {
             void this.router.navigateByUrl('/org-chart');
           } else {
             this.load();
@@ -251,7 +348,7 @@ export class StaffRequirementPage {
     const project = this.projectId();
     this.loading.set(!!project);
     if (!project) return;
-    this.request = this.gateway.requirement(project).subscribe({
+    this.request = this.gateway.requirement(project, this.scope()).subscribe({
       next: (requirement) => {
         this.requirement.set(requirement);
         this.loading.set(false);
@@ -262,6 +359,12 @@ export class StaffRequirementPage {
       },
     });
   }
+}
+
+interface Choice {
+  readonly id: RequirementScope;
+  readonly name: string;
+  readonly posts: number;
 }
 
 /** Every designation that could not be saved, not only the first one. */

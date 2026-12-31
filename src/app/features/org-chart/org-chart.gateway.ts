@@ -17,6 +17,7 @@ import {
   PlacePayload,
   PostPayload,
   RequirementSaved,
+  RequirementScope,
   StaffRequirement,
   StructureBox,
 } from './org-chart.models';
@@ -70,9 +71,14 @@ export abstract class OrgChartGateway {
   abstract worksUnder(id: string, under: string | null): Observable<void>;
   /** Fills in the structure from the sample chart where nobody chose yet. Emits how many lines it filled. */
   abstract draftStructure(): Observable<number>;
-  abstract requirement(project: string): Observable<StaffRequirement>;
+  /** `pack`: the id of a package, 'none' for the posts in no package, null for the whole project. */
+  abstract requirement(project: string, pack?: RequirementScope): Observable<StaffRequirement>;
   /** Only the designations whose number changed. */
-  abstract saveRequirement(project: string, needs: readonly Need[]): Observable<RequirementSaved>;
+  abstract saveRequirement(
+    project: string,
+    needs: readonly Need[],
+    pack?: RequirementScope,
+  ): Observable<RequirementSaved>;
 }
 
 export const PHOTOS_AT_ONCE = 40;
@@ -201,13 +207,22 @@ export class HttpOrgChartGateway extends OrgChartGateway {
       .pipe(map((r) => r.data.filled));
   }
 
-  requirement(project: string): Observable<StaffRequirement> {
-    return this.get('requirement', new HttpParams().set('project', project));
+  requirement(project: string, pack: RequirementScope = null): Observable<StaffRequirement> {
+    const params = new HttpParams().set('project', project);
+    return this.get('requirement', pack === null ? params : params.set('package', pack));
   }
 
-  saveRequirement(project: string, needs: readonly Need[]): Observable<RequirementSaved> {
+  saveRequirement(
+    project: string,
+    needs: readonly Need[],
+    pack: RequirementScope = null,
+  ): Observable<RequirementSaved> {
     return this.http
-      .put<Envelope<RequirementSaved>>(this.to('requirement'), { project, needs })
+      .put<Envelope<RequirementSaved>>(this.to('requirement'), {
+        project,
+        needs,
+        ...(pack === null ? {} : { package: pack }),
+      })
       .pipe(map((r) => r.data));
   }
 
