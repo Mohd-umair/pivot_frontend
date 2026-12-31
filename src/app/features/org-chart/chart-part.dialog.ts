@@ -47,10 +47,17 @@ export interface ChartPartDialogData {
           @if (error(); as message) {
             <p class="dialog-error" role="alert">{{ message }}</p>
           }
+          @if (!tower) {
+            <p class="what">
+              A department is a group of people of this project who work together. The chart draws
+              it as a coloured block with its name on top. It is not a designation: Project Manager
+              or Secretary are posts on the chart, not departments.
+            </p>
+          }
           <mat-form-field>
             <mat-label>Name</mat-label>
             <input matInput formControlName="name" maxlength="100" autocomplete="off" />
-            <mat-hint>For example {{ tower ? 'Tower 1' : 'Engineering' }}.</mat-hint>
+            <mat-hint>For example {{ tower ? 'Tower 1' : 'QA/QC, HSE or Planning' }}.</mat-hint>
             <mat-error appFieldError [messages]="{ required: 'Type the name.' }" />
           </mat-form-field>
           @if (!tower) {
@@ -69,7 +76,7 @@ export interface ChartPartDialogData {
                   <mat-option [value]="r.value">{{ r.label }}</mat-option>
                 }
               </mat-select>
-              <mat-hint>Where the block of this section stands in a big team.</mat-hint>
+              <mat-hint>Where the block of this department stands in a big team.</mat-hint>
             </mat-form-field>
           }
           @if (data.part) {
@@ -99,6 +106,12 @@ export interface ChartPartDialogData {
       </mat-dialog-actions>
     </form>
   `,
+  styles: `
+    /* What a department is, above the first field. */
+    .what {
+      margin: 0 0 12px;
+    }
+  `,
 })
 export class ChartPartDialog {
   protected readonly data = inject<ChartPartDialogData>(MAT_DIALOG_DATA);
@@ -106,7 +119,7 @@ export class ChartPartDialog {
   private readonly ref = inject<MatDialogRef<ChartPartDialog, string>>(MatDialogRef);
 
   protected readonly tower = this.data.kind === 'towers';
-  protected readonly word = this.tower ? 'tower' : 'section';
+  protected readonly word = this.tower ? 'tower' : 'department';
   protected readonly colours = SECTION_COLOURS;
   protected readonly rows = SECTION_ROWS;
 

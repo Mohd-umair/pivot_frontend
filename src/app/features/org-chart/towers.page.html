@@ -1,4 +1,4 @@
-<app-page-header title="Towers &amp; sections" [subtitle]="subtitle()" />
+<app-page-header title="Towers &amp; departments" [subtitle]="subtitle()" />
 
 @if (error(); as message) {
   <div class="error-banner" role="alert">
@@ -9,7 +9,7 @@
 @if (!projectId()) {
   <div class="info-banner">
     <mat-icon aria-hidden="true">info</mat-icon>
-    Choose a project at the top of the app to see its towers and sections.
+    Choose a project at the top of the app to see its towers and departments.
   </div>
 }
 @if (loading() && !setup()) {
@@ -82,7 +82,11 @@
     }
   </app-card>
 
-  <app-card title="Sections" flush>
+  <app-card
+    title="Departments"
+    subtitle="A department is a group of people of this project who work together, for example QA/QC, HSE, Planning or Engineering. The chart draws each one as a coloured block with its name on top. It is not a designation: Project Manager or Secretary are posts on the chart, not departments."
+    flush
+  >
     <button
       *appHasPermission="'org-chart.towers.add'; project: projectId()"
       cardActions
@@ -91,17 +95,17 @@
       (click)="edit('sections')"
     >
       <mat-icon>add</mat-icon>
-      Add section
+      Add department
     </button>
     @if (s.sections.length > 0) {
       <div class="table-wrap">
         <table class="data-table">
           <caption class="sr-only">
-            Sections
+            Departments
           </caption>
           <thead>
             <tr>
-              <th scope="col">Section</th>
+              <th scope="col">Department</th>
               <th scope="col" class="num">People</th>
               <th scope="col">Colour</th>
               <th scope="col">Row</th>
@@ -144,7 +148,10 @@
         </table>
       </div>
     } @else {
-      <p class="empty">No sections. Add one for each coloured block, for example Engineering.</p>
+      <p class="empty">
+        No departments. Add one for each coloured block of the chart, for example QA/QC, HSE or
+        Planning.
+      </p>
     }
   </app-card>
 }

@@ -79,6 +79,20 @@ const MAX_ZOOM = 1.5;
 /** A new drawing starts no smaller than this, so that the names can be read. */
 const READABLE = 0.6;
 const SIDE_SPACE = 64;
+/**
+ * The standard structure opens no smaller than OUTLINE_ZOOM: as many of its parts stand side
+ * by side as the canvas has room for at that size. PART_WIDTH is one part, a list four deep.
+ */
+const OUTLINE_ZOOM = 0.85;
+const PART_WIDTH = 320;
+const PARTS_PER_ROW = { least: 2, most: 8, unknown: 4 };
+
+/** How many parts of the standard structure fit side by side on a canvas this wide. */
+export function partsPerRow(room: number): number {
+  if (room <= 0) return PARTS_PER_ROW.unknown;
+  const fit = Math.floor((room / OUTLINE_ZOOM - SIDE_SPACE) / PART_WIDTH);
+  return Math.min(PARTS_PER_ROW.most, Math.max(PARTS_PER_ROW.least, fit));
+}
 
 /** Width of the ruler in the drawing, in the drawing's own pixels (as in the stylesheet). */
 const RULER = 100;
@@ -215,7 +229,10 @@ export class OrgChartPage {
 
   protected readonly tree = computed(() => {
     const outline = this.outline();
-    if (outline) return buildTree(outline.chart, null);
+    if (outline)
+      return buildTree(outline.chart, null, NO_CHART_FILTERS, {
+        perRow: partsPerRow(this.room()),
+      });
     const chart = this.chart();
     return chart ? buildTree(chart, this.tower(), this.filters()) : [];
   });
@@ -273,6 +290,8 @@ export class OrgChartPage {
     equal: (a, b) => a.length === b.length && a.every((l, i) => l.d === b[i].d),
   });
   private readonly resized = signal(0);
+  /** The width of the canvas: the standard structure is laid out to fit it. */
+  private readonly room = signal(0);
 
   constructor() {
     afterRenderEffect({
@@ -536,6 +555,11 @@ export class OrgChartPage {
 
   protected windowResized(): void {
     this.resized.update((n) => n + 1);
+    this.measureRoom();
+  }
+
+  private measureRoom(): void {
+    this.room.set(this.canvas()?.nativeElement.clientWidth ?? 0);
   }
 
   /** Where the dashed lines run: only between boxes that are on the screen. */
@@ -736,7 +760,11 @@ export class OrgChartPage {
       next: (boxes) => {
         this.structure.set(boxes);
         this.loading.set(false);
-        this.afterDrawing(() => this.fit(READABLE));
+        // The canvas is on the screen now: lay the structure out for its width, then show it.
+        this.afterDrawing(() => {
+          this.measureRoom();
+          this.afterDrawing(() => this.fit(READABLE));
+        });
       },
       error: (err: unknown) => {
         // A project still has its own page without the sample.

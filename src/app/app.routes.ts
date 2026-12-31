@@ -83,7 +83,7 @@ export const routes: Routes = [
       },
       {
         path: 'towers',
-        title: 'Towers & sections · Induction Records',
+        title: 'Towers & departments · Induction Records',
         data: { help: 'org-chart.setup' },
         canMatch: [permissionGuard('org-chart.towers.view')],
         loadComponent: () => import('./features/org-chart/towers.page').then((m) => m.TowersPage),
